@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The DOSBox configuration the core is given on Apple platforms: the machine of config/r36s.conf, with the CPU core and
+// cycles each platform allows. The App Store lets the Mac generate code (the recompiler) but not iOS or iPadOS.
+import Foundation
+
+public struct MachineConfig {
+    public var cycles: Int
+    public var midiToHost: Bool
+
+    public init(cycles: Int = 8000, midiToHost: Bool = true) {
+        self.cycles = cycles
+        self.midiToHost = midiToHost
+    }
+
+    public static var cpuCore: String {
+        #if os(macOS)
+        return "dynamic"
+        #else
+        return "normal"
+        #endif
+    }
+
+    /// `folder` is mounted as C: and `program` run; the emulator ends when it does.
+    public func text(folder: String, program: String) -> String {
+        let midi = midiToHost ? "mididevice = default\nmidiconfig = frontend" : "mididevice = none"
+        return """
+        [dosbox]
+        machine = svga_s3
+        memsize = 16
+        [cpu]
+        core = \(Self.cpuCore)
+        cycles = fixed \(cycles)
+        [mixer]
+        rate = 48000
+        [midi]
+        \(midi)
+        [sblaster]
+        sbtype = sb16
+        sbbase = 220
+        irq = 7
+        dma = 1
+        hdma = 5
+        oplmode = auto
+        oplemu = default
+        [gus]
+        gus = true
+        gusbase = 240
+        gusirq = 5
+        gusdma = 3
+        ultradir = C:\\ULTRASND
+        [speaker]
+        pcspeaker = true
+        disney = true
+        [joystick]
+        joysticktype = none
+        [autoexec]
+        @echo off
+        mount c "\(folder)"
+        c:
+        \(program)
+        exit
+
+        """
+    }
+}

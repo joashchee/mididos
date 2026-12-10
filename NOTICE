@@ -1,0 +1,16 @@
+mididos is GPL-2.0-or-later (LICENSE). The name "mididos" and its artwork are reserved.
+
+One line per piece used: name, version or commit, licence, source, SHA-256 of what is used.
+
+Downloaded at build time, never kept in this repository:
+  - DOSBox Pure 1.0-preview8, commit 34362414999c5cf55e1481d93c3332d460df539d, GPL-2.0-or-later, by Bernhard Schelling and the
+    DOSBox team (its DOSBOX-AUTHORS and DOSBOX-THANKS come with it), https://codeberg.org/schelling/dosbox-pure ; archive
+    SHA-256 50dc19b2e2362b5dde39456105a405bc5b33093344c6329f738dc17ddc1df8ae (core/PIN).
+    Modified by mididos (2026-12-10, core/prepare.sh): keyb2joypad.cpp is replaced by empty tables (core/keyb2joypad-empty.cpp)
+    and keyb2joypad.yml and its converter are removed, because the Keyb2Joypad project's data is marked "Used with permission"
+    and has no licence that passes on. Nothing of that data is in a mididos build.
+    Inside it, in our build: libretro-common, TinySoundFont and SIMDe headers (MIT); Nuked OPL3 and Munt's MT-32 emulation
+    (LGPL-2.1-or-later); Nuked-SC55 by nukeykt (GPL-2.0-or-later); MAME sound chips and Voodoo code (BSD).
+    Not built: midi_opl.h from ScummVM (GPL-3.0-or-later).
+Linked from the system: SDL2 (zlib), alsa-lib (LGPL-2.1-or-later), the C and C++ runtime.
+No DOS programs, games, BIOS files or sound banks are included.

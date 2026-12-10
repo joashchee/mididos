@@ -1,0 +1,5 @@
+# DOSBox Pure, the core: fetched at build time, never kept here. Upstream moved from GitHub to Codeberg (2026-10).
+DBP_COMMIT=34362414999c5cf55e1481d93c3332d460df539d
+DBP_VERSION=1.0-preview8
+DBP_URL=https://codeberg.org/schelling/dosbox-pure/archive/34362414999c5cf55e1481d93c3332d460df539d.tar.gz
+DBP_SHA256=50dc19b2e2362b5dde39456105a405bc5b33093344c6329f738dc17ddc1df8ae

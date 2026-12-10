@@ -1,0 +1,561 @@
+/* mididos: the Linux host (R36S) for the DOSBox Pure core, a small libretro frontend.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ *   mididos [--midi ALSA_DEVICE] [--core FILE] [--option KEY=VALUE]... FILE.conf
+ *   mididos --version
+ *
+ * FILE.conf is a DOSBox configuration, [autoexec] included: DOSBox Pure then behaves like plain DOSBox (no start menu, no save
+ * overlay; the program writes where it is). When the autoexec reaches `exit`, mididos ends.
+ *
+ * Picture: SDL2 (KMSDRM and OpenGL ES on the R36S), only the rows that changed are uploaded.
+ * Sound: SDL2's queue on the ALSA default device, which on the R36S goes through the system's mono mix to the speaker.
+ * MIDI: bytes from the DOS program's MPU-401 to an ALSA raw MIDI device, when --midi names one.
+ * Pad: the R36S's buttons as keys and a mouse; Select and Start held two seconds leave.
+ */
+#define _GNU_SOURCE
+#include <SDL.h>
+#include <dlfcn.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
+#ifdef MIDIDOS_ALSA
+#include <alsa/asoundlib.h>
+#endif
+#include "libretro.h"
+
+#ifndef MIDIDOS_VERSION
+#define MIDIDOS_VERSION "dev"
+#endif
+#ifndef MIDIDOS_CORE_PIN
+#define MIDIDOS_CORE_PIN "unknown"
+#endif
+#define DEFAULT_CORE "/usr/lib/mididos/dosbox_pure_libretro.so"
+#define AUDIO_TARGET_MS 40   /* sound queued ahead: the host steers its frame rate to keep about this much */
+
+static volatile sig_atomic_t quit_asked;
+static bool core_ended;
+
+static void say(const char *fmt, ...)
+{
+	va_list a;
+	va_start(a, fmt);
+	fputs("mididos: ", stderr);
+	vfprintf(stderr, fmt, a);
+	fputc('\n', stderr);
+	va_end(a);
+}
+
+/* ---- the core ---- */
+static struct {
+	void *so;
+	void (*set_environment)(retro_environment_t);
+	void (*set_video_refresh)(retro_video_refresh_t);
+	void (*set_audio_sample)(retro_audio_sample_t);
+	void (*set_audio_sample_batch)(retro_audio_sample_batch_t);
+	void (*set_input_poll)(retro_input_poll_t);
+	void (*set_input_state)(retro_input_state_t);
+	void (*init)(void);
+	void (*deinit)(void);
+	bool (*load_game)(const struct retro_game_info *);
+	void (*unload_game)(void);
+	void (*run)(void);
+	void (*get_system_info)(struct retro_system_info *);
+	void (*get_system_av_info)(struct retro_system_av_info *);
+	void (*set_controller_port_device)(unsigned, unsigned);
+} core;
+
+static bool core_open(const char *path)
+{
+	core.so = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+	if (!core.so) { say("cannot load the core: %s", dlerror()); return false; }
+#define SYM(field, name) do { *(void **)&core.field = dlsym(core.so, name); if (!core.field) { say("the core has no %s", name); return false; } } while (0)
+	SYM(set_environment, "retro_set_environment");
+	SYM(set_video_refresh, "retro_set_video_refresh");
+	SYM(set_audio_sample, "retro_set_audio_sample");
+	SYM(set_audio_sample_batch, "retro_set_audio_sample_batch");
+	SYM(set_input_poll, "retro_set_input_poll");
+	SYM(set_input_state, "retro_set_input_state");
+	SYM(init, "retro_init");
+	SYM(deinit, "retro_deinit");
+	SYM(load_game, "retro_load_game");
+	SYM(unload_game, "retro_unload_game");
+	SYM(run, "retro_run");
+	SYM(get_system_info, "retro_get_system_info");
+	SYM(get_system_av_info, "retro_get_system_av_info");
+	SYM(set_controller_port_device, "retro_set_controller_port_device");
+#undef SYM
+	return true;
+}
+
+/* ---- video ---- */
+static SDL_Window *window;
+static SDL_Renderer *renderer;
+static SDL_Texture *texture;
+static uint8_t *shadow;              /* what the texture holds, to upload only what changed */
+static int tex_w, tex_h;
+static float aspect = 4.0f / 3.0f;
+static double core_fps = 70.0;
+static unsigned long frames_in, frames_shown, rows_sent;
+
+static bool video_open(void)
+{
+	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
+	window = SDL_CreateWindow("mididos", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 640, 480, SDL_WINDOW_FULLSCREEN_DESKTOP);
+	if (!window) { say("no window: %s", SDL_GetError()); return false; }
+	SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
+	renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
+	if (!renderer) renderer = SDL_CreateRenderer(window, -1, 0);
+	if (!renderer) { say("no renderer: %s", SDL_GetError()); return false; }
+	SDL_RendererInfo ri;
+	if (!SDL_GetRendererInfo(renderer, &ri)) say("renderer %s (SDL video driver %s)", ri.name, SDL_GetCurrentVideoDriver());
+	SDL_ShowCursor(SDL_DISABLE);
+	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+	SDL_RenderClear(renderer);
+	SDL_RenderPresent(renderer);
+	return true;
+}
+
+static void present(void)
+{
+	int sw, sh;
+	SDL_GetRendererOutputSize(renderer, &sw, &sh);
+	SDL_Rect d = { 0, 0, sw, (int)(sw / aspect + 0.5f) };
+	if (d.h > sh) { d.h = sh; d.w = (int)(sh * aspect + 0.5f); }
+	d.x = (sw - d.w) / 2;
+	d.y = (sh - d.h) / 2;
+	SDL_RenderClear(renderer);
+	SDL_RenderCopy(renderer, texture, NULL, &d);
+	SDL_RenderPresent(renderer);
+	frames_shown++;
+}
+
+static void on_video(const void *data, unsigned w, unsigned h, size_t pitch)
+{
+	frames_in++;
+	if (!data || data == RETRO_HW_FRAME_BUFFER_VALID || !w || !h) return;
+	bool fresh = false;
+	if ((int)w != tex_w || (int)h != tex_h) {
+		if (texture) SDL_DestroyTexture(texture);
+		texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, (int)w, (int)h);
+		uint8_t *s = realloc(shadow, (size_t)w * h * 4);
+		if (!texture || !s) { say("no %ux%u picture: %s", w, h, SDL_GetError()); quit_asked = 1; return; }
+		shadow = s;
+		tex_w = (int)w;
+		tex_h = (int)h;
+		fresh = true;
+		say("picture %ux%u", w, h);
+	}
+	/* upload each run of rows that differ from what the texture holds */
+	const uint8_t *src = data;
+	const size_t row = (size_t)w * 4;
+	bool changed = false;
+	unsigned y = 0;
+	while (y < h) {
+		while (y < h && !fresh && !memcmp(src + y * pitch, shadow + y * row, row)) y++;
+		if (y >= h) break;
+		unsigned first = y;
+		while (y < h && (fresh || memcmp(src + y * pitch, shadow + y * row, row))) {
+			memcpy(shadow + y * row, src + y * pitch, row);
+			y++;
+		}
+		SDL_Rect r = { 0, (int)first, (int)w, (int)(y - first) };
+		SDL_UpdateTexture(texture, &r, shadow + first * row, (int)row);
+		rows_sent += y - first;
+		changed = true;
+	}
+	if (changed) present();
+}
+
+/* ---- sound ---- */
+static SDL_AudioDeviceID audio;
+static unsigned audio_rate = 48000;
+static unsigned long underruns, dropped;
+static bool audio_started;
+
+static void audio_open(unsigned rate)
+{
+	SDL_AudioSpec want = { 0 }, got;
+	want.freq = (int)rate;
+	want.format = AUDIO_S16SYS;
+	want.channels = 2;
+	want.samples = 1024;
+	audio = SDL_OpenAudioDevice(NULL, 0, &want, &got, 0);
+	if (!audio) { say("no sound: %s", SDL_GetError()); return; }
+	audio_rate = (unsigned)got.freq;
+	say("sound %d Hz, %d frames a buffer (SDL audio driver %s)", got.freq, got.samples, SDL_GetCurrentAudioDriver());
+}
+
+static double queued_ms(void)
+{
+	return audio ? SDL_GetQueuedAudioSize(audio) / 4.0 * 1000.0 / audio_rate : 0.0;
+}
+
+static size_t on_audio_batch(const int16_t *data, size_t frames)
+{
+	if (!audio) return frames;
+	if (audio_started && SDL_GetQueuedAudioSize(audio) == 0) {
+		underruns++;
+		if (underruns <= 200) say("sound underrun %lu", underruns);
+	}
+	if (queued_ms() > AUDIO_TARGET_MS * 5) { dropped += frames; return frames; }
+	SDL_QueueAudio(audio, data, (Uint32)(frames * 4));
+	if (!audio_started && queued_ms() >= AUDIO_TARGET_MS) {
+		SDL_PauseAudioDevice(audio, 0);
+		audio_started = true;
+	}
+	return frames;
+}
+
+static void on_audio_sample(int16_t l, int16_t r)
+{
+	int16_t s[2] = { l, r };
+	on_audio_batch(s, 1);
+}
+
+/* ---- MIDI ---- */
+#ifdef MIDIDOS_ALSA
+static snd_rawmidi_t *midi_out;
+static bool midi_in_on(void) { return false; }                 /* input: not wired yet */
+static bool midi_out_on(void) { return midi_out != NULL; }
+static bool midi_read(uint8_t *byte) { (void)byte; return false; }
+static bool midi_write(uint8_t byte, uint32_t delta) { (void)delta; return midi_out && snd_rawmidi_write(midi_out, &byte, 1) == 1; }
+static bool midi_flush(void) { return midi_out && snd_rawmidi_drain(midi_out) == 0; }
+static struct retro_midi_interface midi_if = { midi_in_on, midi_out_on, midi_read, midi_write, midi_flush };
+#endif
+static const char *midi_device;
+
+/* ---- input ---- */
+static retro_keyboard_event_t key_event;
+static uint8_t keys_held[RETROK_LAST];
+static int mouse_dx, mouse_dy;
+static bool mouse_left, mouse_right;
+
+static void send_key(unsigned k, bool down)
+{
+	if (k >= RETROK_LAST || keys_held[k] == (down ? 1 : 0)) return;
+	keys_held[k] = down;
+	if (key_event) key_event(down, k, 0, 0);
+}
+
+/* the R36S pad's raw button numbers (the stock kernel's codes, which Pockette's kernel keeps) */
+enum { PB_B, PB_A, PB_X, PB_Y, PB_L1, PB_R1, PB_L2, PB_R2, PB_UP, PB_DOWN, PB_LEFT, PB_RIGHT, PB_SELECT, PB_START, PB_L3, PB_R3, PB_FN, PB_N };
+static bool pad_down[PB_N];
+static unsigned pad_sent[PB_N];      /* the key a held button pressed, so that its release lets go of the same one */
+static Uint32 leave_since;
+
+static void pad_button(int b, bool down)
+{
+	if (b < 0 || b >= PB_N) return;
+	pad_down[b] = down;
+	if (b == PB_SELECT || b == PB_L3) mouse_left = down;
+	if (b == PB_START) mouse_right = down;
+	static const unsigned plain[PB_N] = {
+		[PB_B] = RETROK_ESCAPE, [PB_A] = RETROK_RETURN, [PB_X] = RETROK_BACKSPACE, [PB_Y] = RETROK_TAB,
+		[PB_L1] = RETROK_LALT, [PB_L2] = RETROK_LSHIFT, [PB_R2] = RETROK_LCTRL,
+		[PB_UP] = RETROK_UP, [PB_DOWN] = RETROK_DOWN, [PB_LEFT] = RETROK_LEFT, [PB_RIGHT] = RETROK_RIGHT,
+		[PB_R3] = RETROK_SPACE, [PB_FN] = RETROK_F1,
+	};
+	if (down) {
+		unsigned k = plain[b];
+		if (b == PB_R1 && pad_down[PB_L1]) k = RETROK_F10;
+		else if (pad_down[PB_R1]) {
+			if (b == PB_UP) k = RETROK_PAGEUP;
+			if (b == PB_DOWN) k = RETROK_PAGEDOWN;
+			if (b == PB_LEFT) k = RETROK_HOME;
+			if (b == PB_RIGHT) k = RETROK_END;
+		}
+		pad_sent[b] = k;
+		if (k) send_key(k, true);
+	} else if (pad_sent[b]) {
+		send_key(pad_sent[b], false);
+		pad_sent[b] = 0;
+	}
+}
+
+static unsigned sdl_to_retro(SDL_Keycode k)
+{
+	if (k < 128) return (unsigned)k;     /* ASCII keys have the same numbers in both */
+	if (k >= SDLK_F1 && k <= SDLK_F12) return RETROK_F1 + (unsigned)(k - SDLK_F1);
+	switch (k) {
+	case SDLK_UP: return RETROK_UP;
+	case SDLK_DOWN: return RETROK_DOWN;
+	case SDLK_LEFT: return RETROK_LEFT;
+	case SDLK_RIGHT: return RETROK_RIGHT;
+	case SDLK_HOME: return RETROK_HOME;
+	case SDLK_END: return RETROK_END;
+	case SDLK_PAGEUP: return RETROK_PAGEUP;
+	case SDLK_PAGEDOWN: return RETROK_PAGEDOWN;
+	case SDLK_INSERT: return RETROK_INSERT;
+	case SDLK_LSHIFT: return RETROK_LSHIFT;
+	case SDLK_RSHIFT: return RETROK_RSHIFT;
+	case SDLK_LCTRL: return RETROK_LCTRL;
+	case SDLK_RCTRL: return RETROK_RCTRL;
+	case SDLK_LALT: return RETROK_LALT;
+	case SDLK_RALT: return RETROK_RALT;
+	case SDLK_CAPSLOCK: return RETROK_CAPSLOCK;
+	default: return 0;
+	}
+}
+
+static SDL_Joystick *joystick;
+
+static void on_input_poll(void)
+{
+	SDL_Event e;
+	while (SDL_PollEvent(&e)) {
+		switch (e.type) {
+		case SDL_QUIT: quit_asked = 1; break;
+		case SDL_JOYDEVICEADDED: if (!joystick) joystick = SDL_JoystickOpen(e.jdevice.which); break;
+		case SDL_JOYBUTTONDOWN:
+		case SDL_JOYBUTTONUP: pad_button(e.jbutton.button, e.type == SDL_JOYBUTTONDOWN); break;
+		case SDL_KEYDOWN:
+		case SDL_KEYUP: { unsigned k = sdl_to_retro(e.key.keysym.sym); if (k) send_key(k, e.type == SDL_KEYDOWN); break; }
+		case SDL_MOUSEMOTION: mouse_dx += e.motion.xrel; mouse_dy += e.motion.yrel; break;
+		case SDL_MOUSEBUTTONDOWN:
+		case SDL_MOUSEBUTTONUP:
+			if (e.button.button == SDL_BUTTON_LEFT) mouse_left = e.type == SDL_MOUSEBUTTONDOWN;
+			if (e.button.button == SDL_BUTTON_RIGHT) mouse_right = e.type == SDL_MOUSEBUTTONDOWN;
+			break;
+		}
+	}
+	if (joystick && SDL_JoystickNumAxes(joystick) >= 2) {     /* left stick: the mouse, about 120 pixels a second at full */
+		const int dead = 11500;
+		int x = SDL_JoystickGetAxis(joystick, 0), y = SDL_JoystickGetAxis(joystick, 1);
+		static float fx, fy;
+		const float speed = (pad_down[PB_R1] ? 360.0f : 120.0f) / (float)core_fps;
+		if (abs(x) > dead) fx += speed * x / 32767.0f;
+		if (abs(y) > dead) fy += speed * y / 32767.0f;
+		mouse_dx += (int)fx; mouse_dy += (int)fy;
+		fx -= (int)fx; fy -= (int)fy;
+	}
+	if (pad_down[PB_SELECT] && pad_down[PB_START]) {
+		if (!leave_since) leave_since = SDL_GetTicks() | 1;
+		else if (SDL_GetTicks() - leave_since >= 2000 && !quit_asked) { say("Select and Start held: leaving"); quit_asked = 1; }
+	} else leave_since = 0;
+}
+
+static int16_t on_input_state(unsigned port, unsigned device, unsigned index, unsigned id)
+{
+	(void)index;
+	if (port) return 0;
+	if (device == RETRO_DEVICE_KEYBOARD) return id < RETROK_LAST ? keys_held[id] : 0;
+	if (device == RETRO_DEVICE_MOUSE) {
+		int v;
+		switch (id) {
+		case RETRO_DEVICE_ID_MOUSE_X: v = mouse_dx; mouse_dx = 0; return (int16_t)v;
+		case RETRO_DEVICE_ID_MOUSE_Y: v = mouse_dy; mouse_dy = 0; return (int16_t)v;
+		case RETRO_DEVICE_ID_MOUSE_LEFT: return mouse_left;
+		case RETRO_DEVICE_ID_MOUSE_RIGHT: return mouse_right;
+		}
+	}
+	return 0;
+}
+
+/* ---- the environment ---- */
+static char scratch_dir[512];
+static const char *options[32];      /* --option: the core's own settings, "key=value" */
+static int n_options;
+
+static void core_log(enum retro_log_level level, const char *fmt, ...)
+{
+	if (level == RETRO_LOG_DEBUG) return;
+	va_list a;
+	va_start(a, fmt);
+	fputs("core: ", stderr);
+	vfprintf(stderr, fmt, a);
+	va_end(a);
+}
+
+static bool on_environment(unsigned cmd, void *data)
+{
+	switch (cmd) {
+	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+		((struct retro_log_callback *)data)->log = core_log;
+		return true;
+	case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+		return *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+	case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+	case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+		*(const char **)data = scratch_dir;
+		return true;
+	case RETRO_ENVIRONMENT_GET_VARIABLE: {
+		struct retro_variable *v = data;
+		v->value = NULL;
+		if (!v->key) return false;
+		for (int i = 0; i < n_options; i++) {
+			size_t n = strlen(v->key);
+			if (!strncmp(options[i], v->key, n) && options[i][n] == '=') v->value = options[i] + n + 1;
+		}
+		/* end when the program does, instead of going back to the core's start menu */
+		if (!v->value && !strcmp(v->key, "dosbox_pure_menu_time")) v->value = "0";
+		return v->value != NULL;
+	}
+	case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+		*(bool *)data = false;
+		return true;
+	case RETRO_ENVIRONMENT_SET_VARIABLES:
+	case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:
+		return true;
+	case RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK:
+		key_event = ((const struct retro_keyboard_callback *)data)->callback;
+		return true;
+	case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: {
+		const struct retro_system_av_info *av = data;
+		if (av->timing.fps > 1) core_fps = av->timing.fps;
+		if (av->geometry.aspect_ratio > 0) aspect = av->geometry.aspect_ratio;
+		return true;
+	}
+	case RETRO_ENVIRONMENT_SET_GEOMETRY: {
+		const struct retro_game_geometry *g = data;
+		if (g->aspect_ratio > 0) aspect = g->aspect_ratio;
+		return true;
+	}
+	case RETRO_ENVIRONMENT_SET_MESSAGE_EXT:
+		say("%s", ((const struct retro_message_ext *)data)->msg);
+		return true;
+	case RETRO_ENVIRONMENT_SHUTDOWN:
+		core_ended = true;
+		return true;
+#ifdef MIDIDOS_ALSA
+	case RETRO_ENVIRONMENT_GET_MIDI_INTERFACE:
+		if (!midi_out) return false;
+		*(struct retro_midi_interface *)data = midi_if;     /* DOSBox Pure passes the struct to fill */
+		return true;
+#endif
+	default:
+		return false;
+	}
+}
+
+/* ---- main ---- */
+static void on_signal(int s) { (void)s; quit_asked = 1; }
+
+static double now_s(void)
+{
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static void name_thread(const char *n)
+{
+#ifdef __linux__
+	prctl(PR_SET_NAME, n, 0, 0, 0);
+#else
+	(void)n;
+#endif
+}
+
+int main(int argc, char **argv)
+{
+	const char *core_path = getenv("MIDIDOS_CORE");
+	const char *content = NULL;
+	if (!core_path || !*core_path) core_path = DEFAULT_CORE;
+	for (int i = 1; i < argc; i++) {
+		if (!strcmp(argv[i], "--version")) { printf("mididos %s (DOSBox Pure %s)\n", MIDIDOS_VERSION, MIDIDOS_CORE_PIN); return 0; }
+		else if (!strcmp(argv[i], "--core") && i + 1 < argc) core_path = argv[++i];
+		else if (!strcmp(argv[i], "--midi") && i + 1 < argc) midi_device = argv[++i];
+		else if (!strcmp(argv[i], "--option") && i + 1 < argc && n_options < 32) options[n_options++] = argv[++i];
+		else if (argv[i][0] != '-' && !content) content = argv[i];
+		else { content = NULL; break; }
+	}
+	size_t len = content ? strlen(content) : 0;
+	if (len < 6 || strcasecmp(content + len - 5, ".conf")) {
+		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE] [--core FILE] [--option KEY=VALUE]... FILE.conf | --version\n");
+		return 2;
+	}
+	if (access(content, R_OK)) { say("cannot read %s", content); return 2; }
+	say("%s (DOSBox Pure %s)", MIDIDOS_VERSION, MIDIDOS_CORE_PIN);
+
+	const char *tmp = getenv("TMPDIR");
+	snprintf(scratch_dir, sizeof scratch_dir, "%s/mididos.XXXXXX", tmp && *tmp ? tmp : "/tmp");
+	if (!mkdtemp(scratch_dir)) { say("no temporary folder"); return 1; }
+
+	SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK)) { say("SDL: %s", SDL_GetError()); return 1; }
+	if (SDL_InitSubSystem(SDL_INIT_AUDIO)) say("no sound: %s", SDL_GetError());
+	signal(SIGINT, on_signal);
+	signal(SIGTERM, on_signal);
+	if (!video_open()) return 1;
+	if (SDL_NumJoysticks() > 0) joystick = SDL_JoystickOpen(0);
+
+#ifdef MIDIDOS_ALSA
+	if (midi_device) {
+		int r = snd_rawmidi_open(NULL, &midi_out, midi_device, 0);
+		if (r < 0) say("cannot open MIDI device %s: %s", midi_device, snd_strerror(r));
+		else say("MIDI out on %s", midi_device);
+	}
+#else
+	if (midi_device) say("this build has no MIDI");
+#endif
+
+	if (!core_open(core_path)) return 1;
+	core.set_environment(on_environment);
+	core.set_video_refresh(on_video);
+	core.set_audio_sample(on_audio_sample);
+	core.set_audio_sample_batch(on_audio_batch);
+	core.set_input_poll(on_input_poll);
+	core.set_input_state(on_input_state);
+
+	name_thread("mididos-emu");       /* the core's own threads take the name of the thread that makes them */
+	core.init();
+	struct retro_game_info game = { content, NULL, 0, NULL };
+	if (!core.load_game(&game)) { say("the core refused %s", content); return 1; }
+	core.set_controller_port_device(0, RETRO_DEVICE_NONE);   /* the pad is read here, not by the core's mapper */
+	struct retro_system_av_info av;
+	core.get_system_av_info(&av);
+	if (av.timing.fps > 1) core_fps = av.timing.fps;
+	if (av.geometry.aspect_ratio > 0) aspect = av.geometry.aspect_ratio;
+	name_thread("mididos");
+	audio_open((unsigned)(av.timing.sample_rate + 0.5));
+
+	/* A program that ends before the first frame leaves the core without a video mode: no frame rate, and the next retro_run would
+	 * ask for gigabytes of silence (DOSBox Pure at the pinned commit). It has ended, so do not run it again. */
+	if (!(av.timing.fps > 10)) {
+		say("the program ended at once");
+		core_ended = true;
+	}
+
+	const double began = now_s();
+	double due = began;
+	while (!quit_asked && !core_ended) {
+		core.run();
+		double frame = 1.0 / core_fps;
+		if (audio_started) {          /* keep about AUDIO_TARGET_MS queued: run a hair slower when ahead, faster when behind */
+			double off = (queued_ms() - AUDIO_TARGET_MS) / AUDIO_TARGET_MS;
+			if (off > 1) off = 1;
+			if (off < -1) off = -1;
+			frame *= 1.0 + off * 0.01;
+		}
+		due += frame;
+		double wait = due - now_s();
+		if (wait > 0) {
+			struct timespec t = { (time_t)wait, (long)((wait - (time_t)wait) * 1e9) };
+			nanosleep(&t, NULL);
+		} else if (wait < -0.1) due = now_s();   /* far behind: do not race to catch up */
+	}
+
+	const double ran = now_s() - began;
+	say("ended after %.0f s: %lu frames (%.1f a second), %lu shown, %lu rows uploaded, %lu sound underruns, %lu samples dropped",
+	    ran, frames_in, ran > 0 ? frames_in / ran : 0, frames_shown, rows_sent, underruns, dropped);
+
+	alarm(10);                        /* a core that will not stop must not hold the screen */
+	core.unload_game();
+	core.deinit();
+	if (audio) SDL_CloseAudioDevice(audio);
+#ifdef MIDIDOS_ALSA
+	if (midi_out) snd_rawmidi_close(midi_out);
+#endif
+	SDL_Quit();
+	rmdir(scratch_dir);
+	return 0;
+}
