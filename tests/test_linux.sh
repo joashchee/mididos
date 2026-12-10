@@ -7,7 +7,7 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 [ -x "$REPO/build/linux/mididos" ] || { echo "build first: scripts/build-linux.sh" >&2; exit 1; }
 T="$REPO/build/test"; rm -rf "$T"; mkdir -p "$T/c"
 fail=0; chk() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
-conf() { cat "$REPO/config/r36s.conf"; printf '\n[autoexec]\n@echo off\nmount c "/t/%s"\nc:\n%s\nexit\n' "$1" "$2"; }
+conf() { cat "$REPO/config/r36s.conf"; printf '\n[autoexec]\n@echo off\nmount c "/t/%s"\nc:\n%b\nexit\n' "$1" "$2"; }
 run() { docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t mididos-build \
   sh -c "SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout $1 /md/mididos --core /md/dosbox_pure_libretro.so $2" > "$T/log" 2>&1; }
 
@@ -20,6 +20,34 @@ rc=0; run 10 /t/nope.conf || rc=$?
 chk "a missing configuration is refused" "[ $rc = 2 ]"
 rc=0; run 10 /t/c/OUT.TXT || rc=$?
 chk "something that is not a .conf is refused" "[ $rc = 2 ] && grep -q usage '$T/log'"
+
+# the pad alone: the on-screen keyboard types at the prompt, and a running program gets its own keymap (screenshots in build/test/shots)
+mkdir -p "$T/typed" "$T/keys" "$T/km" "$T/shots"
+python3 "$REPO/tests/pad-scripts.py" type > "$T/type.txt"; python3 "$REPO/tests/pad-scripts.py" keymap > "$T/keymap.txt"
+padrun() { docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_PAD_SCRIPT="/t/$1" -e MIDIDOS_KEYMAPS=/t/km \
+  -e MIDIDOS_ROOTS=/t -e MIDIDOS_SHOT_DIR=/t/shots mididos-build \
+  sh -c "SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 /md/mididos --core /md/dosbox_pure_libretro.so $2" > "$T/log" 2>&1; }
+{ cat "$REPO/config/r36s.conf"; printf '\n[autoexec]\nmount c "/t/typed"\nc:\n'; } > "$T/typed.conf"
+rc=0; padrun type.txt /t/typed.conf || rc=$?
+chk "the on-screen keyboard types at the prompt: MD A made the folder" "[ -n \"\$(find '$T/typed' -maxdepth 1 -iname a -type d)\" ]"
+chk "Select and Start held leave" "[ $rc = 0 ] && grep -q 'Select and Start held' '$T/log'"
+# WAITKEY.COM: reads keys until Esc, then ends
+printf '\264\010\315\041\074\033\165\370\315\040' > "$T/keys/WAITKEY.COM"
+conf keys WAITKEY.COM > "$T/keys.conf"
+rc=0; padrun keymap.txt /t/keys.conf || rc=$?
+chk "the pad sees which program runs, by its path" "grep -qi 'pad: now in /keys/WAITKEY.COM' '$T/log'"
+chk "a key chosen on the Keymap page is saved for that program" "grep -qi '^program = /keys/WAITKEY.COM' '$T'/km/*.TXT && grep -qx 'up = 1' '$T'/km/*.TXT"
+chk "B is Esc again once the menu is closed: the program ends, and so does mididos" "[ $rc = 0 ]"
+
+# long file names: a DOS program makes, finds, renames and deletes them (answers as DOSBox-X gives them)
+mkdir -p "$T/long"
+python3 "$REPO/tests/lfn/lfntest.py" build "$T/long"
+# DELAY.COM waits a second first: the core runs a program twice if it ends before the first video frame
+mkdir -p "$T/delay"; printf '\264\206\271\017\000\272\100\102\315\025\315\040' > "$T/delay/DELAY.COM"
+conf long 'mount d "/t/delay"\nd:\\DELAY.COM\nLFNTEST.COM' > "$T/long.conf"
+rc=0; run 60 /t/long.conf || rc=$?
+python3 "$REPO/tests/lfn/lfntest.py" check "$T/long" > "$T/lfn.log" 2>&1 || rc=1
+chk "long file names: every call answered right, and the host folder is left as it should be" "[ $rc = 0 ] && grep -q ', 0 wrong' '$T/lfn.log'"
 
 if [ -n "${IOCHECK_DIR:-}" ]; then
   cp -R "$IOCHECK_DIR" "$T/io"; rm -f "$T/io/IOCHECK.TXT"

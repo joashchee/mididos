@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Long file names: DOS programs that use the Windows 95 calls (INT 21h AH=71h) see and make them in mounted folders (not in disk
+  images, CDs or zips). Tested in a container; not run on a unit.
+- An on-screen keyboard (R3), a menu (L1+R1) and a keymap for each program, so that the R36S's pad alone is enough. A program is
+  told apart by the path of its file. Tested in a container with scripted button presses; not run on a unit.
+- L1+R1 is the menu now (it sent F10, which the menu can still send), and R3 the keyboard (it was Space).
+
 ## 0.1.0 (2026-12-10, not released)
 
 - First version: the Linux host for the R36S around DOSBox Pure 1.0-preview8, the shared machine settings, the start of the

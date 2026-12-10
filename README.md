@@ -17,7 +17,8 @@ Docker (or Colima), for 64-bit ARM Linux:
 
 ```sh
 scripts/build-linux.sh        # build/linux/mididos and dosbox_pure_libretro.so
-tests/test_linux.sh           # runs a DOS program with it, headless
+tests/test_linux.sh           # runs DOS programs with it, headless, pressing the pad's buttons
+tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
 ```
 
 Xcode, for the Apple cores: `scripts/build-core-apple.sh macos` or `ios`.
@@ -40,9 +41,16 @@ PROGRAM.EXE
 exit
 ```
 
-On the R36S's pad: D-pad arrows, A Enter, B Esc, X Backspace, Y Tab, L1 Alt, L2 Shift, R2 Ctrl, R3 Space, Fn F1, L1+R1 F10,
-R1 with the D-pad Page up and down, Home and End; the left stick is the mouse, Select and L3 its left button, Start its right.
-**Select and Start held two seconds leave.** There is no on-screen keyboard yet.
+On the R36S's pad: D-pad arrows, A Enter, B Esc, X Backspace, Y Tab, L1 Alt, L2 Shift, R2 Ctrl, Fn F1, R1 with the D-pad Page up
+and down, Home and End; the left stick is the mouse, Select and L3 its left button, Start its right. **R3 opens an on-screen
+keyboard.** **L1+R1 opens a menu**: Keymap, Send F10 to the program, On-screen keyboard, Resume. **Select and Start held two
+seconds leave.**
+
+The Keymap page changes what the D-pad, A, B, X, Y, Select and Start send, for the program that is running. Set `MIDIDOS_KEYMAPS`
+to a folder to keep them; each program gets a text file there that names it by its path. `MIDIDOS_PAD_MAP` names a file of
+`button = key` lines that replace the defaults.
+
+Long file names work for DOS programs that ask for them (INT 21h AH=71h), in folders mounted from the computer.
 
 ## Performance
 

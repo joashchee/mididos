@@ -26,11 +26,27 @@ all: host core
 host: $(OUT)/mididos
 core: $(OUT)/dosbox_pure_libretro.so
 
-$(OUT)/mididos: host/linux/mididos.c VERSION core/PIN
-	mkdir -p $(OUT)
-	$(CC) $(HOST_CFLAGS) $(CFLAGS) -o $@ $< $(LDFLAGS) $(HOST_LIBS)
+HOST_HEADERS := host/linux/pad.h host/linux/keyboard.h host/linux/keymap.h host/linux/osk.h
 
-$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/PIN
+$(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o
+	$(CXX) $(CPUFLAGS) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(HOST_LIBS)
+
+$(OUT)/mididos.o: host/linux/mididos.c host/linux/pad.h VERSION core/PIN
+	mkdir -p $(OUT)
+	$(CC) $(HOST_CFLAGS) $(CFLAGS) -c -o $@ $<
+
+$(OUT)/pad.o: host/linux/pad.cpp $(HOST_HEADERS) $(OUT)/font8x8.h
+	$(CXX) -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) $(CFLAGS) -I$(OUT) -I$(CORE_SRC)/libretro-common/include \
+		$(shell $(PKG_CONFIG) --cflags sdl2) -c -o $@ $<
+
+# DOSBox's 8x8 font, for what is drawn over the picture, taken from the core's source
+$(OUT)/font8x8.h: core/PIN
+	mkdir -p $(OUT)
+	sed -n '/^Bit8u int10_font_08\[256 \* 8\] = {/,/^};/p' $(CORE_SRC)/src/ints/int10_memory.cpp | \
+		sed 's/^Bit8u /static const unsigned char /' > $@.new
+	grep -q int10_font_08 $@.new && mv $@.new $@
+
+$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/program-hook.patch core/lfn.cpp core/lfn.patch core/PIN
 	mkdir -p $(OUT)
 	sh core/prepare.sh $(CORE_SRC)
 	# the core's Makefile adds to CFLAGS and LDFLAGS, so a caller's are kept out of it

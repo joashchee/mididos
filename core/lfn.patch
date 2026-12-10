@@ -1,0 +1,19 @@
+--- a/src/dos/dos.cpp	2026-12-10 11:49:52.410452184 +0800
++++ b/src/dos/dos.cpp	2026-12-10 11:49:52.441156094 +0800
+@@ -120,6 +120,8 @@
+ #endif
+ 
+ #define DOSNAMEBUF 256
++extern bool mididos_lfn_call();
++
+ static Bitu DOS_21Handler(void) {
+ 	if (((reg_ah != 0x50) && (reg_ah != 0x51) && (reg_ah != 0x62) && (reg_ah != 0x64)) && (reg_ah<0x6c)) {
+ 		DOS_PSP psp(dos.psp());
+@@ -1172,6 +1174,7 @@
+ 		break;
+ 
+ 	case 0x71:					/* Unknown probably 4dos detection */
++		if (mididos_lfn_call()) break; // mididos: long file names (mididos_lfn.cpp)
+ 		reg_ax=0x7100;
+ 		CALLBACK_SCF(true); //Check this! What needs this ? See default case
+ 		LOG(LOG_DOSMISC,LOG_NORMAL)("DOS:Windows long file name support call %2X",reg_al);

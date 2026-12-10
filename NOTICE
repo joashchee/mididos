@@ -9,6 +9,9 @@ Downloaded at build time, never kept in this repository:
     Modified by mididos (2026-12-10, core/prepare.sh): keyb2joypad.cpp is replaced by empty tables (core/keyb2joypad-empty.cpp)
     and keyb2joypad.yml and its converter are removed, because the Keyb2Joypad project's data is marked "Used with permission"
     and has no licence that passes on. Nothing of that data is in a mididos build.
+    Also modified (2026-12-10, core/program-hook.patch): the core tells the host which program is running, for its keymap.
+    Also modified (2026-12-10, core/lfn.cpp and core/lfn.patch): the long file name calls (INT 21h AH=71h) for mounted folders.
+    host/linux/pad.cpp draws with DOSBox's 8x8 font, taken from the core's source at build time.
     Inside it, in our build: libretro-common, TinySoundFont and SIMDe headers (MIT); Nuked OPL3 and Munt's MT-32 emulation
     (LGPL-2.1-or-later); Nuked-SC55 by nukeykt (GPL-2.0-or-later); MAME sound chips and Voodoo code (BSD).
     Not built: midi_opl.h from ScummVM (GPL-3.0-or-later).

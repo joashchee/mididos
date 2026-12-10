@@ -1,0 +1,58 @@
+--- a/src/dos/dos_execute.cpp	2026-12-10 11:37:50.427083854 +0800
++++ b/src/dos/dos_execute.cpp	2026-12-10 11:37:50.466610108 +0800
+@@ -26,6 +26,10 @@
+ #include "callback.h"
+ #include "debug.h"
+ #include "cpu.h"
++#include "drives.h" // mididos
++
++// mididos: tells the host which program is running (its path), or with nothing that the one in front ended
++extern void mididos_program(const char* path);
+ 
+ const char * RunningProgram="DOSBOX";
+ 
+@@ -87,6 +91,7 @@
+ 	
+ 	DOS_PSP curpsp(pspseg);
+ 	if (pspseg==curpsp.GetParent()) return;
++	mididos_program(NULL); // mididos
+ 	/* Free Files owned by process */
+ 	if (!tsr) curpsp.CloseFiles();
+ 	
+@@ -258,6 +263,16 @@
+ 	DOS_ParamBlock block(block_pt);
+ 
+ 	block.LoadData();
++	// mididos: the program's identity for its keymap: the host path of its file (a drive that is not a folder: its DOS path)
++	char mm_identity[CROSS_LEN + 16] = "";
++	{
++		char mm_full[DOS_PATHLENGTH + 16];
++		Bit8u mm_drive = 0;
++		if (DOS_MakeName(name, mm_full, &mm_drive) && mm_drive < DOS_DRIVES && Drives[mm_drive]) {
++			if (localDrive* local = dynamic_cast<localDrive*>(Drives[mm_drive])) local->GetSystemFilename(mm_identity, mm_full);
++			else snprintf(mm_identity, sizeof(mm_identity), "%c:\\%s", 'A' + mm_drive, mm_full);
++		}
++	}
+ 	//Remove the loadhigh flag for the moment!
+ 	if(flags&0x80) LOG(LOG_EXEC,LOG_ERROR)("using loadhigh flag!!!!!. dropping it");
+ 	flags &= 0x7f;
+@@ -489,6 +504,7 @@
+ 	}
+ 
+ 	if (flags==LOADNGO) {
++		mididos_program(mm_identity); // mididos
+ 		if ((reg_sp>0xfffe) || (reg_sp<18)) LOG(LOG_EXEC,LOG_ERROR)("stack underflow/wrap at EXEC");
+ 		/* Set the stack for new program */
+ 		SegSet16(ss,RealSeg(sssp));reg_sp=RealOff(sssp);
+--- a/dosbox_pure_libretro.cpp	2026-12-10 11:37:50.429620084 +0800
++++ b/dosbox_pure_libretro.cpp	2026-12-10 11:37:50.467553242 +0800
+@@ -4136,3 +4136,9 @@
+ 	}
+ 	return prog;
+ }
++
++// mididos: to the host, which keeps a keymap for each program
++void mididos_program(const char* path)
++{
++	if (environ_cb) environ_cb(RETRO_ENVIRONMENT_PRIVATE | 1, (void*)path);
++}

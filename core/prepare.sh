@@ -8,3 +8,8 @@ SRC=${1:?usage: prepare.sh SOURCE_DIR}
 # the Keyb2Joypad data has no licence that passes on: empty tables instead, and its source form and converter removed
 cmp -s "$HERE/keyb2joypad-empty.cpp" "$SRC/keyb2joypad.cpp" || cp "$HERE/keyb2joypad-empty.cpp" "$SRC/keyb2joypad.cpp"
 rm -f "$SRC/keyb2joypad.yml" "$SRC/keyb2joypad-yml-to-c.js"
+# tell the host which program is running, for its keymap (core/program-hook.patch)
+grep -q mididos_program "$SRC/src/dos/dos_execute.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/program-hook.patch"
+# long file names (INT 21h AH=71h): our source beside the core's, and the call to it (core/lfn.patch)
+cmp -s "$HERE/lfn.cpp" "$SRC/src/dos/mididos_lfn.cpp" || cp "$HERE/lfn.cpp" "$SRC/src/dos/mididos_lfn.cpp"
+grep -q mididos_lfn_call "$SRC/src/dos/dos.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/lfn.patch"

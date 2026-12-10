@@ -19,7 +19,7 @@ These are what is being compared:
 - **Emulator base.** DOSBox Pure grew from DOSBox SVN; DOSBox Staging 0.81.2 has its own mixer, resampler and drawing.
 - **Threads.** DOSBox Pure emulates on one thread while the host mixes and draws on another. Staging does most of it on one.
   So compare the **whole process's CPU** (the report's "CPU, one core=100"), not the busiest thread.
-- **Patches.** Pockette's Staging has long file names and an on-screen keyboard; mididos has neither.
+- **Patches.** Both have long file names and an on-screen keyboard; they change nothing the benchmark measures.
 - **Underruns** are counted by each program its own way. Do not compare them.
 
 ## Results

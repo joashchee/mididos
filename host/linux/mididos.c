@@ -10,7 +10,8 @@
  * Picture: SDL2 (KMSDRM and OpenGL ES on the R36S), only the rows that changed are uploaded.
  * Sound: SDL2's queue on the ALSA default device, which on the R36S goes through the system's mono mix to the speaker.
  * MIDI: bytes from the DOS program's MPU-401 to an ALSA raw MIDI device, when --midi names one.
- * Pad: the R36S's buttons as keys and a mouse; Select and Start held two seconds leave.
+ * Pad: the R36S's buttons as keys and a mouse, with an on-screen keyboard and a keymap for each program (pad.cpp); Select and
+ * Start held two seconds leave.
  */
 #define _GNU_SOURCE
 #include <SDL.h>
@@ -31,6 +32,7 @@
 #include <alsa/asoundlib.h>
 #endif
 #include "libretro.h"
+#include "pad.h"
 
 #ifndef MIDIDOS_VERSION
 #define MIDIDOS_VERSION "dev"
@@ -124,6 +126,21 @@ static bool video_open(void)
 	return true;
 }
 
+static int shot_wanted = -1;
+
+static void save_shot(void)
+{
+	const char *dir = getenv("MIDIDOS_SHOT_DIR");
+	int w, h;
+	if (!dir || SDL_GetRendererOutputSize(renderer, &w, &h)) return;
+	SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
+	if (!s) return;
+	char path[600];
+	snprintf(path, sizeof path, "%s/shot-%d.bmp", dir, shot_wanted);
+	if (SDL_RenderReadPixels(renderer, NULL, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch) || SDL_SaveBMP(s, path)) say("no screenshot: %s", SDL_GetError());
+	SDL_FreeSurface(s);
+}
+
 static void present(void)
 {
 	int sw, sh;
@@ -134,6 +151,8 @@ static void present(void)
 	d.y = (sh - d.h) / 2;
 	SDL_RenderClear(renderer);
 	SDL_RenderCopy(renderer, texture, NULL, &d);
+	mm_pad_draw(renderer);
+	if (shot_wanted >= 0) { save_shot(); shot_wanted = -1; }
 	SDL_RenderPresent(renderer);
 	frames_shown++;
 }
@@ -174,6 +193,9 @@ static void on_video(const void *data, unsigned w, unsigned h, size_t pitch)
 	}
 	if (changed) present();
 }
+
+void mm_repaint(void) { if (texture) present(); }
+void mm_screenshot(int n) { shot_wanted = n; mm_repaint(); }
 
 /* ---- sound ---- */
 static SDL_AudioDeviceID audio;
@@ -237,7 +259,7 @@ static const char *midi_device;
 static retro_keyboard_event_t key_event;
 static uint8_t keys_held[RETROK_LAST];
 static int mouse_dx, mouse_dy;
-static bool mouse_left, mouse_right;
+static bool mouse_left, mouse_right, mouse_middle;
 
 static void send_key(unsigned k, bool down)
 {
@@ -246,40 +268,16 @@ static void send_key(unsigned k, bool down)
 	if (key_event) key_event(down, k, 0, 0);
 }
 
-/* the R36S pad's raw button numbers (the stock kernel's codes, which Pockette's kernel keeps) */
-enum { PB_B, PB_A, PB_X, PB_Y, PB_L1, PB_R1, PB_L2, PB_R2, PB_UP, PB_DOWN, PB_LEFT, PB_RIGHT, PB_SELECT, PB_START, PB_L3, PB_R3, PB_FN, PB_N };
-static bool pad_down[PB_N];
-static unsigned pad_sent[PB_N];      /* the key a held button pressed, so that its release lets go of the same one */
-static Uint32 leave_since;
-
-static void pad_button(int b, bool down)
+/* what the pad (pad.cpp) asks for */
+void mm_key(unsigned k, int down) { send_key(k, down != 0); }
+void mm_mouse_button(int which, int down)
 {
-	if (b < 0 || b >= PB_N) return;
-	pad_down[b] = down;
-	if (b == PB_SELECT || b == PB_L3) mouse_left = down;
-	if (b == PB_START) mouse_right = down;
-	static const unsigned plain[PB_N] = {
-		[PB_B] = RETROK_ESCAPE, [PB_A] = RETROK_RETURN, [PB_X] = RETROK_BACKSPACE, [PB_Y] = RETROK_TAB,
-		[PB_L1] = RETROK_LALT, [PB_L2] = RETROK_LSHIFT, [PB_R2] = RETROK_LCTRL,
-		[PB_UP] = RETROK_UP, [PB_DOWN] = RETROK_DOWN, [PB_LEFT] = RETROK_LEFT, [PB_RIGHT] = RETROK_RIGHT,
-		[PB_R3] = RETROK_SPACE, [PB_FN] = RETROK_F1,
-	};
-	if (down) {
-		unsigned k = plain[b];
-		if (b == PB_R1 && pad_down[PB_L1]) k = RETROK_F10;
-		else if (pad_down[PB_R1]) {
-			if (b == PB_UP) k = RETROK_PAGEUP;
-			if (b == PB_DOWN) k = RETROK_PAGEDOWN;
-			if (b == PB_LEFT) k = RETROK_HOME;
-			if (b == PB_RIGHT) k = RETROK_END;
-		}
-		pad_sent[b] = k;
-		if (k) send_key(k, true);
-	} else if (pad_sent[b]) {
-		send_key(pad_sent[b], false);
-		pad_sent[b] = 0;
-	}
+	if (which == 1) mouse_right = down;
+	else if (which == 2) mouse_middle = down;
+	else mouse_left = down;
 }
+void mm_mouse_move(int dx, int dy) { mouse_dx += dx; mouse_dy += dy; }
+void mm_quit(void) { quit_asked = 1; }
 
 static unsigned sdl_to_retro(SDL_Keycode k)
 {
@@ -306,41 +304,25 @@ static unsigned sdl_to_retro(SDL_Keycode k)
 	}
 }
 
-static SDL_Joystick *joystick;
-
 static void on_input_poll(void)
 {
 	SDL_Event e;
+	mm_pad_tick();
 	while (SDL_PollEvent(&e)) {
+		if (mm_pad_event(&e)) continue;
 		switch (e.type) {
 		case SDL_QUIT: quit_asked = 1; break;
-		case SDL_JOYDEVICEADDED: if (!joystick) joystick = SDL_JoystickOpen(e.jdevice.which); break;
-		case SDL_JOYBUTTONDOWN:
-		case SDL_JOYBUTTONUP: pad_button(e.jbutton.button, e.type == SDL_JOYBUTTONDOWN); break;
 		case SDL_KEYDOWN:
 		case SDL_KEYUP: { unsigned k = sdl_to_retro(e.key.keysym.sym); if (k) send_key(k, e.type == SDL_KEYDOWN); break; }
-		case SDL_MOUSEMOTION: mouse_dx += e.motion.xrel; mouse_dy += e.motion.yrel; break;
+		case SDL_MOUSEMOTION: mm_mouse_move(e.motion.xrel, e.motion.yrel); break;
 		case SDL_MOUSEBUTTONDOWN:
 		case SDL_MOUSEBUTTONUP:
 			if (e.button.button == SDL_BUTTON_LEFT) mouse_left = e.type == SDL_MOUSEBUTTONDOWN;
 			if (e.button.button == SDL_BUTTON_RIGHT) mouse_right = e.type == SDL_MOUSEBUTTONDOWN;
+			if (e.button.button == SDL_BUTTON_MIDDLE) mouse_middle = e.type == SDL_MOUSEBUTTONDOWN;
 			break;
 		}
 	}
-	if (joystick && SDL_JoystickNumAxes(joystick) >= 2) {     /* left stick: the mouse, about 120 pixels a second at full */
-		const int dead = 11500;
-		int x = SDL_JoystickGetAxis(joystick, 0), y = SDL_JoystickGetAxis(joystick, 1);
-		static float fx, fy;
-		const float speed = (pad_down[PB_R1] ? 360.0f : 120.0f) / (float)core_fps;
-		if (abs(x) > dead) fx += speed * x / 32767.0f;
-		if (abs(y) > dead) fy += speed * y / 32767.0f;
-		mouse_dx += (int)fx; mouse_dy += (int)fy;
-		fx -= (int)fx; fy -= (int)fy;
-	}
-	if (pad_down[PB_SELECT] && pad_down[PB_START]) {
-		if (!leave_since) leave_since = SDL_GetTicks() | 1;
-		else if (SDL_GetTicks() - leave_since >= 2000 && !quit_asked) { say("Select and Start held: leaving"); quit_asked = 1; }
-	} else leave_since = 0;
 }
 
 static int16_t on_input_state(unsigned port, unsigned device, unsigned index, unsigned id)
@@ -355,6 +337,7 @@ static int16_t on_input_state(unsigned port, unsigned device, unsigned index, un
 		case RETRO_DEVICE_ID_MOUSE_Y: v = mouse_dy; mouse_dy = 0; return (int16_t)v;
 		case RETRO_DEVICE_ID_MOUSE_LEFT: return mouse_left;
 		case RETRO_DEVICE_ID_MOUSE_RIGHT: return mouse_right;
+		case RETRO_DEVICE_ID_MOUSE_MIDDLE: return mouse_middle;
 		}
 	}
 	return 0;
@@ -378,6 +361,9 @@ static void core_log(enum retro_log_level level, const char *fmt, ...)
 static bool on_environment(unsigned cmd, void *data)
 {
 	switch (cmd) {
+	case MIDIDOS_ENVIRONMENT_PROGRAM:
+		mm_pad_program(data);
+		return true;
 	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
 		((struct retro_log_callback *)data)->log = core_log;
 		return true;
@@ -486,7 +472,6 @@ int main(int argc, char **argv)
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
 	if (!video_open()) return 1;
-	if (SDL_NumJoysticks() > 0) joystick = SDL_JoystickOpen(0);
 
 #ifdef MIDIDOS_ALSA
 	if (midi_device) {
