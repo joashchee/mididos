@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 (2026-12-11, not released)
+
+- Sound no longer breaks up when a DOS program copies a lot of memory: copying now counts against the emulated processor's speed,
+  so such a program runs it slower instead. Measured on a Mac; not run on a unit.
+
 ## 0.2.0 (2026-12-11, not released)
 
 - `scripts/run-dos.sh` runs any DOS program headless as the R36S's machine, for testing it on a computer.

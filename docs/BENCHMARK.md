@@ -19,7 +19,9 @@ These are what is being compared:
 - **Emulator base.** DOSBox Pure grew from DOSBox SVN; DOSBox Staging 0.81.2 has its own mixer, resampler and drawing.
 - **Threads.** DOSBox Pure emulates on one thread while the host mixes and draws on another. Staging does most of it on one.
   So compare the **whole process's CPU** (the report's "CPU, one core=100"), not the busiest thread.
-- **Patches.** Both have long file names and an on-screen keyboard; they change nothing the benchmark measures.
+- **Patches.** Both have long file names and an on-screen keyboard; they change nothing the benchmark measures. mididos also
+  charges the recompiler a cycle for each element of a repeated copy (`core/rep-cycles.patch`), so at the same 8000 cycles a
+  program that copies much memory gets less done under mididos. The results below are from before that change.
 - **What the program is told.** mididos sets variables that describe the machine (`README.md`); DOSBox Staging does not. A program
   that reads them may use less under mididos, so check that a benchmark's loads are the same under both.
 - **Underruns** are counted by each program its own way. Do not compare them.

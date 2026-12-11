@@ -69,7 +69,7 @@ version) and:
 
 | Variable | Says | Example |
 |---|---|---|
-| `AH_HOST` | what is saying it | `mididos 0.2.0` |
+| `AH_HOST` | what is saying it | `mididos 0.2.1` |
 | `AH_DEVICE` | `r36s`, or `unknown` | `r36s` |
 | `AH_CYCLES` | the DOSBox cycles; `0` when not a fixed number | `8000` |
 | `AH_MEMORY` | megabytes | `16` |

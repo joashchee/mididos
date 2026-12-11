@@ -13,3 +13,5 @@ grep -q mididos_program "$SRC/src/dos/dos_execute.cpp" || patch -p1 -s --no-back
 # long file names (INT 21h AH=71h): our source beside the core's, and the call to it (core/lfn.patch)
 cmp -s "$HERE/lfn.cpp" "$SRC/src/dos/mididos_lfn.cpp" || cp "$HERE/lfn.cpp" "$SRC/src/dos/mididos_lfn.cpp"
 grep -q mididos_lfn_call "$SRC/src/dos/dos.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/lfn.patch"
+# a repeated string instruction costs the recompiler a cycle an element, as it does the interpreter (core/rep-cycles.patch)
+grep -q 'mididos: REP' "$SRC/src/cpu/core_dynrec/operators.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/rep-cycles.patch"
