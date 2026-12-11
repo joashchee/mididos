@@ -74,14 +74,32 @@ int main(int argc, char **argv)
 	check("a speed that is not fixed is not known, and the mixer is left to measure",
 	      has(o, "AH_CYCLES=0\n") && has(o, "AH_MIXER=auto\n@set AH_RATE=auto\n"));
 	check("cards: no SB16 or UltraSound or printer port, MIDI there", has(o, "AH_SOUND=opl,speaker,midi\n"));
+	check("a MIDI output is given to DOS, before [autoexec]", has(o, "\n[midi]\nmpu401 = intelligent\nmididevice = default\nmidiconfig = frontend\n[autoexec]"));
 	check("an unknown machine, no pad", has(o, "AH_DEVICE=unknown\n") && has(o, "AH_INPUT=mouse,keyboard\n") && has(o, "AH_MEMORY=32\n"));
 	check("[autoexec] on the last line with no newline", has(o, "[autoexec]\n@set ANSIHOST=1\n"));
 
-	/* MIDI off in the configuration; no [autoexec] at all */
+	/* the repository's machine says no MIDI; a device that opened turns it on */
+	struct mm_machine plugged = r36s;
+	plugged.midi = 1;
+	put(conf, whole);
+	mm_report(&plugged, conf, out, NULL);
+	o = slurp(out);
+	check("a device plugged into the R36S turns MIDI on and is said", has(o, "AH_SOUND=gus,sb16,opl,speaker,lpt,midi\n") && has(o, "midiconfig = frontend\n[autoexec]\n"));
+
+	put(conf, "[midi]\nmididevice = default\nmidiconfig = MY.SF2\n[autoexec]\n");
+	mm_report(&plugged, conf, out, NULL);
+	check("a SoundFont the configuration chose is left alone", !has(slurp(out), "frontend"));
+
+	put(conf, "[midi]\nmpu401 = uart\n");
+	mm_report(&plugged, conf, out, NULL);
+	check("UART stays UART, and a configuration without [autoexec] gets both", has(slurp(out), "mpu401 = uart\nmididevice = default\nmidiconfig = frontend\n[autoexec]\n@set ANSIHOST=1\n"));
+
+	/* no MIDI output; no [autoexec] at all */
 	put(conf, "[midi]\nmididevice = none\n[sblaster]\nsbtype = none");
+	pc.midi = 0;
 	mm_report(&pc, conf, out, NULL);
 	o = slurp(out);
-	check("MIDI is not offered when the configuration has none, nor FM without a Sound Blaster", has(o, "AH_SOUND=speaker,lpt\n"));
+	check("MIDI is not offered with no output, nor FM without a Sound Blaster", has(o, "AH_SOUND=speaker,lpt\n") && !has(o, "frontend"));
 	check("a configuration without [autoexec] gets one", has(o, "sbtype = none\n[autoexec]\n@set ANSIHOST=1\n"));
 
 	snprintf(conf, sizeof conf, "%s/not-there.conf", dir);

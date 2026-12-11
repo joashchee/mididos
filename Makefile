@@ -15,7 +15,7 @@ ALSA       ?= 1
 
 HOST_CFLAGS := -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) -I$(CORE_SRC)/libretro-common/include \
 	-DMIDIDOS_VERSION='"$(VERSION)"' -DMIDIDOS_CORE_PIN='"$(DBP_VERSION) at $(shell echo $(DBP_COMMIT) | cut -c1-10)"' $(shell $(PKG_CONFIG) --cflags sdl2)
-HOST_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2) -ldl
+HOST_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2) -ldl -pthread
 ifeq ($(ALSA),1)
 HOST_CFLAGS += -DMIDIDOS_ALSA $(shell $(PKG_CONFIG) --cflags alsa)
 HOST_LIBS   += $(shell $(PKG_CONFIG) --libs alsa)
@@ -28,16 +28,20 @@ core: $(OUT)/dosbox_pure_libretro.so
 
 HOST_HEADERS := host/linux/pad.h host/linux/keyboard.h host/linux/keymap.h host/linux/osk.h
 
-$(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o $(OUT)/report.o
+$(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o $(OUT)/report.o $(OUT)/midi.o
 	$(CXX) $(CPUFLAGS) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(HOST_LIBS)
 
-$(OUT)/mididos.o: host/linux/mididos.c host/linux/pad.h host/linux/report.h VERSION core/PIN
+$(OUT)/mididos.o: host/linux/mididos.c host/linux/pad.h host/linux/report.h host/linux/midi.h VERSION core/PIN
 	mkdir -p $(OUT)
 	$(CC) $(HOST_CFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(OUT)/report.o: host/linux/report.c host/linux/report.h
 	mkdir -p $(OUT)
 	$(CC) $(HOST_CFLAGS) $(CFLAGS) -c -o $@ $<
+
+$(OUT)/midi.o: host/linux/midi.c host/linux/midi.h
+	mkdir -p $(OUT)
+	$(CC) $(HOST_CFLAGS) -pthread $(CFLAGS) -c -o $@ $<
 
 $(OUT)/pad.o: host/linux/pad.cpp $(HOST_HEADERS) $(OUT)/font8x8.h
 	$(CXX) -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) $(CFLAGS) -I$(OUT) -I$(CORE_SRC)/libretro-common/include \
@@ -50,7 +54,7 @@ $(OUT)/font8x8.h: core/PIN
 		sed 's/^Bit8u /static const unsigned char /' > $@.new
 	grep -q int10_font_08 $@.new && mv $@.new $@
 
-$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/program-hook.patch core/lfn.cpp core/lfn.patch core/rep-cycles.patch core/PIN
+$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/program-hook.patch core/lfn.cpp core/lfn.patch core/rep-cycles.patch core/first-exit.patch core/PIN
 	mkdir -p $(OUT)
 	sh core/prepare.sh $(CORE_SRC)
 	# the core's Makefile adds to CFLAGS and LDFLAGS, so a caller's are kept out of it

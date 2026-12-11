@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A USB MIDI device plugged in at start is found and used with nothing to set, and the DOS program is told there is MIDI.
+  Tested in a container with a file in place of the device; not run with a real one.
+- A program that ends before the first picture is no longer run a second time. Tested in a container; not run on a unit.
+- Sending MIDI no longer makes the emulator wait for the device, so a large SysEx dump cannot stall the sound.
+
 ## 0.2.1 (2026-12-11, not released)
 
 - Sound no longer breaks up when a DOS program copies a lot of memory: copying now counts against the emulated processor's speed,

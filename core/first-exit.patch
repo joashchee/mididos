@@ -1,0 +1,21 @@
+--- a/dosbox_pure_libretro.cpp	2026-12-11 18:28:33.711783256 +0800
++++ b/dosbox_pure_libretro.cpp	2026-12-11 18:28:33.739485970 +0800
+@@ -3336,7 +3336,8 @@
+ {
+ 	DBP_ASSERT(dbp_state != DBPSTATE_BOOT);
+ 	DBP_ThreadControl(TCM_FINISH_FRAME);
+-	if (dbp_biosreboot || dbp_state == DBPSTATE_EXITED)
++	// mididos: a .conf whose autoexec ran 'exit' before the first frame has finished; starting it again would run its program twice
++	if (dbp_biosreboot || (dbp_state == DBPSTATE_EXITED && !(dbp_skip_c_mount && dbp_crash_message.empty())))
+ 	{
+ 		// A reboot can happen during the first frame if puremenu wants to change DOSBox machine config or if autoexec via dosbox.conf ran 'exit'
+ 		DBP_ASSERT(dbp_state == DBPSTATE_EXITED && (dbp_biosreboot || dbp_crash_message.size() || (control && !dbp_game_running)));
+@@ -3344,7 +3345,7 @@
+ 		DBP_ThreadControl(TCM_FINISH_FRAME);
+ 		DBP_ASSERT((!dbp_biosreboot && dbp_state == DBPSTATE_FIRST_FRAME) || dbp_crash_message.size() || (control && !dbp_game_running));
+ 	}
+-	DBP_ASSERT(render.src.fps > 10.0); // validate initialized video mode after first frame
++	DBP_ASSERT(render.src.fps > 10.0 || dbp_state == DBPSTATE_EXITED); // mididos: validate initialized video mode after first frame
+ 	const DBP_Buffer& buf = dbp_buffers[buffer_active];
+ 	const Bit32u vscale = (Bit32u)atoi(DBP_Option::Get(DBP_Option::voodoo_scale)), vscale2 = (vscale < 16 ? vscale : 1), vw = 640 * vscale2, vh = 480 * vscale2;
+ 	av_info.geometry.max_width = (buf.width > 1024 ? buf.width : 1024);

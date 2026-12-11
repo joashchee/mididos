@@ -20,6 +20,7 @@ Docker (or Colima), for 64-bit ARM Linux:
 scripts/build-linux.sh        # build/linux/mididos and dosbox_pure_libretro.so
 tests/test_linux.sh           # runs DOS programs with it, headless, pressing the pad's buttons
 tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
+tests/test_midi.sh            # the MIDI queue, on this computer
 tests/test_report.sh          # what a program is told about the machine, on this computer
 ```
 
@@ -38,8 +39,12 @@ Pockette's graphics image builds it with `image/build.sh --config dos --mididos 
 ## Use
 
 ```sh
-mididos [--midi hw:1,0,0] [--core FILE] [--option KEY=VALUE] FILE.conf
+mididos [--midi hw:1,0,0|none] [--core FILE] [--option KEY=VALUE] FILE.conf
 ```
+
+**MIDI:** a USB MIDI device (class-compliant) that is plugged in when mididos starts gets what the DOS program sends to its
+MPU-401 (port 330h); there is nothing to set. `--midi` names a device instead, or `none` turns this off. A configuration that
+chooses a synthesizer of its own (a SoundFont or ROMs in `midiconfig`) keeps it. Not yet tried with a real device.
 
 `FILE.conf` is a DOSBox configuration. Start from `config/r36s.conf` and add:
 
@@ -73,7 +78,7 @@ version) and:
 | `AH_DEVICE` | `r36s`, or `unknown` | `r36s` |
 | `AH_CYCLES` | the DOSBox cycles; `0` when not a fixed number | `8000` |
 | `AH_MEMORY` | megabytes | `16` |
-| `AH_SOUND` | the sound there is: `gus,sb16,opl,speaker,lpt,midi` (`midi` only when `--midi` opened a device) | `gus,sb16,opl,speaker,lpt` |
+| `AH_SOUND` | the sound there is: `gus,sb16,opl,speaker,lpt,midi` (`midi` only when a MIDI device opened) | `gus,sb16,opl,speaker,lpt` |
 | `AH_INPUT` | `pad,touch,mouse,keyboard` | `pad,mouse,keyboard` |
 | `AH_LFN` | `1`: long file name calls work | `1` |
 | `AH_MIXER` | `0` when there is nothing to spare for mixing sound in software (an R36S at up to 8000 cycles), else `auto` | `0` |

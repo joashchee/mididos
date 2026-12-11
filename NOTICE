@@ -13,6 +13,8 @@ Downloaded at build time, never kept in this repository:
     Also modified (2026-12-10, core/lfn.cpp and core/lfn.patch): the long file name calls (INT 21h AH=71h) for mounted folders.
     Also modified (2026-12-11, core/rep-cycles.patch): the recompiler charges a cycle for each element of a repeated string
     instruction, as the core's interpreter does, so that copying memory cannot take far more work than the set speed.
+    Also modified (2026-12-11, core/first-exit.patch): a .conf whose program ends before the first video frame is not started
+    a second time.
     host/linux/pad.cpp draws with DOSBox's 8x8 font, taken from the core's source at build time.
     Inside it, in our build: libretro-common, TinySoundFont and SIMDe headers (MIT); Nuked OPL3 and Munt's MT-32 emulation
     (LGPL-2.1-or-later); Nuked-SC55 by nukeykt (GPL-2.0-or-later); MAME sound chips and Voodoo code (BSD).

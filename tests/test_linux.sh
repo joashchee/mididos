@@ -13,9 +13,9 @@ run() { docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v 
 
 run 10 --version
 chk "--version names itself and the core's pin" "grep -q '^mididos $(cat "$REPO/VERSION") (DOSBox Pure ' '$T/log'"
-conf c 'echo hello> OUT.TXT' > "$T/t.conf"
+conf c 'echo hello>> OUT.TXT' > "$T/t.conf"
 rc=0; run 60 "--option dosbox_pure_perfstats=detailed /t/t.conf" || rc=$?
-chk "a program that ends at once: its file is written, and mididos ends cleanly (it used to run out of memory)" "[ $rc = 0 ] && grep -q hello '$T/c/OUT.TXT' && grep -q 'ended at once' '$T/log'"
+chk "a program that ends at once: it runs once (it used to run twice), and mididos ends cleanly" "[ $rc = 0 ] && [ \"\$(grep -c hello '$T/c/OUT.TXT')\" = 1 ] && grep -q 'ended at once' '$T/log'"
 rc=0; run 10 /t/nope.conf || rc=$?
 chk "a missing configuration is refused" "[ $rc = 2 ]"
 rc=0; run 10 /t/c/OUT.TXT || rc=$?
@@ -27,6 +27,16 @@ rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$
   sh -c "SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/env.conf" > "$T/log" 2>&1 || rc=$?
 chk "a DOS program is told what it runs on" "[ $rc = 0 ] && grep -q '^ANSIHOST=1' '$T/c/ENV.TXT' && grep -q '^AH_HOST=mididos $(cat "$REPO/VERSION")' '$T/c/ENV.TXT' && grep -q '^AH_CYCLES=8000' '$T/c/ENV.TXT' && grep -q '^AH_SOUND=gus,sb16,opl,speaker,lpt' '$T/c/ENV.TXT' && grep -q '^AH_LFN=1' '$T/c/ENV.TXT'"
 chk "and the same is in ANSIHOST.TXT" "grep -qx 'ansihost=1' '$T/ANSIHOST.TXT' && grep -qx 'cycles=8000' '$T/ANSIHOST.TXT'"
+
+# MIDI: a DOS program writes a note to the MPU-401 and the host sends it on (to a file here, in place of a USB device)
+mkdir -p "$T/midi"
+# NOTE.COM: UART mode (3Fh to port 331h), then note on and note off to port 330h
+printf '\272\061\003\260\077\356\272\060\003\260\220\356\260\074\356\260\144\356\260\200\356\260\074\356\260\100\356\315\040' > "$T/midi/NOTE.COM"
+conf midi 'NOTE.COM\nset> ENV.TXT' > "$T/midi.conf"
+rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_MIDI_FILE=/t/midi.bin mididos-build \
+  sh -c "SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/midi.conf" > "$T/log" 2>&1 || rc=$?
+chk "a note a DOS program plays on the MPU-401 reaches the MIDI output" "[ $rc = 0 ] && od -An -v -tx1 '$T/midi.bin' | tr -d ' \n' | grep -q 903c64803c40"
+chk "and the program is told there is MIDI" "grep -q '^AH_SOUND=.*,midi' '$T/midi/ENV.TXT'"
 
 # the pad alone: the on-screen keyboard types at the prompt, and a running program gets its own keymap (screenshots in build/test/shots)
 mkdir -p "$T/typed" "$T/keys" "$T/km" "$T/shots"
@@ -49,9 +59,7 @@ chk "B is Esc again once the menu is closed: the program ends, and so does midid
 # long file names: a DOS program makes, finds, renames and deletes them (answers as DOSBox-X gives them)
 mkdir -p "$T/long"
 python3 "$REPO/tests/lfn/lfntest.py" build "$T/long"
-# DELAY.COM waits a second first: the core runs a program twice if it ends before the first video frame
-mkdir -p "$T/delay"; printf '\264\206\271\017\000\272\100\102\315\025\315\040' > "$T/delay/DELAY.COM"
-conf long 'mount d "/t/delay"\nd:\\DELAY.COM\nLFNTEST.COM' > "$T/long.conf"
+conf long LFNTEST.COM > "$T/long.conf"
 rc=0; run 60 /t/long.conf || rc=$?
 python3 "$REPO/tests/lfn/lfntest.py" check "$T/long" > "$T/lfn.log" 2>&1 || rc=1
 chk "long file names: every call answered right, and the host folder is left as it should be" "[ $rc = 0 ] && grep -q ', 0 wrong' '$T/lfn.log'"

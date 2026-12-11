@@ -1,7 +1,7 @@
 /* mididos: the Linux host (R36S) for the DOSBox Pure core, a small libretro frontend.
  * SPDX-License-Identifier: GPL-2.0-or-later
  *
- *   mididos [--midi ALSA_DEVICE] [--core FILE] [--option KEY=VALUE]... FILE.conf
+ *   mididos [--midi ALSA_DEVICE|none] [--core FILE] [--option KEY=VALUE]... FILE.conf
  *   mididos --version
  *
  * FILE.conf is a DOSBox configuration, [autoexec] included: DOSBox Pure then behaves like plain DOSBox (no start menu, no save
@@ -9,7 +9,7 @@
  *
  * Picture: SDL2 (KMSDRM and OpenGL ES on the R36S), only the rows that changed are uploaded.
  * Sound: SDL2's queue on the ALSA default device, which on the R36S goes through the system's mono mix to the speaker.
- * MIDI: bytes from the DOS program's MPU-401 to an ALSA raw MIDI device, when --midi names one.
+ * MIDI: bytes from the DOS program's MPU-401 to a USB MIDI device found at start, or the one --midi names (midi.c).
  * Report: what the machine is and offers, as environment variables the DOS program can read (report.c). The same is written to
  * ANSIHOST.TXT in the temporary folder, or where MIDIDOS_HOST_REPORT says, for a person to read.
  * Pad: the R36S's buttons as keys and a mouse, with an on-screen keyboard and a keymap for each program (pad.cpp); Select and
@@ -30,10 +30,8 @@
 #ifdef __linux__
 #include <sys/prctl.h>
 #endif
-#ifdef MIDIDOS_ALSA
-#include <alsa/asoundlib.h>
-#endif
 #include "libretro.h"
+#include "midi.h"
 #include "pad.h"
 #include "report.h"
 
@@ -247,15 +245,13 @@ static void on_audio_sample(int16_t l, int16_t r)
 }
 
 /* ---- MIDI ---- */
-#ifdef MIDIDOS_ALSA
-static snd_rawmidi_t *midi_out;
+static bool midi_on;
 static bool midi_in_on(void) { return false; }                 /* input: not wired yet */
-static bool midi_out_on(void) { return midi_out != NULL; }
+static bool midi_out_on(void) { return midi_on; }
 static bool midi_read(uint8_t *byte) { (void)byte; return false; }
-static bool midi_write(uint8_t byte, uint32_t delta) { (void)delta; return midi_out && snd_rawmidi_write(midi_out, &byte, 1) == 1; }
-static bool midi_flush(void) { return midi_out && snd_rawmidi_drain(midi_out) == 0; }
+static bool midi_write(uint8_t byte, uint32_t delta) { (void)delta; return mm_midi_put(byte); }
+static bool midi_flush(void) { return midi_on; }                /* the sending thread has it already */
 static struct retro_midi_interface midi_if = { midi_in_on, midi_out_on, midi_read, midi_write, midi_flush };
-#endif
 static const char *midi_device;
 
 /* ---- input ---- */
@@ -414,12 +410,10 @@ static bool on_environment(unsigned cmd, void *data)
 	case RETRO_ENVIRONMENT_SHUTDOWN:
 		core_ended = true;
 		return true;
-#ifdef MIDIDOS_ALSA
 	case RETRO_ENVIRONMENT_GET_MIDI_INTERFACE:
-		if (!midi_out) return false;
+		if (!midi_on) return false;
 		*(struct retro_midi_interface *)data = midi_if;     /* DOSBox Pure passes the struct to fill */
 		return true;
-#endif
 	default:
 		return false;
 	}
@@ -459,7 +453,7 @@ int main(int argc, char **argv)
 	}
 	size_t len = content ? strlen(content) : 0;
 	if (len < 6 || strcasecmp(content + len - 5, ".conf")) {
-		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE] [--core FILE] [--option KEY=VALUE]... FILE.conf | --version\n");
+		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE|none] [--core FILE] [--option KEY=VALUE]... FILE.conf | --version\n");
 		return 2;
 	}
 	if (access(content, R_OK)) { say("cannot read %s", content); return 2; }
@@ -476,21 +470,13 @@ int main(int argc, char **argv)
 	signal(SIGTERM, on_signal);
 	if (!video_open()) return 1;
 
-#ifdef MIDIDOS_ALSA
-	if (midi_device) {
-		int r = snd_rawmidi_open(NULL, &midi_out, midi_device, 0);
-		if (r < 0) say("cannot open MIDI device %s: %s", midi_device, snd_strerror(r));
-		else say("MIDI out on %s", midi_device);
-	}
-#else
-	if (midi_device) say("this build has no MIDI");
-#endif
+	char midi_said[160];
+	midi_on = mm_midi_open(midi_device, midi_said, sizeof midi_said);
+	if (midi_on) say("MIDI out on %s", midi_said);
+	else if (*midi_said) say("%s", midi_said);
 
 	/* tell DOS what it runs on: the core is given a copy of the configuration that sets it first thing */
-	struct mm_machine machine = { .version = MIDIDOS_VERSION, .pad = SDL_NumJoysticks() > 0, .touch = SDL_GetNumTouchDevices() > 0 };
-#ifdef MIDIDOS_ALSA
-	machine.midi = midi_out != NULL;
-#endif
+	struct mm_machine machine = { .version = MIDIDOS_VERSION, .pad = SDL_NumJoysticks() > 0, .touch = SDL_GetNumTouchDevices() > 0, .midi = midi_on };
 	const char *model_file = getenv("MIDIDOS_MODEL_FILE");     /* for testing as another board (scripts/run-dos.sh) */
 	mm_machine_look(&machine, model_file && *model_file ? model_file : "/proc/device-tree/model");
 	const char *slash = strrchr(content, '/');
@@ -559,9 +545,8 @@ int main(int argc, char **argv)
 	core.unload_game();
 	core.deinit();
 	if (audio) SDL_CloseAudioDevice(audio);
-#ifdef MIDIDOS_ALSA
-	if (midi_out) snd_rawmidi_close(midi_out);
-#endif
+	unsigned long midi_lost = mm_midi_close();    /* after the core, which ends by silencing every channel */
+	if (midi_lost) say("%lu MIDI bytes could not be sent", midi_lost);
 	SDL_Quit();
 	unlink(told);                     /* the core reads it again when the machine restarts, so only now */
 	rmdir(scratch_dir);

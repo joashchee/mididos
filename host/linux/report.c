@@ -13,7 +13,7 @@
 struct given {
 	long cycles;                     /* 0: not a fixed number */
 	int memory;
-	char sbtype[16], oplmode[16], mididevice[16];
+	char sbtype[16], oplmode[16], mididevice[16], midiconfig[16], mpu401[16];
 	int gus, speaker, lpt;
 };
 
@@ -46,6 +46,8 @@ static void setting(struct given *g, const char *section, const char *key, const
 	else if (!strcasecmp(section, "sblaster") && !strcasecmp(key, "sbtype")) snprintf(g->sbtype, sizeof g->sbtype, "%s", v);
 	else if (!strcasecmp(section, "sblaster") && !strcasecmp(key, "oplmode")) snprintf(g->oplmode, sizeof g->oplmode, "%s", v);
 	else if (!strcasecmp(section, "midi") && !strcasecmp(key, "mididevice")) snprintf(g->mididevice, sizeof g->mididevice, "%s", v);
+	else if (!strcasecmp(section, "midi") && !strcasecmp(key, "midiconfig")) snprintf(g->midiconfig, sizeof g->midiconfig, "%s", v);
+	else if (!strcasecmp(section, "midi") && !strcasecmp(key, "mpu401")) snprintf(g->mpu401, sizeof g->mpu401, "%s", v);
 	else if (!strcasecmp(section, "gus") && !strcasecmp(key, "gus")) g->gus = is_true(v);
 	else if (!strcasecmp(section, "speaker") && !strcasecmp(key, "pcspeaker")) g->speaker = is_true(v);
 	else if (!strcasecmp(section, "speaker") && !strcasecmp(key, "disney")) g->lpt = is_true(v);
@@ -138,8 +140,23 @@ static void put_variables(FILE *f, const struct report *r)
 	}
 }
 
-/* the configuration with the variables first in its [autoexec]; one without gets that section at its end */
-static int copy_with(const char *conf, const char *out, const struct report *r)
+/* A MIDI output that opened is given to DOS unless the configuration chose a synthesizer of its own (a SoundFont or ROMs in
+ * midiconfig, or a device by name). All three settings are needed: the core switches the MPU-401 off unless it is named. */
+static int gives_midi(const struct mm_machine *m, const struct given *g)
+{
+	return m->midi && (!*g->midiconfig || !strcasecmp(g->midiconfig, "frontend"))
+	       && (!strcasecmp(g->mididevice, "none") || !strcasecmp(g->mididevice, "default"));
+}
+
+static void put_midi(FILE *f, const struct given *g)
+{
+	const char *mpu = !strcasecmp(g->mpu401, "uart") ? "uart" : "intelligent";
+	fprintf(f, "[midi]\nmpu401 = %s\nmididevice = default\nmidiconfig = frontend\n", mpu);
+}
+
+/* The configuration with the variables first in its [autoexec]; one without gets that section at its end. `midi`, when not
+ * NULL, adds the settings that send MIDI to the host, just before it. */
+static int copy_with(const char *conf, const char *out, const struct report *r, const struct given *midi)
 {
 	FILE *in = fopen(conf, "r"), *f = in ? fopen(out, "w") : NULL;
 	if (!f) { if (in) fclose(in); return 0; }
@@ -147,18 +164,22 @@ static int copy_with(const char *conf, const char *out, const struct report *r)
 	size_t cap = 0;
 	int put = 0, ended = 1;
 	while (getline(&line, &cap, in) >= 0) {
-		fputs(line, f);
-		ended = line[0] && line[strlen(line) - 1] == '\n';
 		const char *s = line;
 		while (*s == ' ' || *s == '\t') s++;
-		if (!put && opens(s, section, sizeof section) && !strcasecmp(section, "autoexec")) {
+		const int autoexec = !put && opens(s, section, sizeof section) && !strcasecmp(section, "autoexec");
+		if (autoexec && midi) put_midi(f, midi);
+		fputs(line, f);
+		ended = line[0] && line[strlen(line) - 1] == '\n';
+		if (autoexec) {
 			if (!ended) fputc('\n', f);
 			put_variables(f, r);
 			put = ended = 1;
 		}
 	}
 	if (!put) {
-		fputs(ended ? "[autoexec]\n" : "\n[autoexec]\n", f);
+		if (!ended) fputc('\n', f);
+		if (midi) put_midi(f, midi);
+		fputs("[autoexec]\n", f);
 		put_variables(f, r);
 	}
 	free(line);
@@ -205,8 +226,10 @@ int mm_report(const struct mm_machine *m, const char *conf, const char *out, con
 	struct given g;
 	struct report r;
 	if (!read_given(conf, &g)) return 0;
+	const int midi = gives_midi(m, &g);
+	if (midi) snprintf(g.mididevice, sizeof g.mididevice, "default");
 	decide(m, &g, &r);
-	if (!copy_with(conf, out, &r)) return 0;
+	if (!copy_with(conf, out, &r, midi ? &g : NULL)) return 0;
 	if (text) write_text(m, text, &r);
 	return 1;
 }
