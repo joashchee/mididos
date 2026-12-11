@@ -103,6 +103,11 @@ int main(int argc, char **argv)
 	check("with nothing plugged in the MPU-401 is still there for later, and DOS is not told there is MIDI",
 	      has(o, "midiconfig = frontend\n[autoexec]\n") && has(o, "AH_SOUND=gus,sb16,opl,speaker,lpt\n"));
 
+	/* a host that knows what it runs on says so */
+	struct mm_machine mac = { .version = "9.9", .device = "mac" };
+	mm_report(&mac, conf, out, NULL);
+	check("a Mac is said to be one", has(slurp(out), "AH_DEVICE=mac\n"));
+
 	/* MIDI off; no [autoexec] at all */
 	put(conf, "[midi]\nmididevice = none\n[sblaster]\nsbtype = none");
 	pc.midi = pc.midi_port = 0;

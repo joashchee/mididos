@@ -309,6 +309,13 @@ static bool on_environment(unsigned cmd, void *data)
 	}
 }
 
+static void unload(void)
+{
+	dlclose(loaded);
+	loaded = NULL;
+	memset(&core, 0, sizeof core);
+}
+
 bool mm_start(const char *core_path, const char *conf_path, const char *scratch_dir, char *why, size_t why_size)
 {
 	// nothing left over from a run before this one
@@ -334,13 +341,13 @@ bool mm_start(const char *core_path, const char *conf_path, const char *scratch_
 	void *so = loaded = dlopen(core_path, RTLD_NOW | RTLD_LOCAL);
 	if (!so) { snprintf(why, why_size, "The emulator could not be loaded: %s", dlerror()); return false; }
 #define SYM(name) do { *(void **)&core.name = dlsym(so, "retro_" #name); \
-	if (!core.name) { snprintf(why, why_size, "The emulator has no retro_" #name "."); return false; } } while (0)
+	if (!core.name) { snprintf(why, why_size, "The emulator has no retro_" #name "."); unload(); return false; } } while (0)
 	SYM(set_environment); SYM(set_video_refresh); SYM(set_audio_sample); SYM(set_audio_sample_batch);
 	SYM(set_input_poll); SYM(set_input_state); SYM(init); SYM(deinit); SYM(load_game); SYM(unload_game);
 	SYM(run); SYM(get_system_av_info); SYM(set_controller_port_device);
 #undef SYM
 	if (!picture) picture = malloc(MM_PICTURE_MAX);
-	if (!picture) { snprintf(why, why_size, "Not enough memory."); return false; }
+	if (!picture) { snprintf(why, why_size, "Not enough memory."); unload(); return false; }
 	snprintf(scratch, sizeof scratch, "%s", scratch_dir);
 	core.set_environment(on_environment);
 	core.set_video_refresh(on_video);
@@ -350,12 +357,18 @@ bool mm_start(const char *core_path, const char *conf_path, const char *scratch_
 	core.set_input_state(on_input_state);
 	core.init();
 	const struct retro_game_info game = { conf_path, NULL, 0, NULL };
-	if (!core.load_game(&game)) { snprintf(why, why_size, "The emulator refused the settings file."); return false; }
+	if (!core.load_game(&game)) { snprintf(why, why_size, "The emulator refused the settings file."); core.deinit(); unload(); return false; }
 	core.set_controller_port_device(0, RETRO_DEVICE_NONE);
 	struct retro_system_av_info av;
 	core.get_system_av_info(&av);
 	// a program that ends before the first picture leaves no frame rate; running on would ask for gigabytes of silence
-	if (!(av.timing.fps > 10)) { snprintf(why, why_size, "The program ended at once."); return false; }
+	if (!(av.timing.fps > 10)) {
+		snprintf(why, why_size, "The program ended at once.");
+		core.unload_game();
+		core.deinit();
+		unload();
+		return false;
+	}
 	core_fps = av.timing.fps;
 	if (av.timing.sample_rate > 0) rate = (unsigned)(av.timing.sample_rate + 0.5);
 	return true;
@@ -404,7 +417,5 @@ void mm_run(void)
 	atomic_store(&ended, true);
 	core.unload_game();
 	core.deinit();
-	dlclose(loaded);
-	loaded = NULL;
-	memset(&core, 0, sizeof core);
+	unload();
 }

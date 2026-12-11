@@ -1,16 +1,17 @@
 # mididos
 
 A DOS host for sound and MIDI, built on the [DOSBox Pure](https://codeberg.org/schelling/dosbox-pure) core. For the R36S
-handheld (under [Pockette](https://github.com/joashchee/pockette)). The core also builds for macOS and iOS.
+handheld (under [Pockette](https://github.com/joashchee/pockette)), the Mac, iPad and iPhone.
 
 **Early: there is no release. On a real R36S an early build has run a sound benchmark; the on-screen keyboard, the keymaps and
-what a program is told about the machine have not run there. Nothing has run on an iPhone or iPad.**
+what a program is told about the machine have not run there. Nothing has run on an iPhone or iPad. The Mac app has run
+programs without its window; nobody has used its screens yet.**
 
 | Platform | State |
 |---|---|
 | R36S (Linux, arm64) | a working host (`host/linux`): picture, sound, pad, MIDI in and out. Kept up with all nine loads of a sound benchmark on a unit |
-| macOS | the core builds, with the recompiler; no app |
-| iPadOS, iOS | the core builds, interpreter only; no app |
+| macOS | an app (`host/apple`), universal, with the recompiler; not released |
+| iPadOS, iOS | the same app, interpreter only; compiles, never run |
 
 ## Build
 
@@ -24,7 +25,16 @@ tests/test_midi.sh            # the MIDI queues and plugging, on this computer
 tests/test_report.sh          # what a program is told about the machine, on this computer
 ```
 
-Xcode, for the Apple cores: `scripts/build-core-apple.sh macos` or `ios`.
+Xcode, for the Apple apps:
+
+```sh
+MIDIDOS_UNSIGNED=1 scripts/build-release.sh   # build/release/mididos.app, for this Mac
+scripts/build-ios.sh                          # the Xcode project of the iPad and iPhone app (needs XcodeGen)
+```
+
+Choose a folder, then a program in it (`.EXE`, `.COM` or `.BAT`, with a DOS name). The folder is C:. The Mac's keyboard and
+mouse are the program's; on iPad and iPhone a drag moves the mouse, a tap clicks (two fingers: right button), and there is a
+keyboard with the keys DOS needs.
 
 How fast is an iPhone or iPad? `scripts/build-speedtest.sh` (Xcode and XcodeGen) makes the project of a small app that runs a
 sound benchmark on the device. `tests/test_apple_runner.sh` tries its runner on a Mac.

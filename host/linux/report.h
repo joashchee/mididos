@@ -8,6 +8,7 @@
 /* the real machine, as the host finds it */
 struct mm_machine {
 	const char *version;     /* mididos's */
+	const char *device;      /* what the host knows it is ("mac", "iphone", "ipad"), or NULL to tell from the model */
 	char model[128];         /* the board's name from the device tree, or "" */
 	int cores, mhz;          /* 0 when not known */
 	int pad, touch;          /* there is a gamepad, a touch screen */

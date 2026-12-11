@@ -101,7 +101,7 @@ static void decide(const struct mm_machine *m, const struct given *g, struct rep
 	char number[24], sound[64] = "", input[64] = "";
 	r->n = 0;
 	say_key(r, "host", "mididos %s", m->version);
-	say_key(r, "device", "%s", r36s ? "r36s" : "unknown");
+	say_key(r, "device", "%s", m->device ? m->device : r36s ? "r36s" : "unknown");
 	snprintf(number, sizeof number, "%ld", g->cycles);
 	say_key(r, "cycles", "%s", number);
 	snprintf(number, sizeof number, "%d", g->memory);

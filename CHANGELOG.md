@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An app for the Mac, iPad and iPhone: choose a folder and a program, with sound, keyboard, mouse or touch, and MIDI both
+  ways. The Mac app has been run without its window only; the iPad and iPhone app has not been run.
 - On a Mac with Apple silicon the recompiler works: it crashed before, and now also runs under Apple's hardened runtime.
 - Every build carries a licences file (`LICENCES.txt`), and `scripts/build-source.sh` makes the source archive that goes
   with a release.

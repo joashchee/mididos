@@ -1,0 +1,19 @@
+# The Linux host: built for 64-bit ARM in the same container as on a developer's computer, then run headless. And the logic
+# that needs no Linux. No Apple app is built or signed here.
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/build-linux.sh
+      - run: tests/test_pad.sh
+      - run: tests/test_midi.sh
+      - run: tests/test_report.sh
+      - run: tests/test_linux.sh
