@@ -1,7 +1,7 @@
 /* mididos: the Linux host (R36S) for the DOSBox Pure core, a small libretro frontend.
  * SPDX-License-Identifier: GPL-2.0-or-later
  *
- *   mididos [--midi ALSA_DEVICE|none] [--core FILE] [--option KEY=VALUE]... FILE.conf
+ *   mididos [--midi ALSA_DEVICE|none] [--sound-queue MS] [--sound-buffer FRAMES] [--core FILE] [--option KEY=VALUE]... FILE.conf
  *   mididos --version
  *
  * FILE.conf is a DOSBox configuration, [autoexec] included: DOSBox Pure then behaves like plain DOSBox (no start menu, no save
@@ -43,7 +43,8 @@
 #define MIDIDOS_CORE_PIN "unknown"
 #endif
 #define DEFAULT_CORE "/usr/lib/mididos/dosbox_pure_libretro.so"
-#define AUDIO_TARGET_MS 40   /* sound queued ahead: the host steers its frame rate to keep about this much */
+#define AUDIO_TARGET_MS 40   /* sound queued ahead: the host steers its frame rate to keep about this much (--sound-queue) */
+#define AUDIO_BUFFER 1024    /* frames the sound device takes at a time (--sound-buffer) */
 
 static volatile sig_atomic_t quit_asked;
 static bool core_ended;
@@ -204,6 +205,42 @@ static SDL_AudioDeviceID audio;
 static unsigned audio_rate = 48000;
 static unsigned long underruns, dropped;
 static bool audio_started;
+static int audio_target_ms = AUDIO_TARGET_MS, audio_buffer = AUDIO_BUFFER;
+
+static double now_s(void)
+{
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+/* Why the sound ran out, kept so that a run on a handheld can say: while starting, because the emulator took longer over a
+ * frame than the frame lasts, or with the emulator on time (the queue is too short for how the device takes it, or this
+ * thread was woken late). */
+static double sound_began, last_sound, slow_frame_at = -1e9, worst_frame;
+static unsigned long ran_dry_start, ran_dry_slow, ran_dry_on_time, frames_run, frames_slow;
+static double frame_ms_total;
+
+static void frame_took(double seconds)
+{
+	frames_run++;
+	frame_ms_total += seconds * 1000;
+	if (seconds > worst_frame) worst_frame = seconds;
+	if (seconds > 1.0 / core_fps) { frames_slow++; slow_frame_at = now_s(); }
+}
+
+static void ran_dry(void)
+{
+	const double now = now_s(), at = now - sound_began;
+	const bool slow = now - slow_frame_at < 0.1;
+	if (at < 5) ran_dry_start++;
+	else if (slow) ran_dry_slow++;
+	else ran_dry_on_time++;
+	underruns++;
+	if (underruns <= 200)
+		say("sound underrun %lu at %.1f s, %.0f ms after the sound before%s", underruns, at, (now - last_sound) * 1000,
+		    slow ? ", the emulator behind" : "");
+}
 
 static void audio_open(unsigned rate)
 {
@@ -211,11 +248,12 @@ static void audio_open(unsigned rate)
 	want.freq = (int)rate;
 	want.format = AUDIO_S16SYS;
 	want.channels = 2;
-	want.samples = 1024;
+	want.samples = (Uint16)audio_buffer;
 	audio = SDL_OpenAudioDevice(NULL, 0, &want, &got, 0);
 	if (!audio) { say("no sound: %s", SDL_GetError()); return; }
 	audio_rate = (unsigned)got.freq;
-	say("sound %d Hz, %d frames a buffer (SDL audio driver %s)", got.freq, got.samples, SDL_GetCurrentAudioDriver());
+	say("sound %d Hz, %d frames a buffer, %d ms queued: about %.0f ms behind the program (SDL audio driver %s)", got.freq,
+	    got.samples, audio_target_ms, audio_target_ms + got.samples * 1000.0 / got.freq, SDL_GetCurrentAudioDriver());
 }
 
 static double queued_ms(void)
@@ -226,15 +264,14 @@ static double queued_ms(void)
 static size_t on_audio_batch(const int16_t *data, size_t frames)
 {
 	if (!audio) return frames;
-	if (audio_started && SDL_GetQueuedAudioSize(audio) == 0) {
-		underruns++;
-		if (underruns <= 200) say("sound underrun %lu", underruns);
-	}
-	if (queued_ms() > AUDIO_TARGET_MS * 5) { dropped += frames; return frames; }
+	if (audio_started && SDL_GetQueuedAudioSize(audio) == 0) ran_dry();
+	last_sound = now_s();
+	if (queued_ms() > audio_target_ms * 5) { dropped += frames; return frames; }
 	SDL_QueueAudio(audio, data, (Uint32)(frames * 4));
-	if (!audio_started && queued_ms() >= AUDIO_TARGET_MS) {
+	if (!audio_started && queued_ms() >= audio_target_ms) {
 		SDL_PauseAudioDevice(audio, 0);
 		audio_started = true;
+		sound_began = now_s();
 	}
 	return frames;
 }
@@ -424,13 +461,6 @@ static bool on_environment(unsigned cmd, void *data)
 /* ---- main ---- */
 static void on_signal(int s) { (void)s; quit_asked = 1; }
 
-static double now_s(void)
-{
-	struct timespec t;
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return t.tv_sec + t.tv_nsec / 1e9;
-}
-
 static void name_thread(const char *n)
 {
 #ifdef __linux__
@@ -446,16 +476,20 @@ int main(int argc, char **argv)
 	const char *content = NULL;
 	if (!core_path || !*core_path) core_path = DEFAULT_CORE;
 	for (int i = 1; i < argc; i++) {
+		int n;
 		if (!strcmp(argv[i], "--version")) { printf("mididos %s (DOSBox Pure %s)\n", MIDIDOS_VERSION, MIDIDOS_CORE_PIN); return 0; }
 		else if (!strcmp(argv[i], "--core") && i + 1 < argc) core_path = argv[++i];
 		else if (!strcmp(argv[i], "--midi") && i + 1 < argc) midi_device = argv[++i];
+		else if (!strcmp(argv[i], "--sound-queue") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 10 && n <= 500) { audio_target_ms = n; i++; }
+		else if (!strcmp(argv[i], "--sound-buffer") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 128 && n <= 8192 && !(n & (n - 1))) { audio_buffer = n; i++; }
 		else if (!strcmp(argv[i], "--option") && i + 1 < argc && n_options < 32) options[n_options++] = argv[++i];
 		else if (argv[i][0] != '-' && !content) content = argv[i];
 		else { content = NULL; break; }
 	}
 	size_t len = content ? strlen(content) : 0;
 	if (len < 6 || strcasecmp(content + len - 5, ".conf")) {
-		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE|none] [--core FILE] [--option KEY=VALUE]... FILE.conf | --version\n");
+		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE|none] [--sound-queue MS (10 to 500)] [--sound-buffer FRAMES (128 to 8192, a power of two)]\n"
+		                "               [--core FILE] [--option KEY=VALUE]... FILE.conf | --version\n");
 		return 2;
 	}
 	if (access(content, R_OK)) { say("cannot read %s", content); return 2; }
@@ -525,10 +559,12 @@ int main(int argc, char **argv)
 	const double began = now_s();
 	double due = began;
 	while (!quit_asked && !core_ended) {
+		const double started = now_s();
 		core.run();
+		if (audio_started) frame_took(now_s() - started);
 		double frame = 1.0 / core_fps;
-		if (audio_started) {          /* keep about AUDIO_TARGET_MS queued: run a hair slower when ahead, faster when behind */
-			double off = (queued_ms() - AUDIO_TARGET_MS) / AUDIO_TARGET_MS;
+		if (audio_started) {          /* keep about that much queued: run a hair slower when ahead, faster when behind */
+			double off = (queued_ms() - audio_target_ms) / audio_target_ms;
 			if (off > 1) off = 1;
 			if (off < -1) off = -1;
 			frame *= 1.0 + off * 0.01;
@@ -544,6 +580,10 @@ int main(int argc, char **argv)
 	const double ran = now_s() - began;
 	say("ended after %.0f s: %lu frames (%.1f a second), %lu shown, %lu rows uploaded, %lu sound underruns, %lu samples dropped",
 	    ran, frames_in, ran > 0 ? frames_in / ran : 0, frames_shown, rows_sent, underruns, dropped);
+	if (frames_run)
+		say("underruns: %lu in the first 5 s, %lu with the emulator behind, %lu with it on time; a frame took %.1f ms on average, "
+		    "%.0f ms at worst, %lu of %lu longer than they last", ran_dry_start, ran_dry_slow, ran_dry_on_time,
+		    frame_ms_total / frames_run, worst_frame * 1000, frames_slow, frames_run);
 
 	alarm(10);                        /* a core that will not stop must not hold the screen */
 	core.unload_game();
