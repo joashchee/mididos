@@ -140,11 +140,13 @@ static void put_variables(FILE *f, const struct report *r)
 	}
 }
 
-/* A MIDI output that opened is given to DOS unless the configuration chose a synthesizer of its own (a SoundFont or ROMs in
- * midiconfig, or a device by name). All three settings are needed: the core switches the MPU-401 off unless it is named. */
+/* The MPU-401 is joined to the host's MIDI unless the configuration chose a synthesizer of its own (a SoundFont or ROMs in
+ * midiconfig, or a device by name). It is there even with nothing plugged in, so that a device plugged in later works; DOS is
+ * told `midi` only when an output is there at the start. All three settings are needed: the core switches the MPU-401 off
+ * unless it is named. */
 static int gives_midi(const struct mm_machine *m, const struct given *g)
 {
-	return m->midi && (!*g->midiconfig || !strcasecmp(g->midiconfig, "frontend"))
+	return m->midi_port && (!*g->midiconfig || !strcasecmp(g->midiconfig, "frontend"))
 	       && (!strcasecmp(g->mididevice, "none") || !strcasecmp(g->mididevice, "default"));
 }
 

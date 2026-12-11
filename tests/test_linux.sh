@@ -38,6 +38,14 @@ rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$
 chk "a note a DOS program plays on the MPU-401 reaches the MIDI output" "[ $rc = 0 ] && od -An -v -tx1 '$T/midi.bin' | tr -d ' \n' | grep -q 903c64803c40"
 chk "and the program is told there is MIDI" "grep -q '^AH_SOUND=.*,midi' '$T/midi/ENV.TXT'"
 
+# MIDI in: notes that arrive (through a pipe here, in place of a USB keyboard) interrupt a DOS program, which writes them down
+mkdir -p "$T/midiin"
+python3 "$REPO/tests/midi/midiin.py" "$T/midiin"
+conf midiin MIDIIN.COM > "$T/midiin.conf"
+rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_MIDI_IN_FILE=/tmp/keys mididos-build \
+  sh -c "mkfifo /tmp/keys; (sleep 8; printf '\\220\\074\\144' > /tmp/keys) & SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/midiin.conf" > "$T/log" 2>&1 || rc=$?
+chk "a note played into the MIDI input reaches a DOS program" "[ $rc = 0 ] && od -An -v -tx1 '$T/midiin/MIDIIN.BIN' | tr -d ' \n' | grep -q 903c64"
+
 # the pad alone: the on-screen keyboard types at the prompt, and a running program gets its own keymap (screenshots in build/test/shots)
 mkdir -p "$T/typed" "$T/keys" "$T/km" "$T/shots"
 python3 "$REPO/tests/pad-scripts.py" type > "$T/type.txt"; python3 "$REPO/tests/pad-scripts.py" keymap > "$T/keymap.txt"

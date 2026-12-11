@@ -17,3 +17,5 @@ grep -q mididos_lfn_call "$SRC/src/dos/dos.cpp" || patch -p1 -s --no-backup-if-m
 grep -q 'mididos: REP' "$SRC/src/cpu/core_dynrec/operators.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/rep-cycles.patch"
 # a .conf that ends before the first video frame is not started a second time (core/first-exit.patch)
 grep -q 'mididos: a .conf whose autoexec' "$SRC/dosbox_pure_libretro.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/first-exit.patch"
+# the frontend's MIDI input reaches the DOS program through the MPU-401 (core/midi-in.patch)
+grep -q 'mididos: MIDI in' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/midi-in.patch"

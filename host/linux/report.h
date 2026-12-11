@@ -11,14 +11,15 @@ struct mm_machine {
 	char model[128];         /* the board's name from the device tree, or "" */
 	int cores, mhz;          /* 0 when not known */
 	int pad, touch;          /* there is a gamepad, a touch screen */
-	int midi;                /* a MIDI output opened */
+	int midi;                /* a MIDI output is there now */
+	int midi_port;           /* MIDI is on: a device may be there now or be plugged in later */
 };
 
 /* fills model, cores and mhz from the system; `model_file` is /proc/device-tree/model */
 void mm_machine_look(struct mm_machine *m, const char *model_file);
 
-/* Copies the configuration `conf` to `out` with the report at the top of its [autoexec] (and, when a MIDI output opened, the
- * settings that send MIDI to it, unless the configuration chose a synthesizer), and writes the same report as lines of
+/* Copies the configuration `conf` to `out` with the report at the top of its [autoexec] (and, when MIDI is on, the
+ * settings that join the MPU-401 to it, unless the configuration chose a synthesizer), and writes the same report as lines of
  * key=value to `text` (not when NULL; a failure there is not one here). 0 when `out` could not be written. */
 int mm_report(const struct mm_machine *m, const char *conf, const char *out, const char *text);
 

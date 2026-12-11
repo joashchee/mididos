@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- MIDI in: what a USB MIDI keyboard plays reaches the DOS program through its MPU-401 (UART mode).
+- A MIDI device may be plugged in or pulled out while a program runs. The MPU-401 is now there even with nothing plugged in; a
+  program is told there is MIDI only when a device was there at the start. Tested without a real device.
 - An app icon, for the Apple apps to come.
 - A USB MIDI device plugged in at start is found and used with nothing to set, and the DOS program is told there is MIDI.
   Tested in a container with a file in place of the device; not run with a real one.

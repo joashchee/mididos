@@ -8,7 +8,7 @@ what a program is told about the machine have not run there. Nothing has run on 
 
 | Platform | State |
 |---|---|
-| R36S (Linux, arm64) | a working host (`host/linux`): picture, sound, pad, MIDI out. Kept up with all nine loads of a sound benchmark on a unit |
+| R36S (Linux, arm64) | a working host (`host/linux`): picture, sound, pad, MIDI in and out. Kept up with all nine loads of a sound benchmark on a unit |
 | macOS | the core builds, with the recompiler; no app |
 | iPadOS, iOS | the core builds, interpreter only; no app |
 
@@ -20,7 +20,7 @@ Docker (or Colima), for 64-bit ARM Linux:
 scripts/build-linux.sh        # build/linux/mididos and dosbox_pure_libretro.so
 tests/test_linux.sh           # runs DOS programs with it, headless, pressing the pad's buttons
 tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
-tests/test_midi.sh            # the MIDI queue, on this computer
+tests/test_midi.sh            # the MIDI queues and plugging, on this computer
 tests/test_report.sh          # what a program is told about the machine, on this computer
 ```
 
@@ -45,9 +45,11 @@ Pockette's graphics image builds it with `image/build.sh --config dos --mididos 
 mididos [--midi hw:1,0,0|none] [--core FILE] [--option KEY=VALUE] FILE.conf
 ```
 
-**MIDI:** a USB MIDI device (class-compliant) that is plugged in when mididos starts gets what the DOS program sends to its
-MPU-401 (port 330h); there is nothing to set. `--midi` names a device instead, or `none` turns this off. A configuration that
-chooses a synthesizer of its own (a SoundFont or ROMs in `midiconfig`) keeps it. Not yet tried with a real device.
+**MIDI, both ways:** a USB MIDI device (class-compliant) gets what the DOS program sends to its MPU-401 (port 330h), and
+what it plays arrives there, in UART mode with the MPU-401's interrupt (IRQ 9). There is nothing to set, and it may be plugged
+in or pulled out while the program runs. A program is told there is MIDI (`AH_SOUND`) only when a device was there at the start.
+`--midi` names a device instead, or `none` turns this off. A configuration that chooses a synthesizer of its own (a SoundFont or
+ROMs in `midiconfig`) keeps it. Tested with files in place of a device; not yet with a real one.
 
 `FILE.conf` is a DOSBox configuration. Start from `config/r36s.conf` and add:
 
@@ -81,7 +83,7 @@ version) and:
 | `AH_DEVICE` | `r36s`, or `unknown` | `r36s` |
 | `AH_CYCLES` | the DOSBox cycles; `0` when not a fixed number | `8000` |
 | `AH_MEMORY` | megabytes | `16` |
-| `AH_SOUND` | the sound there is: `gus,sb16,opl,speaker,lpt,midi` (`midi` only when a MIDI device opened) | `gus,sb16,opl,speaker,lpt` |
+| `AH_SOUND` | the sound there is: `gus,sb16,opl,speaker,lpt,midi` (`midi` only when a MIDI device was there at the start) | `gus,sb16,opl,speaker,lpt` |
 | `AH_INPUT` | `pad,touch,mouse,keyboard` | `pad,mouse,keyboard` |
 | `AH_LFN` | `1`: long file name calls work | `1` |
 | `AH_MIXER` | `0` when there is nothing to spare for mixing sound in software (an R36S at up to 8000 cycles), else `auto` | `0` |

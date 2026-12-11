@@ -9,7 +9,8 @@
  *
  * Picture: SDL2 (KMSDRM and OpenGL ES on the R36S), only the rows that changed are uploaded.
  * Sound: SDL2's queue on the ALSA default device, which on the R36S goes through the system's mono mix to the speaker.
- * MIDI: bytes from the DOS program's MPU-401 to a USB MIDI device found at start, or the one --midi names (midi.c).
+ * MIDI: between the DOS program's MPU-401 and a USB MIDI device, found by itself or named by --midi, plugged in before or
+ * while the program runs (midi.c).
  * Report: what the machine is and offers, as environment variables the DOS program can read (report.c). The same is written to
  * ANSIHOST.TXT in the temporary folder, or where MIDIDOS_HOST_REPORT says, for a person to read.
  * Pad: the R36S's buttons as keys and a mouse, with an on-screen keyboard and a keymap for each program (pad.cpp); Select and
@@ -245,14 +246,15 @@ static void on_audio_sample(int16_t l, int16_t r)
 }
 
 /* ---- MIDI ---- */
-static bool midi_on;
-static bool midi_in_on(void) { return false; }                 /* input: not wired yet */
+static bool midi_on;                                           /* the MPU-401 has a port behind it, with or without a device */
+static bool midi_in_on(void) { return midi_on; }
 static bool midi_out_on(void) { return midi_on; }
-static bool midi_read(uint8_t *byte) { (void)byte; return false; }
+static bool midi_read(uint8_t *byte) { return mm_midi_get(byte); }
 static bool midi_write(uint8_t byte, uint32_t delta) { (void)delta; return mm_midi_put(byte); }
 static bool midi_flush(void) { return midi_on; }                /* the sending thread has it already */
 static struct retro_midi_interface midi_if = { midi_in_on, midi_out_on, midi_read, midi_write, midi_flush };
 static const char *midi_device;
+static void midi_news(const char *what) { say("%s", what); }
 
 /* ---- input ---- */
 static retro_keyboard_event_t key_event;
@@ -471,12 +473,14 @@ int main(int argc, char **argv)
 	if (!video_open()) return 1;
 
 	char midi_said[160];
-	midi_on = mm_midi_open(midi_device, midi_said, sizeof midi_said);
-	if (midi_on) say("MIDI out on %s", midi_said);
+	int midi_there;
+	midi_on = mm_midi_open(midi_device, &midi_there, midi_said, sizeof midi_said, midi_news);
+	if (midi_there) say("MIDI %s on %s", midi_there == MM_MIDI_OUT ? "out" : midi_there == MM_MIDI_IN ? "in" : "in and out", midi_said);
 	else if (*midi_said) say("%s", midi_said);
 
 	/* tell DOS what it runs on: the core is given a copy of the configuration that sets it first thing */
-	struct mm_machine machine = { .version = MIDIDOS_VERSION, .pad = SDL_NumJoysticks() > 0, .touch = SDL_GetNumTouchDevices() > 0, .midi = midi_on };
+	struct mm_machine machine = { .version = MIDIDOS_VERSION, .pad = SDL_NumJoysticks() > 0, .touch = SDL_GetNumTouchDevices() > 0,
+	                              .midi = (midi_there & MM_MIDI_OUT) != 0, .midi_port = midi_on };
 	const char *model_file = getenv("MIDIDOS_MODEL_FILE");     /* for testing as another board (scripts/run-dos.sh) */
 	mm_machine_look(&machine, model_file && *model_file ? model_file : "/proc/device-tree/model");
 	const char *slash = strrchr(content, '/');

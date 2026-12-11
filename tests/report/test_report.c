@@ -66,7 +66,7 @@ int main(int argc, char **argv)
 	check("the stock kernel's board name is an R36S too", has(slurp(out), "AH_DEVICE=r36s\n"));
 
 	/* a later line wins, a MIDI output that opened, an unknown computer with no pad; CRLF and no newline at the end */
-	struct mm_machine pc = { .version = "9.9", .midi = 1 };
+	struct mm_machine pc = { .version = "9.9", .midi = 1, .midi_port = 1 };
 	put(conf, "[cpu]\r\ncycles = fixed 8000\r\n[midi]\r\nmididevice = default\r\n[sblaster]\r\nsbtype = sbpro2\r\n"
 	          "[speaker]\r\ndisney=false\r\n[cpu]\r\ncycles = max\r\n[dosbox]\r\nmemsize = 32\r\n[autoexec]");
 	mm_report(&pc, conf, out, NULL);
@@ -80,7 +80,7 @@ int main(int argc, char **argv)
 
 	/* the repository's machine says no MIDI; a device that opened turns it on */
 	struct mm_machine plugged = r36s;
-	plugged.midi = 1;
+	plugged.midi = plugged.midi_port = 1;
 	put(conf, whole);
 	mm_report(&plugged, conf, out, NULL);
 	o = slurp(out);
@@ -94,9 +94,18 @@ int main(int argc, char **argv)
 	mm_report(&plugged, conf, out, NULL);
 	check("UART stays UART, and a configuration without [autoexec] gets both", has(slurp(out), "mpu401 = uart\nmididevice = default\nmidiconfig = frontend\n[autoexec]\n@set ANSIHOST=1\n"));
 
-	/* no MIDI output; no [autoexec] at all */
+	/* MIDI on, nothing plugged in yet */
+	struct mm_machine waiting = r36s;
+	waiting.midi_port = 1;
+	put(conf, whole);
+	mm_report(&waiting, conf, out, NULL);
+	o = slurp(out);
+	check("with nothing plugged in the MPU-401 is still there for later, and DOS is not told there is MIDI",
+	      has(o, "midiconfig = frontend\n[autoexec]\n") && has(o, "AH_SOUND=gus,sb16,opl,speaker,lpt\n"));
+
+	/* MIDI off; no [autoexec] at all */
 	put(conf, "[midi]\nmididevice = none\n[sblaster]\nsbtype = none");
-	pc.midi = 0;
+	pc.midi = pc.midi_port = 0;
 	mm_report(&pc, conf, out, NULL);
 	o = slurp(out);
 	check("MIDI is not offered with no output, nor FM without a Sound Blaster", has(o, "AH_SOUND=speaker,lpt\n") && !has(o, "frontend"));

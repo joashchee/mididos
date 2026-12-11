@@ -1,0 +1,58 @@
+--- a/src/hardware/mpu401.cpp	2026-12-11 22:29:32.254475753 +0800
++++ b/src/hardware/mpu401.cpp	2026-12-11 22:29:32.279858950 +0800
+@@ -24,6 +24,8 @@
+ #include "setup.h"
+ #include "cpu.h"
+ #include "support.h"
++#include "timer.h"
++#include "../../libretro-common/include/libretro.h"
+ 
+ void MIDI_RawOutByte(Bit8u data);
+ bool MIDI_Available(void);
+@@ -107,6 +109,21 @@
+ 	} else LOG(LOG_MISC,LOG_NORMAL)("MPU401:Data queue full");
+ }
+ 
++// mididos: MIDI in. The frontend's bytes reach the DOS program while the MPU-401 is in UART mode, each with the interrupt a
++// real one raises. Looked for every emulated millisecond, at most four bytes (MIDI's own speed is about three).
++bool DBP_GetRetroMidiInterface(retro_midi_interface* res);
++static retro_midi_interface mpu_in;
++static void MPU401_ReceiveTick(void) {
++	if (!mpu_in.read || !mpu_in.input_enabled || !mpu_in.input_enabled()) return;
++	Bit8u data;
++	if (mpu.mode!=M_UART) { while (mpu_in.read(&data)) {} return; } // nobody is listening: do not keep old notes for later
++	for (int n=0;n<4 && mpu.queue_used<MPU401_QUEUE && mpu_in.read(&data);n++) {
++		mpu.queue[(mpu.queue_pos+mpu.queue_used)%MPU401_QUEUE]=data;
++		mpu.queue_used++;
++		if (mpu.intelligent) PIC_ActivateIRQ(mpu.irq);
++	}
++}
++
+ static void ClrQueue(void) {
+ 	mpu.queue_used=0;
+ 	mpu.queue_pos=0;
+@@ -283,6 +300,7 @@
+ 	if (!mpu.intelligent) return ret;
+ 
+ 	if (mpu.queue_used == 0) PIC_DeActivateIRQ(mpu.irq);
++	if (mpu.mode==M_UART) return ret; // mididos: in UART mode a byte received is data, never a request to the host
+ 
+ 	if (ret>=0xf0 && ret<=0xf7) { /* MIDI data request */
+ 		mpu.state.channel=ret&7;
+@@ -652,6 +670,8 @@
+ 		WriteHandler[1].Install(0x331,&MPU401_WriteCommand,IO_MB);
+ 		ReadHandler[0].Install(0x330,&MPU401_ReadData,IO_MB);
+ 		ReadHandler[1].Install(0x331,&MPU401_ReadStatus,IO_MB);
++		if (!DBP_GetRetroMidiInterface(&mpu_in)) memset(&mpu_in,0,sizeof(mpu_in)); // mididos: MIDI in
++		TIMER_AddTickHandler(&MPU401_ReceiveTick);
+ 
+ 		//DBP: Added support for switching MIDI at runtime
+ 		if (mpu.irq){
+@@ -672,6 +692,7 @@
+ 	}
+ 	~MPU401(){
+ 		if(!installed) return;
++		TIMER_DelTickHandler(&MPU401_ReceiveTick); // mididos: MIDI in
+ 		Section_prop * section=static_cast<Section_prop *>(m_configuration);
+ 		if(strcasecmp(section->Get_string("mpu401"),"intelligent")) return;
+ 		PIC_SetIRQMask(mpu.irq,true);

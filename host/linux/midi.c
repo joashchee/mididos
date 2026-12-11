@@ -1,8 +1,9 @@
-/* MIDI out (midi.h).
+/* MIDI in and out (midi.h).
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,24 +89,188 @@ unsigned long mm_midi_stop(void)
 	return lost;
 }
 
-/* ---- the device ---- */
-static int file_out = -1;
+/* ---- a device that comes and goes ---- */
+static const struct mm_midi_device *dev;
+static void *dev_ctx;
+static pthread_mutex_t dev_lock = PTHREAD_MUTEX_INITIALIZER;   /* held to open, close and send; only the watcher opens and closes */
+static int dev_open;               /* the directions that are open, 0 when there is no device */
+static int dev_failed;             /* a send failed: the watcher closes it and looks again */
+static pthread_t watcher;
+static int watching, watch_stop, look_every_ms;
+static void (*tell)(const char *);
 
-static long send_file(void *unused, const uint8_t *data, size_t n)
+static uint8_t in_queue[MM_MIDI_IN_QUEUE];
+static size_t in_head, in_held;
+
+static long send_to_open_device(void *unused, const uint8_t *data, size_t n)
+{
+	(void)unused;
+	pthread_mutex_lock(&dev_lock);
+	long took = (long)n;           /* with nothing plugged in, what is sent goes nowhere */
+	if ((dev_open & MM_MIDI_OUT) && !dev_failed) {
+		took = dev->send(dev_ctx, data, n);
+		if (took <= 0) dev_failed = 1;
+	}
+	pthread_mutex_unlock(&dev_lock);
+	return took;
+}
+
+static void keep(const uint8_t *data, size_t n)
+{
+	pthread_mutex_lock(&lock);
+	for (size_t i = 0; i < n && in_held < MM_MIDI_IN_QUEUE; i++) in_queue[(in_head + in_held++) % MM_MIDI_IN_QUEUE] = data[i];
+	pthread_mutex_unlock(&lock);
+}
+
+int mm_midi_get(uint8_t *byte)
+{
+	pthread_mutex_lock(&lock);
+	int any = in_held > 0;
+	if (any) {
+		*byte = in_queue[in_head];
+		in_head = (in_head + 1) % MM_MIDI_IN_QUEUE;
+		in_held--;
+	}
+	pthread_mutex_unlock(&lock);
+	return any;
+}
+
+static int stop_asked(void)
+{
+	pthread_mutex_lock(&lock);
+	int stop = watch_stop;
+	pthread_mutex_unlock(&lock);
+	return stop;
+}
+
+static void nap(int ms)
+{
+	usleep((useconds_t)ms * 1000);
+}
+
+static void *watch(void *unused)
+{
+	(void)unused;
+	int waited = 0;
+	while (!stop_asked()) {
+		pthread_mutex_lock(&dev_lock);
+		const int open_now = dev_open;
+		int failed = dev_failed;
+		pthread_mutex_unlock(&dev_lock);
+		if (!open_now) {
+			if (waited < look_every_ms) { nap(20); waited += 20; continue; }
+			waited = 0;
+			char name[160] = "";
+			pthread_mutex_lock(&dev_lock);
+			dev_failed = 0;
+			dev_open = dev->open(dev_ctx, name, sizeof name);
+			const int got = dev_open;
+			pthread_mutex_unlock(&dev_lock);
+			if (got && tell) {
+				char line[200];
+				snprintf(line, sizeof line, "MIDI device plugged in: %s", name);
+				tell(line);
+			}
+			continue;
+		}
+		if (!failed && (open_now & MM_MIDI_IN)) {
+			uint8_t data[256];
+			long n = dev->receive(dev_ctx, data, sizeof data, 20);
+			if (n > 0) keep(data, (size_t)n);
+			else if (n < 0) failed = 1;
+		} else if (!failed) nap(20);
+		/* an output-only device says nothing when pulled, so ask now and then */
+		if (!failed && (waited += 20) >= look_every_ms) {
+			waited = 0;
+			failed = !dev->there(dev_ctx);
+		}
+		if (failed) {
+			pthread_mutex_lock(&dev_lock);
+			dev->close(dev_ctx);
+			dev_open = dev_failed = 0;
+			pthread_mutex_unlock(&dev_lock);
+			waited = 0;
+			if (tell) tell("MIDI device pulled out");
+		}
+	}
+	return NULL;
+}
+
+int mm_midi_watch(const struct mm_midi_device *device, void *ctx, int look_ms, char *opened, size_t size, void (*say)(const char *))
+{
+	*opened = 0;
+	if (watching || running) return 0;
+	dev = device;
+	dev_ctx = ctx;
+	tell = say;
+	look_every_ms = look_ms;
+	watch_stop = dev_failed = 0;
+	in_head = in_held = 0;
+	dev_open = dev->open(dev_ctx, opened, size);
+	const int there = dev_open;
+	if (!mm_midi_start(send_to_open_device, NULL)) return 0;
+	if (pthread_create(&watcher, NULL, watch, NULL)) return there;
+	watching = 1;
+	return there;
+}
+
+/* ---- the testing files ---- */
+static const char *file_to, *file_from;
+static int file_out = -1, file_in = -1;
+
+static int file_open(void *unused, char *name, size_t size)
+{
+	(void)unused;
+	int got = 0;
+	if (file_to) {
+		file_out = open(file_to, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+		if (file_out >= 0) { got |= MM_MIDI_OUT; snprintf(name, size, "%s", file_to); }
+		else snprintf(name, size, "cannot write %s: %s", file_to, strerror(errno));
+	}
+	if (file_from) {
+		file_in = open(file_from, O_RDONLY | O_NONBLOCK);
+		if (file_in >= 0) { got |= MM_MIDI_IN; if (!file_to) snprintf(name, size, "%s", file_from); }
+	}
+	return got;
+}
+
+static int file_there(void *unused) { (void)unused; return 1; }
+
+static long file_send(void *unused, const uint8_t *data, size_t n)
 {
 	(void)unused;
 	return (long)write(file_out, data, n);
 }
 
-#ifdef MIDIDOS_ALSA
-static snd_rawmidi_t *raw_out;
-
-static long send_raw(void *to, const uint8_t *data, size_t n)
+/* a pipe gives what is written to it; a file gives its bytes once */
+static long file_receive(void *unused, uint8_t *data, size_t n, int ms)
 {
-	return (long)snd_rawmidi_write(to, data, n);
+	(void)unused;
+	long got = (long)read(file_in, data, n);
+	if (got > 0) return got;
+	nap(ms);
+	return 0;
 }
 
-/* the first USB sound or MIDI device that has a MIDI output (the kernel's driver for class-compliant ones is "USB-Audio") */
+static void file_close(void *unused)
+{
+	(void)unused;
+	if (file_out >= 0) close(file_out);
+	if (file_in >= 0) close(file_in);
+	file_out = file_in = -1;
+}
+
+static const struct mm_midi_device files = { file_open, file_there, file_send, file_receive, file_close };
+
+#ifdef MIDIDOS_ALSA
+/* ---- ALSA ---- */
+static snd_rawmidi_t *raw_out, *raw_in;
+static const char *wanted;         /* the name --midi gave, or NULL to look for one */
+static char using_name[32];
+
+static void quiet(const char *file, int line, const char *function, int err, const char *fmt, ...) {}
+
+/* the first USB sound or MIDI device that has a MIDI port (the kernel's driver for class-compliant ones is "USB-Audio") */
 static int find_usb(char *name, size_t size)
 {
 	int card = -1, found = 0;
@@ -117,15 +282,17 @@ static int find_usb(char *name, size_t size)
 		snd_ctl_card_info_t *about;
 		snd_ctl_card_info_alloca(&about);
 		int usb = !snd_ctl_card_info(ctl, about) && !strcmp(snd_ctl_card_info_get_driver(about), "USB-Audio");
-		int dev = -1;
-		while (usb && !found && !snd_ctl_rawmidi_next_device(ctl, &dev) && dev >= 0) {
+		int d = -1;
+		while (usb && !found && !snd_ctl_rawmidi_next_device(ctl, &d) && d >= 0) {
 			snd_rawmidi_info_t *info;
 			snd_rawmidi_info_alloca(&info);
-			snd_rawmidi_info_set_device(info, (unsigned)dev);
+			snd_rawmidi_info_set_device(info, (unsigned)d);
 			snd_rawmidi_info_set_subdevice(info, 0);
 			snd_rawmidi_info_set_stream(info, SND_RAWMIDI_STREAM_OUTPUT);
-			if (!snd_ctl_rawmidi_info(ctl, info)) {
-				snprintf(name, size, "hw:%d,%d,0", card, dev);
+			int out = !snd_ctl_rawmidi_info(ctl, info);
+			snd_rawmidi_info_set_stream(info, SND_RAWMIDI_STREAM_INPUT);
+			if (out || !snd_ctl_rawmidi_info(ctl, info)) {
+				snprintf(name, size, "hw:%d,%d,0", card, d);
 				found = 1;
 			}
 		}
@@ -133,42 +300,88 @@ static int find_usb(char *name, size_t size)
 	}
 	return found;
 }
-#endif
 
-int mm_midi_open(const char *device, char *opened, size_t size)
+static int alsa_open(void *unused, char *name, size_t size)
 {
-	*opened = 0;
-	if (device && !strcmp(device, "none")) return 0;
-	const char *file = getenv("MIDIDOS_MIDI_FILE");
-	if (file && *file) {
-		file_out = open(file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-		if (file_out < 0 || !mm_midi_start(send_file, NULL)) {
-			snprintf(opened, size, "cannot write %s: %s", file, strerror(errno));
-			if (file_out >= 0) close(file_out);
-			file_out = -1;
-			return 0;
-		}
-		snprintf(opened, size, "%s", file);
-		return 1;
-	}
-#ifdef MIDIDOS_ALSA
-	char found[32];
+	(void)unused;
+	const char *device = wanted;
 	if (!device) {
-		if (!find_usb(found, sizeof found)) return 0;
-		device = found;
+		if (!find_usb(using_name, sizeof using_name)) return 0;
+		device = using_name;
 	}
 	/* not waiting to open, so that a device another program holds is refused at once; sending may wait, on its own thread */
-	int r = snd_rawmidi_open(NULL, &raw_out, device, SND_RAWMIDI_NONBLOCK);
-	if (r >= 0) r = snd_rawmidi_nonblock(raw_out, 0);
-	if (r >= 0 && !mm_midi_start(send_raw, raw_out)) r = -EAGAIN;
-	if (r < 0) {
-		snprintf(opened, size, "cannot open MIDI device %s: %s", device, snd_strerror(r));
-		if (raw_out) snd_rawmidi_close(raw_out);
-		raw_out = NULL;
+	int out = snd_rawmidi_open(NULL, &raw_out, device, SND_RAWMIDI_NONBLOCK);
+	if (out >= 0) snd_rawmidi_nonblock(raw_out, 0);
+	else raw_out = NULL;
+	if (snd_rawmidi_open(&raw_in, NULL, device, SND_RAWMIDI_NONBLOCK) < 0) raw_in = NULL;
+	if (!raw_out && !raw_in) {
+		snprintf(name, size, "cannot open MIDI device %s: %s", device, snd_strerror(out));
 		return 0;
 	}
-	snprintf(opened, size, "%s", device);
-	return 1;
+	snprintf(name, size, "%s", device);
+	return (raw_out ? MM_MIDI_OUT : 0) | (raw_in ? MM_MIDI_IN : 0);
+}
+
+static int alsa_there(void *unused)
+{
+	(void)unused;
+	snd_rawmidi_info_t *info;
+	snd_rawmidi_info_alloca(&info);
+	return !snd_rawmidi_info(raw_out ? raw_out : raw_in, info);
+}
+
+static long alsa_send(void *unused, const uint8_t *data, size_t n)
+{
+	(void)unused;
+	return (long)snd_rawmidi_write(raw_out, data, n);
+}
+
+static long alsa_receive(void *unused, uint8_t *data, size_t n, int ms)
+{
+	(void)unused;
+	struct pollfd fds[4];
+	int count = snd_rawmidi_poll_descriptors(raw_in, fds, 4);
+	if (count <= 0) return -1;
+	if (poll(fds, (nfds_t)count, ms) <= 0) return 0;
+	unsigned short events = 0;
+	snd_rawmidi_poll_descriptors_revents(raw_in, fds, (unsigned)count, &events);
+	if (events & (POLLERR | POLLHUP | POLLNVAL)) return -1;
+	long got = (long)snd_rawmidi_read(raw_in, data, n);
+	return got == -EAGAIN ? 0 : got;
+}
+
+static void alsa_close(void *unused)
+{
+	(void)unused;
+	if (raw_out) {
+		snd_rawmidi_drain(raw_out);
+		snd_rawmidi_close(raw_out);
+	}
+	if (raw_in) snd_rawmidi_close(raw_in);
+	raw_out = raw_in = NULL;
+}
+
+static const struct mm_midi_device alsa = { alsa_open, alsa_there, alsa_send, alsa_receive, alsa_close };
+#endif
+
+int mm_midi_open(const char *device, int *there, char *opened, size_t size, void (*say)(const char *))
+{
+	*opened = 0;
+	*there = 0;
+	if (device && !strcmp(device, "none")) return 0;
+	file_to = getenv("MIDIDOS_MIDI_FILE");
+	file_from = getenv("MIDIDOS_MIDI_IN_FILE");
+	if (file_to && !*file_to) file_to = NULL;
+	if (file_from && !*file_from) file_from = NULL;
+	if (file_to || file_from) {
+		*there = mm_midi_watch(&files, NULL, 1000, opened, size, say);
+		return running;
+	}
+#ifdef MIDIDOS_ALSA
+	wanted = device;
+	snd_lib_error_set_handler(quiet);      /* looking for a device that is not there must not fill the log */
+	*there = mm_midi_watch(&alsa, NULL, 1000, opened, size, say);
+	return running;
 #else
 	if (device) snprintf(opened, size, "this build has no MIDI");
 	return 0;
@@ -177,15 +390,16 @@ int mm_midi_open(const char *device, char *opened, size_t size)
 
 unsigned long mm_midi_close(void)
 {
-	unsigned long n = mm_midi_stop();
-#ifdef MIDIDOS_ALSA
-	if (raw_out) {
-		snd_rawmidi_drain(raw_out);
-		snd_rawmidi_close(raw_out);
-		raw_out = NULL;
+	unsigned long n = mm_midi_stop();      /* sends what is queued, while the device is still open */
+	if (watching) {
+		pthread_mutex_lock(&lock);
+		watch_stop = 1;
+		pthread_mutex_unlock(&lock);
+		pthread_join(watcher, NULL);
+		watching = 0;
 	}
-#endif
-	if (file_out >= 0) close(file_out);
-	file_out = -1;
+	if (dev && dev_open) dev->close(dev_ctx);
+	dev = NULL;
+	dev_open = 0;
 	return n;
 }
