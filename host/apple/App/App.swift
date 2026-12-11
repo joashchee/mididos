@@ -36,6 +36,7 @@ final class Library: ObservableObject {
     @Published private(set) var folder: URL?
     @Published private(set) var programs: [Program] = []
     @Published var problem: String?
+    @Published private(set) var unpacking: String?       // the name of the zip being unpacked
     @AppStorage("cycles") var cycles = 8000
     @AppStorage("midiName") var midiName = ""
 
@@ -75,6 +76,48 @@ final class Library: ObservableObject {
         } catch {
             problem = "The folder will have to be chosen again next time: \(error.localizedDescription)"
         }
+    }
+
+    /// A folder is used where it is. A zip is unpacked into the app's own folder first, and that copy is used.
+    func open(_ url: URL) {
+        guard url.pathExtension.lowercased() == "zip" else { return use(url) }
+        let name = url.deletingPathExtension().lastPathComponent
+        let scoped = url.startAccessingSecurityScopedResource()
+        unpacking = name
+        Task.detached {
+            let result = Result { () -> URL in
+                let folder = try Library.freeFolder(named: name)
+                try Zip.unpack(url, into: folder)
+                return folder
+            }
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            await MainActor.run {
+                self.unpacking = nil
+                switch result {
+                case .success(let folder): self.use(folder)
+                case .failure(let error): self.problem = "\(name) could not be unpacked. \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
+    /// A folder that does not exist yet, for a zip's contents: in Files on iPad and iPhone, in Application Support on a Mac.
+    nonisolated static func freeFolder(named name: String) throws -> URL {
+        let files = FileManager.default
+        #if os(macOS)
+        let base = try files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("mididos/Programs", isDirectory: true)
+        #else
+        let base = try files.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        #endif
+        try files.createDirectory(at: base, withIntermediateDirectories: true)
+        var folder = base.appendingPathComponent(name, isDirectory: true)
+        var n = 2
+        while files.fileExists(atPath: folder.path) {
+            folder = base.appendingPathComponent("\(name) \(n)", isDirectory: true)
+            n += 1
+        }
+        return folder
     }
 
     func rescan() { if let folder { use(folder, remember: false) } }
@@ -131,7 +174,7 @@ struct StartView: View {
                 HStack {
                     Label(folder.lastPathComponent, systemImage: "folder").font(.headline)
                     Spacer()
-                    Button("Choose Folder…") { choosing = true }
+                    Button("Open…") { choosing = true }
                 }
                 .padding()
                 if library.programs.isEmpty {
@@ -153,9 +196,9 @@ struct StartView: View {
             } else {
                 Spacer()
                 Text("mididos").font(.largeTitle.bold())
-                Text("Runs DOS programs, for their sound and MIDI. Choose a folder that holds one.")
+                Text("Runs DOS programs, for their sound and MIDI. Open a folder that holds one, or a zip of it.")
                     .multilineTextAlignment(.center).padding()
-                Button("Choose Folder…") { choosing = true }.buttonStyle(.borderedProminent)
+                Button("Open…") { choosing = true }.buttonStyle(.borderedProminent)
                 Spacer()
             }
             Divider()
@@ -180,10 +223,16 @@ struct StartView: View {
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
             destinations = MIDIOutput.destinations().map(\.name)
         }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder, .zip]) { result in
             switch result {
-            case .success(let url): library.use(url)
-            case .failure(let error): library.problem = "The folder could not be opened: \(error.localizedDescription)"
+            case .success(let url): library.open(url)
+            case .failure(let error): library.problem = "It could not be opened: \(error.localizedDescription)"
+            }
+        }
+        .disabled(library.unpacking != nil)
+        .overlay {
+            if let name = library.unpacking {
+                ProgressView("Unpacking \(name)").padding().background(.regularMaterial).cornerRadius(8)
             }
         }
         .sheet(isPresented: $licences) { LicencesView() }

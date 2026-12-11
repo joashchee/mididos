@@ -23,6 +23,7 @@ tests/test_linux.sh           # runs DOS programs with it, headless, pressing th
 tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
 tests/test_midi.sh            # the MIDI queues and plugging, on this computer
 tests/test_report.sh          # what a program is told about the machine, on this computer
+tests/test_zip.sh             # the Apple app's unzipping, on a Mac
 ```
 
 Xcode, for the Apple apps:
@@ -32,7 +33,7 @@ MIDIDOS_UNSIGNED=1 scripts/build-release.sh   # build/release/mididos.app, for t
 scripts/build-ios.sh                          # the Xcode project of the iPad and iPhone app (needs XcodeGen)
 ```
 
-Choose a folder, then a program in it (`.EXE`, `.COM` or `.BAT`, with a DOS name). The folder is C:. The Mac's keyboard and
+Open a folder, or a zip of one, then choose a program in it (`.EXE`, `.COM` or `.BAT`, with a DOS name). The folder is C:. The Mac's keyboard and
 mouse are the program's; on iPad and iPhone a drag moves the mouse, a tap clicks (two fingers: right button), and there is a
 keyboard with the keys DOS needs.
 
