@@ -26,6 +26,9 @@ tests/test_report.sh          # what a program is told about the machine, on thi
 
 Xcode, for the Apple cores: `scripts/build-core-apple.sh macos` or `ios`.
 
+How fast is an iPhone or iPad? `scripts/build-speedtest.sh` (Xcode and XcodeGen) makes the project of a small app that runs a
+sound benchmark on the device. `tests/test_apple_runner.sh` tries its runner on a Mac.
+
 To test a DOS program of your own on this computer, headless, as the R36S's machine (after the build above):
 
 ```sh

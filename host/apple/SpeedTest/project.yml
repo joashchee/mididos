@@ -1,0 +1,34 @@
+# The speed test app, made into an Xcode project by scripts/build-speedtest.sh (XcodeGen).
+name: SpeedTest
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  SpeedTest:
+    type: application
+    platform: iOS
+    sources:
+      - App.swift
+      - runner.c
+      - runner.h
+      - ../Sources/MididosKit/MachineConfig.swift
+    settings:
+      base:
+        INFOPLIST_FILE: Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.ansiapps.mididos.speedtest
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_OBJC_BRIDGING_HEADER: runner.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/../../../build/dosbox-pure/libretro-common/include
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postBuildScripts:
+      - name: Put the emulator core in the app
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          into="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+          mkdir -p "$into"
+          cp "$SRCROOT/../../../build/apple/dosbox_pure_libretro_ios.dylib" "$into/"
+          if [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+            codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" "$into/dosbox_pure_libretro_ios.dylib"
+          fi
