@@ -20,14 +20,23 @@ These are what is being compared:
 - **Threads.** DOSBox Pure emulates on one thread while the host mixes and draws on another. Staging does most of it on one.
   So compare the **whole process's CPU** (the report's "CPU, one core=100"), not the busiest thread.
 - **Patches.** Both have long file names and an on-screen keyboard; they change nothing the benchmark measures.
+- **What the program is told.** mididos sets variables that describe the machine (`README.md`); DOSBox Staging does not. A program
+  that reads them may use less under mididos, so check that a benchmark's loads are the same under both.
 - **Underruns** are counted by each program its own way. Do not compare them.
 
 ## Results
 
-**On an R36S: none yet.**
+**On an R36S** (one run, 2026-12-10, Pockette, CPU at 1416 MHz, a build from before the variables above):
+
+| | DOSBox Staging 0.81.2 | mididos |
+|---|---|---|
+| Sound loads kept up | 4 of 9 | **9 of 9** |
+| Power | 2.34 W | 2.48 W |
+| Peak temperature | 60 C | 70 C |
+
+mididos sounded much better by ear. It also logged 772 sound underruns, which are still to be looked at.
 
 In a container on an Apple silicon Mac (2026-12-10; software rendering, no real sound card) both engines kept all nine loads
 and IO Checker measured the same machine on each (59 redraws a second at 640x480, 24 voices mixable in software), which says
 the two get the same cycle budget. It says nothing about speed on the R36S. There mididos read 98 to 99 %: the container's
-dummy sound device takes samples slowly and the host paces itself to the sound; on a unit its log's last line should show
-about 70 frames a second.
+dummy sound device takes samples slowly and the host paces itself to the sound.

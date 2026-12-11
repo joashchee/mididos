@@ -10,6 +10,8 @@
  * Picture: SDL2 (KMSDRM and OpenGL ES on the R36S), only the rows that changed are uploaded.
  * Sound: SDL2's queue on the ALSA default device, which on the R36S goes through the system's mono mix to the speaker.
  * MIDI: bytes from the DOS program's MPU-401 to an ALSA raw MIDI device, when --midi names one.
+ * Report: what the machine is and offers, as environment variables the DOS program can read (report.c). The same is written to
+ * ANSIHOST.TXT in the temporary folder, or where MIDIDOS_HOST_REPORT says, for a person to read.
  * Pad: the R36S's buttons as keys and a mouse, with an on-screen keyboard and a keymap for each program (pad.cpp); Select and
  * Start held two seconds leave.
  */
@@ -33,6 +35,7 @@
 #endif
 #include "libretro.h"
 #include "pad.h"
+#include "report.h"
 
 #ifndef MIDIDOS_VERSION
 #define MIDIDOS_VERSION "dev"
@@ -483,6 +486,25 @@ int main(int argc, char **argv)
 	if (midi_device) say("this build has no MIDI");
 #endif
 
+	/* tell DOS what it runs on: the core is given a copy of the configuration that sets it first thing */
+	struct mm_machine machine = { .version = MIDIDOS_VERSION, .pad = SDL_NumJoysticks() > 0, .touch = SDL_GetNumTouchDevices() > 0 };
+#ifdef MIDIDOS_ALSA
+	machine.midi = midi_out != NULL;
+#endif
+	const char *model_file = getenv("MIDIDOS_MODEL_FILE");     /* for testing as another board (scripts/run-dos.sh) */
+	mm_machine_look(&machine, model_file && *model_file ? model_file : "/proc/device-tree/model");
+	const char *slash = strrchr(content, '/');
+	static char told[800], report_text[600];
+	snprintf(told, sizeof told, "%s/%s", scratch_dir, slash ? slash + 1 : content);
+	const char *report_path = getenv("MIDIDOS_HOST_REPORT");
+	if (!report_path || !*report_path) {
+		snprintf(report_text, sizeof report_text, "%s/ANSIHOST.TXT", tmp && *tmp ? tmp : "/tmp");
+		report_path = report_text;
+	}
+	const char *loaded = content;
+	if (mm_report(&machine, content, told, report_path)) loaded = told;
+	else say("the program will not be told about this machine: cannot write %s", told);
+
 	if (!core_open(core_path)) return 1;
 	core.set_environment(on_environment);
 	core.set_video_refresh(on_video);
@@ -493,7 +515,7 @@ int main(int argc, char **argv)
 
 	name_thread("mididos-emu");       /* the core's own threads take the name of the thread that makes them */
 	core.init();
-	struct retro_game_info game = { content, NULL, 0, NULL };
+	struct retro_game_info game = { loaded, NULL, 0, NULL };
 	if (!core.load_game(&game)) { say("the core refused %s", content); return 1; }
 	core.set_controller_port_device(0, RETRO_DEVICE_NONE);   /* the pad is read here, not by the core's mapper */
 	struct retro_system_av_info av;
@@ -541,6 +563,7 @@ int main(int argc, char **argv)
 	if (midi_out) snd_rawmidi_close(midi_out);
 #endif
 	SDL_Quit();
+	unlink(told);                     /* the core reads it again when the machine restarts, so only now */
 	rmdir(scratch_dir);
 	return 0;
 }

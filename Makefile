@@ -28,10 +28,14 @@ core: $(OUT)/dosbox_pure_libretro.so
 
 HOST_HEADERS := host/linux/pad.h host/linux/keyboard.h host/linux/keymap.h host/linux/osk.h
 
-$(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o
+$(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o $(OUT)/report.o
 	$(CXX) $(CPUFLAGS) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(HOST_LIBS)
 
-$(OUT)/mididos.o: host/linux/mididos.c host/linux/pad.h VERSION core/PIN
+$(OUT)/mididos.o: host/linux/mididos.c host/linux/pad.h host/linux/report.h VERSION core/PIN
+	mkdir -p $(OUT)
+	$(CC) $(HOST_CFLAGS) $(CFLAGS) -c -o $@ $<
+
+$(OUT)/report.o: host/linux/report.c host/linux/report.h
 	mkdir -p $(OUT)
 	$(CC) $(HOST_CFLAGS) $(CFLAGS) -c -o $@ $<
 

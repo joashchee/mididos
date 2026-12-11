@@ -21,6 +21,13 @@ chk "a missing configuration is refused" "[ $rc = 2 ]"
 rc=0; run 10 /t/c/OUT.TXT || rc=$?
 chk "something that is not a .conf is refused" "[ $rc = 2 ] && grep -q usage '$T/log'"
 
+# what the host tells DOS: a program sees the variables, and the same is written for a person
+conf c 'set> ENV.TXT' > "$T/env.conf"
+rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_HOST_REPORT=/t/ANSIHOST.TXT mididos-build \
+  sh -c "SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/env.conf" > "$T/log" 2>&1 || rc=$?
+chk "a DOS program is told what it runs on" "[ $rc = 0 ] && grep -q '^ANSIHOST=1' '$T/c/ENV.TXT' && grep -q '^AH_HOST=mididos $(cat "$REPO/VERSION")' '$T/c/ENV.TXT' && grep -q '^AH_CYCLES=8000' '$T/c/ENV.TXT' && grep -q '^AH_SOUND=gus,sb16,opl,speaker,lpt' '$T/c/ENV.TXT' && grep -q '^AH_LFN=1' '$T/c/ENV.TXT'"
+chk "and the same is in ANSIHOST.TXT" "grep -qx 'ansihost=1' '$T/ANSIHOST.TXT' && grep -qx 'cycles=8000' '$T/ANSIHOST.TXT'"
+
 # the pad alone: the on-screen keyboard types at the prompt, and a running program gets its own keymap (screenshots in build/test/shots)
 mkdir -p "$T/typed" "$T/keys" "$T/km" "$T/shots"
 python3 "$REPO/tests/pad-scripts.py" type > "$T/type.txt"; python3 "$REPO/tests/pad-scripts.py" keymap > "$T/keymap.txt"

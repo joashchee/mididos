@@ -3,11 +3,12 @@
 A DOS host for sound and MIDI, built on the [DOSBox Pure](https://codeberg.org/schelling/dosbox-pure) core. For the R36S
 handheld (under [Pockette](https://github.com/joashchee/pockette)). The core also builds for macOS and iOS.
 
-**Early: nothing here has run on a real R36S, iPhone or iPad, and there is no release.**
+**Early: there is no release. On a real R36S an early build has run a sound benchmark; the on-screen keyboard, the keymaps and
+what a program is told about the machine have not run there. Nothing has run on an iPhone or iPad.**
 
 | Platform | State |
 |---|---|
-| R36S (Linux, arm64) | a working host (`host/linux`): picture, sound, pad, MIDI out. Runs a full sound benchmark in a container |
+| R36S (Linux, arm64) | a working host (`host/linux`): picture, sound, pad, MIDI out. Kept up with all nine loads of a sound benchmark on a unit |
 | macOS | the core builds, with the recompiler; no app |
 | iPadOS, iOS | the core builds, interpreter only; no app |
 
@@ -19,9 +20,18 @@ Docker (or Colima), for 64-bit ARM Linux:
 scripts/build-linux.sh        # build/linux/mididos and dosbox_pure_libretro.so
 tests/test_linux.sh           # runs DOS programs with it, headless, pressing the pad's buttons
 tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
+tests/test_report.sh          # what a program is told about the machine, on this computer
 ```
 
 Xcode, for the Apple cores: `scripts/build-core-apple.sh macos` or `ios`.
+
+To test a DOS program of your own on this computer, headless, as the R36S's machine (after the build above):
+
+```sh
+scripts/run-dos.sh ~/my-program PROGRAM.EXE /ARGUMENT    # ~/my-program is C:; read what the program wrote there
+```
+
+It takes a time limit, other DOSBox settings and scripted pad presses: see the top of the script.
 
 Pockette's graphics image builds it with `image/build.sh --config dos --mididos <this folder>`.
 
@@ -52,10 +62,30 @@ to a folder to keep them; each program gets a text file there that names it by i
 
 Long file names work for DOS programs that ask for them (INT 21h AH=71h), in folders mounted from the computer.
 
+## What a program is told about the machine
+
+DOS cannot tell an R36S from a desktop PC, so mididos says. Before the commands in `[autoexec]` it sets `ANSIHOST=1` (the format's
+version) and:
+
+| Variable | Says | Example |
+|---|---|---|
+| `AH_HOST` | what is saying it | `mididos 0.2.0` |
+| `AH_DEVICE` | `r36s`, or `unknown` | `r36s` |
+| `AH_CYCLES` | the DOSBox cycles; `0` when not a fixed number | `8000` |
+| `AH_MEMORY` | megabytes | `16` |
+| `AH_SOUND` | the sound there is: `gus,sb16,opl,speaker,lpt,midi` (`midi` only when `--midi` opened a device) | `gus,sb16,opl,speaker,lpt` |
+| `AH_INPUT` | `pad,touch,mouse,keyboard` | `pad,mouse,keyboard` |
+| `AH_LFN` | `1`: long file name calls work | `1` |
+| `AH_MIXER` | `0` when there is nothing to spare for mixing sound in software (an R36S at up to 8000 cycles), else `auto` | `0` |
+| `AH_RATE` | `auto`; left out when `AH_MIXER` is `0` | |
+
+The same is written as `key=value` lines to `ANSIHOST.TXT` in the temporary folder (`/tmp`), or to the file `MIDIDOS_HOST_REPORT`
+names, with the board's name, cores and clock added.
+
 ## Performance
 
-What the R36S has, and whether it is used. **Nothing here is measured on a unit.** The comparison with DOSBox Staging:
-`docs/BENCHMARK.md`.
+What the R36S has, and whether it is used. **Only the comparison with DOSBox Staging has been measured on a unit**
+(`docs/BENCHMARK.md`); the rows below have not been measured one by one.
 
 | Considered | State | Why |
 |---|---|---|
@@ -67,7 +97,7 @@ What the R36S has, and whether it is used. **Nothing here is measured on a unit.
 | Runtime and build | to try | link-time and profile-guided optimisation (`-O2` today, as DOSBox Pure's own build) |
 | Memory | as is | about 210 MB peak in a container; to measure on a unit |
 | Storage | as is | the program runs from the card |
-| Battery | to measure | the benchmark records watts when the charger is out |
+| Battery | measured once | 2.48 W in the sound benchmark, against 2.34 W for DOSBox Staging |
 
 ## Licence
 

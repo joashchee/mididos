@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-11, not released)
 
+- `scripts/run-dos.sh` runs any DOS program headless as the R36S's machine, for testing it on a computer.
+- A DOS program is told what it runs on: `ANSIHOST` and `AH_*` variables (device, speed, memory, sound cards, input, long file
+  names, whether to mix sound in software), also written to `ANSIHOST.TXT` for a person to read. Tested in a container; not run on
+  a unit.
 - Long file names: DOS programs that use the Windows 95 calls (INT 21h AH=71h) see and make them in mounted folders (not in disk
   images, CDs or zips). Tested in a container; not run on a unit.
 - An on-screen keyboard (R3), a menu (L1+R1) and a keymap for each program, so that the R36S's pad alone is enough. A program is
