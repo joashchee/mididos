@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The speed test's runner without the app, to try it on a Mac (tests/test_apple_runner.sh). A thread takes the sound at the
 // real rate, as a sound card would.
-//   cli CORE CONF SCRATCH_DIR SECONDS_LIMIT
-#include "runner.h"
+//   cli CORE CONF SCRATCH_DIR SECONDS_LIMIT [CONF2]     (CONF2: a second run in the same process)
+#include "../Runner/runner.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,11 +29,10 @@ static void *listen_to(void *limit)
 	return NULL;
 }
 
-int main(int argc, char **argv)
+static int one_run(char **argv, const char *conf)
 {
-	if (argc != 5) { fprintf(stderr, "usage: cli CORE CONF SCRATCH_DIR SECONDS_LIMIT\n"); return 2; }
 	char why[300];
-	if (!mm_start(argv[1], argv[2], argv[3], why, sizeof why)) { fprintf(stderr, "%s\n", why); return 1; }
+	if (!mm_start(argv[1], conf, argv[3], why, sizeof why)) { fprintf(stderr, "%s\n", why); return 1; }
 	pthread_t t;
 	pthread_create(&t, NULL, listen_to, argv[4]);
 	mm_run();
@@ -41,5 +40,14 @@ int main(int argc, char **argv)
 	const struct mm_figures f = mm_figures_now();
 	printf("ran %.0f s, %.0f %% of one core, %lu frames, %lu sound underruns\n",
 	       f.seconds, f.seconds > 0 ? 100 * f.cpu_seconds / f.seconds : 0, f.frames, f.underruns);
+	fflush(stdout);
 	return 0;
+}
+
+int main(int argc, char **argv)
+{
+	if (argc != 5 && argc != 6) { fprintf(stderr, "usage: cli CORE CONF SCRATCH_DIR SECONDS_LIMIT [CONF2]\n"); return 2; }
+	int rc = one_run(argv, argv[2]);
+	if (!rc && argc == 6) rc = one_run(argv, argv[5]);
+	return rc;
 }

@@ -19,3 +19,5 @@ grep -q 'mididos: REP' "$SRC/src/cpu/core_dynrec/operators.h" || patch -p1 -s --
 grep -q 'mididos: a .conf whose autoexec' "$SRC/dosbox_pure_libretro.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/first-exit.patch"
 # the frontend's MIDI input reaches the DOS program through the MPU-401 (core/midi-in.patch)
 grep -q 'mididos: MIDI in' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/midi-in.patch"
+# on a Mac with Apple silicon the recompiler uses MAP_JIT memory, so it runs under the hardened runtime (core/mac-jit.patch)
+grep -q 'mididos: MAP_JIT' "$SRC/src/cpu/dyn_cache.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mac-jit.patch"

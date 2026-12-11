@@ -17,6 +17,8 @@ Downloaded at build time, never kept in this repository:
     a second time.
     Also modified (2026-12-11, core/midi-in.patch): MIDI that arrives at the host reaches the DOS program through the MPU-401 in
     UART mode, with its interrupt.
+    Also modified (2026-12-11, core/mac-jit.patch): on a Mac with Apple silicon the recompiler's code goes in MAP_JIT memory, as
+    the hardened runtime requires, and the instruction cache is flushed with macOS's call (reading ctr_el0 is illegal there).
     host/linux/pad.cpp draws with DOSBox's 8x8 font, taken from the core's source at build time.
     Inside it, in our build: libretro-common, TinySoundFont and SIMDe headers (MIT); Nuked OPL3 and Munt's MT-32 emulation
     (LGPL-2.1-or-later); Nuked-SC55 by nukeykt (GPL-2.0-or-later); MAME sound chips and Voodoo code (BSD).

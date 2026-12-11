@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- On a Mac with Apple silicon the recompiler works: it crashed before, and now also runs under Apple's hardened runtime.
+- Every build carries a licences file (`LICENCES.txt`), and `scripts/build-source.sh` makes the source archive that goes
+  with a release.
+- When it ends, mididos says how often the sound ran out: while starting, with the emulator behind, or with it on time.
+  `--sound-queue` and `--sound-buffer` set the sound delay.
 - MIDI in: what a USB MIDI keyboard plays reaches the DOS program through its MPU-401 (UART mode).
 - A MIDI device may be plugged in or pulled out while a program runs. The MPU-401 is now there even with nothing plugged in; a
   program is told there is MIDI only when a device was there at the start. Tested without a real device.

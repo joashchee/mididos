@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// A libretro frontend as small as a speed test needs. It paces itself to the sound as the Linux host does.
+// A small libretro frontend for the Apple apps. It paces itself to the sound as the Linux host does.
 #include "runner.h"
 #include <dlfcn.h>
 #include <pthread.h>
@@ -31,6 +31,7 @@ static struct {
 	void (*set_controller_port_device)(unsigned, unsigned);
 } core;
 
+static void *loaded;   // the core's library, unloaded after each run: it does not start twice in the same load
 static char scratch[1024];
 static double core_fps = 70.0;
 static unsigned rate = 48000;
@@ -120,12 +121,137 @@ void mm_read_audio(int16_t *out, unsigned frames)
 	memset(out + n * 2, 0, (size_t)(frames - n) * 4);
 }
 
-static void on_input_poll(void) {}
+// input: what the app sent waits here until the emulation thread asks
+#define KEY_EVENTS 256
+static pthread_mutex_t input_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct { uint16_t key; bool down; } key_queue[KEY_EVENTS];
+static unsigned key_first, key_count;
+static uint8_t keys_held[RETROK_LAST];
+static int mouse_dx, mouse_dy;
+static bool mouse_buttons[3];
+static retro_keyboard_event_t key_event;
+
+static void queue_key(unsigned key, bool down)   // with input_lock held
+{
+	if (keys_held[key] == (down ? 1 : 0) || key_count == KEY_EVENTS) return;
+	keys_held[key] = down;
+	const unsigned at = (key_first + key_count++) % KEY_EVENTS;
+	key_queue[at].key = (uint16_t)key;
+	key_queue[at].down = down;
+}
+
+void mm_send_key(unsigned key, bool down)
+{
+	if (!key || key >= RETROK_LAST) return;
+	pthread_mutex_lock(&input_lock);
+	queue_key(key, down);
+	pthread_mutex_unlock(&input_lock);
+}
+
+void mm_send_mouse_move(int dx, int dy)
+{
+	pthread_mutex_lock(&input_lock);
+	mouse_dx += dx;
+	mouse_dy += dy;
+	pthread_mutex_unlock(&input_lock);
+}
+
+void mm_send_mouse_button(int button, bool down)
+{
+	if (button < 0 || button > 2) return;
+	pthread_mutex_lock(&input_lock);
+	mouse_buttons[button] = down;
+	pthread_mutex_unlock(&input_lock);
+}
+
+void mm_release_all(void)
+{
+	pthread_mutex_lock(&input_lock);
+	for (unsigned k = 1; k < RETROK_LAST; k++) if (keys_held[k]) queue_key(k, false);
+	memset(mouse_buttons, 0, sizeof mouse_buttons);
+	pthread_mutex_unlock(&input_lock);
+}
+
+// one event at a time, and the lock let go while the core handles it
+static void on_input_poll(void)
+{
+	for (;;) {
+		pthread_mutex_lock(&input_lock);
+		if (!key_count) { pthread_mutex_unlock(&input_lock); return; }
+		const unsigned key = key_queue[key_first].key;
+		const bool down = key_queue[key_first].down;
+		key_first = (key_first + 1) % KEY_EVENTS;
+		key_count--;
+		pthread_mutex_unlock(&input_lock);
+		if (key_event) key_event(down, key, 0, 0);
+	}
+}
+
 static int16_t on_input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 {
-	(void)port; (void)device; (void)index; (void)id;
-	return 0;
+	(void)index;
+	if (port) return 0;
+	int v = 0;
+	pthread_mutex_lock(&input_lock);
+	if (device == RETRO_DEVICE_KEYBOARD) v = id < RETROK_LAST ? keys_held[id] : 0;
+	else if (device == RETRO_DEVICE_MOUSE) {
+		if (id == RETRO_DEVICE_ID_MOUSE_X) { v = mouse_dx; mouse_dx = 0; }
+		else if (id == RETRO_DEVICE_ID_MOUSE_Y) { v = mouse_dy; mouse_dy = 0; }
+		else if (id == RETRO_DEVICE_ID_MOUSE_LEFT) v = mouse_buttons[0];
+		else if (id == RETRO_DEVICE_ID_MOUSE_RIGHT) v = mouse_buttons[1];
+		else if (id == RETRO_DEVICE_ID_MOUSE_MIDDLE) v = mouse_buttons[2];
+	}
+	pthread_mutex_unlock(&input_lock);
+	return (int16_t)v;
 }
+
+// MIDI: out goes to the app in pieces, at least once a frame; in waits in a ring for the core to take
+#define MIDI_IN 4096u
+static mm_midi_out midi_out;
+static void *midi_context;
+static uint8_t midi_pending[256];
+static size_t midi_held;
+static uint8_t midi_in_ring[MIDI_IN];
+static unsigned midi_in_first, midi_in_count;
+
+void mm_set_midi(mm_midi_out out, void *context) { midi_out = out; midi_context = context; }
+
+void mm_midi_received(const uint8_t *data, size_t length)
+{
+	pthread_mutex_lock(&input_lock);
+	for (size_t i = 0; i < length && midi_in_count < MIDI_IN; i++) midi_in_ring[(midi_in_first + midi_in_count++) % MIDI_IN] = data[i];
+	pthread_mutex_unlock(&input_lock);
+}
+
+static bool midi_flush(void)
+{
+	if (midi_out && midi_held) midi_out(midi_context, midi_pending, midi_held);
+	midi_held = 0;
+	return true;
+}
+
+static bool midi_write(uint8_t byte, uint32_t delta)
+{
+	(void)delta;
+	midi_pending[midi_held++] = byte;
+	if (midi_held == sizeof midi_pending) midi_flush();
+	return true;
+}
+
+static bool midi_read(uint8_t *byte)
+{
+	pthread_mutex_lock(&input_lock);
+	const bool any = midi_in_count > 0;
+	if (any) {
+		*byte = midi_in_ring[midi_in_first];
+		midi_in_first = (midi_in_first + 1) % MIDI_IN;
+		midi_in_count--;
+	}
+	pthread_mutex_unlock(&input_lock);
+	return any;
+}
+
+static bool midi_enabled(void) { return midi_out != NULL; }
 
 static void core_log(enum retro_log_level level, const char *fmt, ...)
 {
@@ -166,6 +292,15 @@ static bool on_environment(unsigned cmd, void *data)
 		if (av->timing.fps > 1) core_fps = av->timing.fps;
 		return true;
 	}
+	case RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK:
+		key_event = ((const struct retro_keyboard_callback *)data)->callback;
+		return true;
+	case RETRO_ENVIRONMENT_GET_MIDI_INTERFACE: {
+		if (!midi_out) return false;
+		const struct retro_midi_interface interface = { midi_enabled, midi_enabled, midi_read, midi_write, midi_flush };
+		*(struct retro_midi_interface *)data = interface;
+		return true;
+	}
 	case RETRO_ENVIRONMENT_SHUTDOWN:
 		atomic_store(&ended, true);
 		return true;
@@ -176,7 +311,27 @@ static bool on_environment(unsigned cmd, void *data)
 
 bool mm_start(const char *core_path, const char *conf_path, const char *scratch_dir, char *why, size_t why_size)
 {
-	void *so = dlopen(core_path, RTLD_NOW | RTLD_LOCAL);
+	// nothing left over from a run before this one
+	atomic_store(&stop_asked, false);
+	atomic_store(&ended, false);
+	atomic_store(&frames_made, 0);
+	atomic_store(&underruns, 0);
+	atomic_store(&ring_in, 0);
+	atomic_store(&ring_out, 0);
+	atomic_store(&sound_started, false);
+	began = cpu_began = finished = cpu_finished = 0;
+	picture_new = false;
+	pthread_mutex_lock(&input_lock);
+	key_first = key_count = 0;
+	memset(keys_held, 0, sizeof keys_held);
+	memset(mouse_buttons, 0, sizeof mouse_buttons);
+	mouse_dx = mouse_dy = 0;
+	midi_in_first = midi_in_count = 0;
+	pthread_mutex_unlock(&input_lock);
+	midi_held = 0;
+	key_event = NULL;
+
+	void *so = loaded = dlopen(core_path, RTLD_NOW | RTLD_LOCAL);
 	if (!so) { snprintf(why, why_size, "The emulator could not be loaded: %s", dlerror()); return false; }
 #define SYM(name) do { *(void **)&core.name = dlsym(so, "retro_" #name); \
 	if (!core.name) { snprintf(why, why_size, "The emulator has no retro_" #name "."); return false; } } while (0)
@@ -184,7 +339,7 @@ bool mm_start(const char *core_path, const char *conf_path, const char *scratch_
 	SYM(set_input_poll); SYM(set_input_state); SYM(init); SYM(deinit); SYM(load_game); SYM(unload_game);
 	SYM(run); SYM(get_system_av_info); SYM(set_controller_port_device);
 #undef SYM
-	picture = malloc(MM_PICTURE_MAX);
+	if (!picture) picture = malloc(MM_PICTURE_MAX);
 	if (!picture) { snprintf(why, why_size, "Not enough memory."); return false; }
 	snprintf(scratch, sizeof scratch, "%s", scratch_dir);
 	core.set_environment(on_environment);
@@ -229,6 +384,7 @@ void mm_run(void)
 	double due = began;
 	while (!atomic_load(&stop_asked) && !atomic_load(&ended)) {
 		core.run();
+		midi_flush();
 		double frame = 1.0 / core_fps;
 		if (atomic_load(&sound_started)) {   // keep about AUDIO_TARGET_MS queued: a hair slower when ahead, faster when behind
 			double off = (queued() * 1000.0 / rate - AUDIO_TARGET_MS) / AUDIO_TARGET_MS;
@@ -248,4 +404,7 @@ void mm_run(void)
 	atomic_store(&ended, true);
 	core.unload_game();
 	core.deinit();
+	dlclose(loaded);
+	loaded = NULL;
+	memset(&core, 0, sizeof core);
 }

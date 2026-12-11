@@ -1,0 +1,114 @@
+--- a/src/cpu/dyn_cache.h	2026-12-11 22:33:59.964512750 +0800
++++ b/src/cpu/dyn_cache.h	2026-12-11 22:33:59.996548936 +0800
+@@ -683,6 +683,24 @@
+ 
+ static bool cache_initialized = false;
+ 
++// mididos: MAP_JIT. Apple silicon runs code made at run time only from MAP_JIT memory, which a thread can write or run but not
++// both at once; a Mac app under the hardened runtime has no other way (entitlement com.apple.security.cs.allow-jit).
++#if defined(__APPLE__) && defined(__aarch64__)
++#include <TargetConditionals.h>
++#if TARGET_OS_OSX
++#include <pthread.h>
++#include <sys/mman.h>
++#define MIDIDOS_MAP_JIT 1
++#endif
++#endif
++static inline void mididos_jit_write(bool writing) {
++#ifdef MIDIDOS_MAP_JIT
++	pthread_jit_write_protect_np(writing ? 0 : 1);
++#else
++	(void)writing;
++#endif
++}
++
+ static void cache_init(bool enable) {
+ 	Bits i;
+ 	if (enable) {
+@@ -722,6 +740,10 @@
+ #elif defined(WIIU)
+ 			cache_code_start_ptr=(Bit8u*)WUP_RWX_MEM_BASE;
+ 			//memset(cache_code_start_ptr, 0, (WUP_RWX_MEM_END - WUP_RWX_MEM_BASE));
++#elif defined(MIDIDOS_MAP_JIT)
++			cache_code_start_ptr=(Bit8u*)mmap(NULL,CACHE_TOTAL+CACHE_MAXSIZE+PAGESIZE_TEMP-1+PAGESIZE_TEMP,
++				PROT_READ|PROT_WRITE|PROT_EXEC,MAP_PRIVATE|MAP_ANON|MAP_JIT,-1,0);
++			if (cache_code_start_ptr==MAP_FAILED) cache_code_start_ptr=NULL;
+ #else
+ 			cache_code_start_ptr=(Bit8u*)malloc(CACHE_TOTAL+CACHE_MAXSIZE+PAGESIZE_TEMP-1+PAGESIZE_TEMP);
+ #endif
+@@ -733,7 +755,7 @@
+ 			cache_code_link_blocks=cache_code;
+ 			cache_code=cache_code+PAGESIZE_TEMP;
+ 
+-#if (C_HAVE_MPROTECT)
++#if (C_HAVE_MPROTECT) && !defined(MIDIDOS_MAP_JIT)
+ 			if(mprotect(cache_code_link_blocks,CACHE_TOTAL+CACHE_MAXSIZE+PAGESIZE_TEMP,PROT_WRITE|PROT_READ|PROT_EXEC))
+ 				LOG_MSG("Setting execute permission on the code cache has failed");
+ #endif
+@@ -745,6 +767,7 @@
+ 			block->cache.next=0;						// last block in the list
+ 		}
+ 		// setup the default blocks for block linkage returns
++		mididos_jit_write(true);
+ 		cache.pos=&cache_code_link_blocks[0];
+ #ifndef WORDS_BIGENDIAN
+ 		link_blocks[0].cache.start=cache.pos;
+@@ -785,6 +808,8 @@
+ 		cache_block_closing(link_blocks[1].cache.start, cache.pos-link_blocks[1].cache.start);
+ #endif
+ 
++		mididos_jit_write(false);
++
+ 		cache.free_pages=0;
+ 		cache.last_page=0;
+ 		cache.used_pages=0;
+@@ -822,6 +847,8 @@
+ 		sceKernelFreeMemBlock(sceBlock);
+ 		sceBlock = 0;
+ #elif defined(WIIU)
++#elif defined(MIDIDOS_MAP_JIT)
++		munmap(cache_code_start_ptr,CACHE_TOTAL+CACHE_MAXSIZE+PAGESIZE_TEMP-1+PAGESIZE_TEMP);
+ #else
+ 		free(cache_code_start_ptr);
+ #endif
+@@ -857,11 +884,13 @@
+ 		block->cache.next=0;
+ 
+ 		/* Setup the default blocks for block linkage returns */
++		mididos_jit_write(true);
+ 		cache.pos=&cache_code_link_blocks[0];
+ 		link_blocks[0].cache.start=cache.pos;
+ 		dyn_return(BR_Link1,false);
+ 		cache.pos=&cache_code_link_blocks[32];
+ 		link_blocks[1].cache.start=cache.pos;
+ 		dyn_return(BR_Link2,false);
++		mididos_jit_write(false);
+ 	}
+ }
+--- a/src/cpu/core_dynrec.cpp	2026-12-11 22:33:59.964805168 +0800
++++ b/src/cpu/core_dynrec.cpp	2026-12-11 22:33:59.996759103 +0800
+@@ -223,7 +223,9 @@
+ 			// unless the instruction is known to be modified
+ 			if (!chandler->invalidation_map || (chandler->invalidation_map[ip_point&4095]<4)) {
+ 				// translate up to 32 instructions
++				mididos_jit_write(true); // mididos: MAP_JIT
+ 				block=CreateCacheBlock(chandler,ip_point,32);
++				mididos_jit_write(false);
+ 			} else {
+ 				// let the normal core handle this instruction to avoid zero-sized blocks
+ 				Bitu old_cycles=CPU_Cycles;
+--- a/src/cpu/core_dynrec/risc_armv8le.h	2026-12-11 22:34:58.966878991 +0800
++++ b/src/cpu/core_dynrec/risc_armv8le.h	2026-12-11 22:34:58.988038795 +0800
+@@ -1143,6 +1143,12 @@
+ 	//flush cache
+ 	FlushInstructionCache(hProcess, block_start, block_size);
+ }
++#elif defined(__APPLE__)
++// mididos: MAP_JIT. macOS does not let a program read ctr_el0 (an illegal instruction), and has its own call for this.
++#include <libkern/OSCacheControl.h>
++static void cache_block_closing(const Bit8u* block_start,Bitu block_size) {
++	sys_icache_invalidate((void*)block_start, block_size);
++}
+ #else
+ static void cache_flush(char* start, char* end)
+ {

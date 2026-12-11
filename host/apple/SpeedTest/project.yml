@@ -9,8 +9,8 @@ targets:
     platform: iOS
     sources:
       - App.swift
-      - runner.c
-      - runner.h
+      - ../Runner/runner.c
+      - ../Runner/runner.h
       - ../Sources/MididosKit/MachineConfig.swift
     settings:
       base:
@@ -18,7 +18,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.ansiapps.mididos.speedtest
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"
-        SWIFT_OBJC_BRIDGING_HEADER: runner.h
+        SWIFT_OBJC_BRIDGING_HEADER: ../Runner/runner.h
         HEADER_SEARCH_PATHS: $(SRCROOT)/../../../build/dosbox-pure/libretro-common/include
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     postBuildScripts:

@@ -17,7 +17,7 @@ what a program is told about the machine have not run there. Nothing has run on 
 Docker (or Colima), for 64-bit ARM Linux:
 
 ```sh
-scripts/build-linux.sh        # build/linux/mididos and dosbox_pure_libretro.so
+scripts/build-linux.sh        # build/linux/mididos, dosbox_pure_libretro.so and LICENCES.txt
 tests/test_linux.sh           # runs DOS programs with it, headless, pressing the pad's buttons
 tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
 tests/test_midi.sh            # the MIDI queues and plugging, on this computer
@@ -42,8 +42,11 @@ Pockette's graphics image builds it with `image/build.sh --config dos --mididos 
 ## Use
 
 ```sh
-mididos [--midi hw:1,0,0|none] [--core FILE] [--option KEY=VALUE] FILE.conf
+mididos [--midi hw:1,0,0|none] [--sound-queue MS] [--sound-buffer FRAMES] [--core FILE] [--option KEY=VALUE] FILE.conf
 ```
+
+**Sound delay:** 40 ms are queued and the device takes 1024 frames (21 ms) at a time. `--sound-queue` and `--sound-buffer` change
+them; shorter is quicker to hear and likelier to crackle. When mididos ends it says how often the sound ran out and why.
 
 **MIDI, both ways:** a USB MIDI device (class-compliant) gets what the DOS program sends to its MPU-401 (port 330h), and
 what it plays arrives there, in UART mode with the MPU-401's interrupt (IRQ 9). There is nothing to set, and it may be plugged
@@ -110,6 +113,9 @@ What the R36S has, and whether it is used. **Only the comparison with DOSBox Sta
 | Battery | measured once | 2.48 W in the sound benchmark, against 2.34 W for DOSBox Staging |
 
 ## Licence
+
+Whoever passes a build on passes its `LICENCES.txt` and its source with it: `scripts/build-source.sh` makes the source archive,
+the core included with our changes.
 
 GPL-2.0-or-later (`LICENSE`, `NOTICE`). DOSBox Pure is by Bernhard Schelling, on DOSBox by the DOSBox team. No DOS programs,
 games, BIOS files or sound banks are included. The name "mididos" and its artwork are reserved.

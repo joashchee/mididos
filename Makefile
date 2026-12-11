@@ -22,7 +22,7 @@ HOST_LIBS   += $(shell $(PKG_CONFIG) --libs alsa)
 endif
 
 .PHONY: all host core install clean
-all: host core
+all: host core $(OUT)/LICENCES.txt
 host: $(OUT)/mididos
 core: $(OUT)/dosbox_pure_libretro.so
 
@@ -54,14 +54,19 @@ $(OUT)/font8x8.h: core/PIN
 		sed 's/^Bit8u /static const unsigned char /' > $@.new
 	grep -q int10_font_08 $@.new && mv $@.new $@
 
-$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/program-hook.patch core/lfn.cpp core/lfn.patch core/rep-cycles.patch core/first-exit.patch core/midi-in.patch core/PIN
+$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/program-hook.patch core/lfn.cpp core/lfn.patch core/rep-cycles.patch core/first-exit.patch core/midi-in.patch core/mac-jit.patch core/PIN
 	mkdir -p $(OUT)
 	sh core/prepare.sh $(CORE_SRC)
 	# the core's Makefile adds to CFLAGS and LDFLAGS, so a caller's are kept out of it
 	env -u CFLAGS -u LDFLAGS $(MAKE) -C $(CORE_SRC) CXX="$(CXX)" STRIP="$(STRIP)" MAKE_CPUFLAGS="$(CPUFLAGS) -DPAGESIZE=4096" ISMAC= platform= OUTNAME=dosbox_pure_libretro.so
 	cp $(CORE_SRC)/dosbox_pure_libretro.so $@
 
+# the licences and notices every distributed copy carries
+$(OUT)/LICENCES.txt: scripts/licences.sh NOTICE LICENSE VERSION core/PIN | core
+	sh scripts/licences.sh $(CORE_SRC) > $@.new && mv $@.new $@
+
 install: all
+	install -D -m 644 $(OUT)/LICENCES.txt $(DESTDIR)/usr/share/doc/mididos/LICENCES.txt
 	install -D -m 755 $(OUT)/mididos $(DESTDIR)/usr/bin/mididos
 	install -D -m 755 $(OUT)/dosbox_pure_libretro.so $(DESTDIR)/usr/lib/mididos/dosbox_pure_libretro.so
 

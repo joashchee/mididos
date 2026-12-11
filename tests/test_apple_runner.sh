@@ -1,5 +1,6 @@
 #!/bin/sh
-# The speed test's runner on this Mac, with the interpreter core that iPhone and iPad are limited to.
+# The speed test's runner on this Mac, with the interpreter core that iPhone and iPad are limited to, and with the recompiler
+# under the hardened runtime, as a signed Mac app runs it.
 # Needs scripts/build-core-apple.sh macos. With IOCHECK_DIR=<folder holding IOCHECK.EXE> it also runs IO Checker's self-run
 # (about 3 minutes). Says nothing about an iPhone or iPad.
 set -eu
@@ -9,11 +10,11 @@ CORE="$REPO/build/apple/dosbox_pure_libretro.dylib"
 T=$(mktemp -d "${TMPDIR:-/tmp}/mm-runner.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 cc -O2 -Wall -Wextra -Wno-unused-parameter -I"$REPO/build/dosbox-pure/libretro-common/include" \
-	"$REPO/host/apple/SpeedTest/runner.c" "$REPO/host/apple/SpeedTest/cli.c" -o "$T/cli"
+	"$REPO/host/apple/Runner/runner.c" "$REPO/host/apple/SpeedTest/cli.c" -o "$T/cli"
 
 # the machine of config/r36s.conf, with the interpreter
-conf() { # folder, command
-	sed 's/^core = dynamic$/core = normal/' "$REPO/config/r36s.conf"
+conf() { # folder, command, cpu core
+	sed "s/^core = dynamic$/core = ${3:-normal}/" "$REPO/config/r36s.conf"
 	printf '\n[autoexec]\n@echo off\nmount c "%s"\nc:\n%s\nexit\n' "$1" "$2"
 }
 failed=0
@@ -26,6 +27,22 @@ pause' > "$T/hello.conf"
 "$T/cli" "$CORE" "$T/hello.conf" "$T" 5 > "$T/hello.log" 2>&1 || true
 chk "a DOS command runs and writes its file" "grep -q hello '$T/c/HELLO.TXT'"
 chk "the run reports its figures" "grep -q '^ran [0-9]* s, ' '$T/hello.log'"
+
+# the recompiler, signed as the app is: it may only make code in the memory the entitlement allows
+printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>' > "$T/jit.plist"
+codesign --force -s - --options runtime --entitlements "$T/jit.plist" "$T/cli" 2>/dev/null
+rm -f "$T/c/HELLO.TXT"
+conf "$T/c" 'echo hello>HELLO.TXT
+pause' dynamic > "$T/jit.conf"
+rc=0; "$T/cli" "$CORE" "$T/jit.conf" "$T" 5 > "$T/jit.log" 2>&1 || rc=$?
+chk "the recompiler runs under the hardened runtime" "[ $rc = 0 ] && grep -q hello '$T/c/HELLO.TXT'"
+
+# the app runs one program after another in the same process
+rm -f "$T/c/HELLO.TXT"
+conf "$T/c" 'echo second>SECOND.TXT
+pause' dynamic > "$T/second.conf"
+rc=0; "$T/cli" "$CORE" "$T/jit.conf" "$T" 4 "$T/second.conf" > "$T/two.log" 2>&1 || rc=$?
+chk "a second program runs after the first, in the same process" "[ $rc = 0 ] && grep -q hello '$T/c/HELLO.TXT' && grep -q second '$T/c/SECOND.TXT'"
 
 if [ -n "${IOCHECK_DIR:-}" ]; then
 	cp -R "$IOCHECK_DIR" "$T/io"; rm -f "$T/io/IOCHECK.TXT"
