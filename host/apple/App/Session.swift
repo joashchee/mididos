@@ -30,6 +30,9 @@ final class Session: ObservableObject {
         running = true
         started = false
         latest = nil
+        #if os(macOS)
+        mm_set_direct_mouse(true)          // the DOS pointer follows the Mac's (ScreenView)
+        #endif
         let thread = Thread { [self] in
             var why = [CChar](repeating: 0, count: 300)
             guard mm_start(core, conf.path, scratch.path, &why, why.count) else {

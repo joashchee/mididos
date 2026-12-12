@@ -17,6 +17,9 @@ static void *listen_to(void *limit)
 	const long blocks = atol(limit) * 100;
 	for (long i = 0; !mm_ended(); i++) {
 		mm_read_audio(block, 480);
+		// for tests/test_apple_runner.sh: move the mouse two seconds in
+		if (i == 200 && getenv("MM_TEST_AT")) mm_send_mouse_at(0.25, 0.75);
+		if (i == 200 && getenv("MM_TEST_DRAG")) mm_send_mouse_move(40, 20);
 		if (i >= blocks) mm_stop();
 		// sleep to an absolute time (macOS has no clock_nanosleep)
 		next.tv_nsec += 480 * 1000000000L / mm_sample_rate();
@@ -47,6 +50,7 @@ static int one_run(char **argv, const char *conf)
 int main(int argc, char **argv)
 {
 	if (argc != 5 && argc != 6) { fprintf(stderr, "usage: cli CORE CONF SCRATCH_DIR SECONDS_LIMIT [CONF2]\n"); return 2; }
+	mm_set_direct_mouse(getenv("MM_TEST_AT") != NULL);
 	int rc = one_run(argv, argv[2]);
 	if (!rc && argc == 6) rc = one_run(argv, argv[5]);
 	return rc;

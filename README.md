@@ -33,8 +33,9 @@ MIDIDOS_UNSIGNED=1 scripts/build-release.sh   # build/release/mididos.app, for t
 scripts/build-ios.sh                          # the Xcode project of the iPad and iPhone app (needs XcodeGen)
 ```
 
-Open a folder, or a zip of one, then choose a program in it (`.EXE`, `.COM` or `.BAT`, with a DOS name). The folder is C:. The Mac's keyboard and
-mouse are the program's; on iPad and iPhone a drag moves the mouse, a tap clicks (two fingers: right button), and there is a
+Open a folder, or a zip of one, then choose a program in it (`.EXE`, `.COM` or `.BAT`, with a DOS name). The folder is C:. The Mac's keyboard is
+the program's, and its mouse is direct: the DOS pointer is wherever the Mac's is over the picture (a game that turns with
+endless mouse movement stops at the picture's edge). On iPad and iPhone a drag moves the mouse, a tap clicks (two fingers: right button), and there is a
 keyboard with the keys DOS needs.
 
 How fast is an iPhone or iPad? `scripts/build-speedtest.sh` (Xcode and XcodeGen) makes the project of a small app that runs a

@@ -32,6 +32,10 @@ struct mm_figures mm_figures_now(void);
 void mm_send_key(unsigned key, bool down);
 void mm_send_mouse_move(int dx, int dy);
 void mm_send_mouse_button(int button, bool down);
+// Direct mouse (the Mac): the DOS pointer goes where this computer's pointer is over the picture, given by mm_send_mouse_at as
+// fractions of the picture from its top left. Set before mm_start; off, mm_send_mouse_move moves it (a drag on iPad and iPhone).
+void mm_set_direct_mouse(bool direct);
+void mm_send_mouse_at(double x, double y);
 // Releases every key and button that is down (the window lost the keyboard).
 void mm_release_all(void);
 

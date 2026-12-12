@@ -156,6 +156,31 @@ void mm_send_mouse_move(int dx, int dy)
 	pthread_mutex_unlock(&input_lock);
 }
 
+static bool direct_mouse;
+static int point_x, point_y, point_px = -1, point_py = -1;   // libretro's pointer (-7FFF..7FFF), and the picture pixel it is on
+
+void mm_set_direct_mouse(bool direct) { direct_mouse = direct; }
+
+void mm_send_mouse_at(double x, double y)
+{
+	x = x < 0 ? 0 : x > 1 ? 1 : x;
+	y = y < 0 ? 0 : y > 1 ? 1 : y;
+	pthread_mutex_lock(&input_lock);
+	const int w = picture_w ? (int)picture_w : 640, h = picture_h ? (int)picture_h : 480;
+	const int px = (int)(x * (w - 1) + 0.5), py = (int)(y * (h - 1) + 0.5);
+	// only when the pixel changes, and then always with the motion: a DOS program takes a pointer that moved without any for a
+	// finger put down on a touch screen
+	if (px != point_px || py != point_py) {
+		if (point_px >= 0) { mouse_dx += px - point_px; mouse_dy += py - point_py; }
+		else { mouse_dx += 1; mouse_dy += 1; }
+		point_px = px;
+		point_py = py;
+		point_x = (int)(x * 0xFFFE) - 0x7FFF;
+		point_y = (int)(y * 0xFFFE) - 0x7FFF;
+	}
+	pthread_mutex_unlock(&input_lock);
+}
+
 void mm_send_mouse_button(int button, bool down)
 {
 	if (button < 0 || button > 2) return;
@@ -200,6 +225,10 @@ static int16_t on_input_state(unsigned port, unsigned device, unsigned index, un
 		else if (id == RETRO_DEVICE_ID_MOUSE_LEFT) v = mouse_buttons[0];
 		else if (id == RETRO_DEVICE_ID_MOUSE_RIGHT) v = mouse_buttons[1];
 		else if (id == RETRO_DEVICE_ID_MOUSE_MIDDLE) v = mouse_buttons[2];
+	}
+	else if (device == RETRO_DEVICE_POINTER && direct_mouse) {
+		if (id == RETRO_DEVICE_ID_POINTER_X) v = point_x;
+		else if (id == RETRO_DEVICE_ID_POINTER_Y) v = point_y;
 	}
 	pthread_mutex_unlock(&input_lock);
 	return (int16_t)v;
@@ -279,6 +308,8 @@ static bool on_environment(unsigned cmd, void *data)
 		struct retro_variable *v = data;
 		// end when the program does, instead of going back to the core's start menu
 		v->value = v->key && !strcmp(v->key, "dosbox_pure_menu_time") ? "0" : NULL;
+		// said, because the core's own choice on iOS is a touchpad mode that reads nothing the app sends
+		if (v->key && !strcmp(v->key, "dosbox_pure_mouse_input")) v->value = direct_mouse ? "direct" : "true";
 		return v->value != NULL;
 	}
 	case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
@@ -333,6 +364,8 @@ bool mm_start(const char *core_path, const char *conf_path, const char *scratch_
 	memset(keys_held, 0, sizeof keys_held);
 	memset(mouse_buttons, 0, sizeof mouse_buttons);
 	mouse_dx = mouse_dy = 0;
+	point_x = point_y = 0;
+	point_px = point_py = -1;
 	midi_in_first = midi_in_count = 0;
 	pthread_mutex_unlock(&input_lock);
 	midi_held = 0;

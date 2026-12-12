@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The Mac app's mouse is direct**: the DOS pointer follows the Mac's over the picture, where the Mac's own pointer is hidden.
+- iPad and iPhone: the core is now told to read the mouse as a mouse, so that a drag moves the pointer (its own choice there
+  was a touchpad mode that read nothing the app sends). Not run on a device.
 - **The cell screen**: a DOS program hands over characters and colours (INT 2Fh, `README.md`) and mididos draws them with all
   of ANSIapps Mono, 64x24 on an R36S and 80x30 elsewhere; `AH_CELLS` says which. Tested in a container at both sizes, pixel by
   pixel against the font; not run on a unit or in the Apple app.

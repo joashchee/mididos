@@ -59,6 +59,19 @@ final class ScreenView: NSView {
         picture.frame = pictureFrame(image, in: bounds.size, scale: window?.backingScaleFactor ?? 1)
         picture.contents = image
         CATransaction.commit()
+        if picture.frame != pointed {
+            pointed = picture.frame
+            window?.invalidateCursorRects(for: self)
+        }
+    }
+
+    /// The picture's place when the pointer's was last worked out.
+    private var pointed = CGRect.zero
+    private static let noPointer = NSCursor(image: NSImage(size: NSSize(width: 16, height: 16)), hotSpot: .zero)
+
+    /// The Mac's pointer is not shown over the picture: the DOS one is there.
+    override func resetCursorRects() {
+        if image != nil { addCursorRect(picture.frame, cursor: Self.noPointer) }
     }
 
     /// Once a 640x480 picture is there, the window takes the size that fits it exactly and then resizes in those steps only.
@@ -128,13 +141,18 @@ final class ScreenView: NSView {
         mm_send_key(key, event.modifierFlags.contains(flag))
     }
 
-    private func moved(_ event: NSEvent) { mm_send_mouse_move(Int32(event.deltaX), Int32(event.deltaY)) }
+    /// The DOS pointer goes where the Mac's is; outside the picture it waits at the edge.
+    private func moved(_ event: NSEvent) {
+        let at = convert(event.locationInWindow, from: nil), frame = picture.frame
+        guard frame.width > 0, frame.height > 0 else { return }
+        mm_send_mouse_at((at.x - frame.minX) / frame.width, (frame.maxY - at.y) / frame.height)
+    }
     override func mouseMoved(with event: NSEvent) { moved(event) }
     override func mouseDragged(with event: NSEvent) { moved(event) }
     override func rightMouseDragged(with event: NSEvent) { moved(event) }
-    override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(self); mm_send_mouse_button(0, true) }
+    override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(self); moved(event); mm_send_mouse_button(0, true) }
     override func mouseUp(with event: NSEvent) { mm_send_mouse_button(0, false) }
-    override func rightMouseDown(with event: NSEvent) { mm_send_mouse_button(1, true) }
+    override func rightMouseDown(with event: NSEvent) { moved(event); mm_send_mouse_button(1, true) }
     override func rightMouseUp(with event: NSEvent) { mm_send_mouse_button(1, false) }
 }
 
