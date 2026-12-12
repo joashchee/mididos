@@ -259,9 +259,9 @@ struct RunView: View {
             .padding(.top, 4)
             ZStack {
                 #if os(macOS)
-                Screen(session: session).aspectRatio(4.0 / 3.0, contentMode: .fit)
+                Screen(session: session)
                 #else
-                Screen(session: session, keyboard: $keyboard).aspectRatio(4.0 / 3.0, contentMode: .fit)
+                Screen(session: session, keyboard: $keyboard)
                 #endif
                 if !session.started { ProgressView("Starting DOS").padding().background(.regularMaterial).cornerRadius(8) }
             }

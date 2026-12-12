@@ -19,6 +19,9 @@ struct mm_machine {
 /* fills model, cores and mhz from the system; `model_file` is /proc/device-tree/model */
 void mm_machine_look(struct mm_machine *m, const char *model_file);
 
+/* the cell screen this machine shows: 64 by 24 on an R36S, else 80 by 30 */
+void mm_cells(const struct mm_machine *m, unsigned *cols, unsigned *rows);
+
 /* Copies the configuration `conf` to `out` with the report at the top of its [autoexec] (and, when MIDI is on, the
  * settings that join the MPU-401 to it, unless the configuration chose a synthesizer), and writes the same report as lines of
  * key=value to `text` (not when NULL; a failure there is not one here). 0 when `out` could not be written. */

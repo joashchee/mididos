@@ -1,0 +1,24 @@
+--- a/src/dos/dos_misc.cpp	2026-12-12 21:25:25.707127498 +0800
++++ b/src/dos/dos_misc.cpp	2026-12-12 21:25:25.726614889 +0800
+@@ -207,6 +207,8 @@
+ 	CALLBACK_Setup(call_int2f,&INT2F_Handler,CB_IRET,"DOS Int 2f");
+ 	RealSetVec(0x2f,CALLBACK_RealPointer(call_int2f));
+ 	DOS_AddMultiplexHandler(DOS_MultiplexFunctions);
++	extern bool mididos_cells_multiplex(void); // mididos: the cell screen (mididos_cells.cpp)
++	DOS_AddMultiplexHandler(mididos_cells_multiplex); // mididos
+ 	/* Setup the dos network interrupt */
+ 	call_int2a=CALLBACK_Allocate();
+ 	CALLBACK_Setup(call_int2a,&INT2A_Handler,CB_IRET,"DOS Int 2a");
+--- a/dosbox_pure_libretro.cpp	2026-12-12 21:25:25.708899056 +0800
++++ b/dosbox_pure_libretro.cpp	2026-12-12 21:25:25.727052184 +0800
+@@ -4143,3 +4143,10 @@
+ {
+ 	if (environ_cb) environ_cb(RETRO_ENVIRONMENT_PRIVATE | 1, (void*)path);
+ }
++
++// mididos: which cell screen the host has; 80 by 30 when it does not say
++void mididos_cells_host(unsigned* cols, unsigned* rows)
++{
++	unsigned given[2] = { 0, 0 };
++	if (environ_cb && environ_cb(RETRO_ENVIRONMENT_PRIVATE | 2, given) && given[0]) { *cols = given[0]; *rows = given[1]; }
++}

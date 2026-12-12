@@ -154,6 +154,9 @@ static void present(void)
 	SDL_GetRendererOutputSize(renderer, &sw, &sh);
 	SDL_Rect d = { 0, 0, sw, (int)(sw / aspect + 0.5f) };
 	if (d.h > sh) { d.h = sh; d.w = (int)(sh * aspect + 0.5f); }
+	/* a 640x480 picture only at whole multiples, so that no line of pixels is doubled unevenly */
+	const int times = sw / 640 < sh / 480 ? sw / 640 : sh / 480;
+	if (tex_w == 640 && tex_h == 480 && times > 0) { d.w = 640 * times; d.h = 480 * times; }
 	d.x = (sw - d.w) / 2;
 	d.y = (sh - d.h) / 2;
 	SDL_RenderClear(renderer);
@@ -471,6 +474,8 @@ static void core_log(enum retro_log_level level, const char *fmt, ...)
 	va_end(a);
 }
 
+static unsigned cell_cols = 80, cell_rows = 30;   /* the cell screen of this machine (core/cells.cpp) */
+
 static bool on_environment(unsigned cmd, void *data)
 {
 	switch (cmd) {
@@ -480,6 +485,10 @@ static bool on_environment(unsigned cmd, void *data)
 			run.program_at[run.n_programs++] = now_s() - run_t0;
 		}
 		mm_pad_program(data);
+		return true;
+	case RETRO_ENVIRONMENT_PRIVATE | 2:                  /* which cell screen */
+		((unsigned *)data)[0] = cell_cols;
+		((unsigned *)data)[1] = cell_rows;
 		return true;
 	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
 		((struct retro_log_callback *)data)->log = core_log;
@@ -620,6 +629,7 @@ int main(int argc, char **argv)
 	                              .midi = (midi_there & MM_MIDI_OUT) != 0, .midi_port = midi_on };
 	const char *model_file = getenv("MIDIDOS_MODEL_FILE");     /* for testing as another board (scripts/run-dos.sh) */
 	mm_machine_look(&machine, model_file && *model_file ? model_file : "/proc/device-tree/model");
+	mm_cells(&machine, &cell_cols, &cell_rows);
 	const char *slash = strrchr(content, '/');
 	static char told[800], report_text[600];
 	snprintf(told, sizeof told, "%s/%s", scratch_dir, slash ? slash + 1 : content);

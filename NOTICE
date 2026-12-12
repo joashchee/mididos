@@ -18,11 +18,17 @@ Downloaded at build time, never kept in this repository:
     a second time.
     Also modified (2026-12-11, core/midi-in.patch): MIDI that arrives at the host reaches the DOS program through the MPU-401 in
     UART mode, with its interrupt.
+    Also modified (2026-12-12, core/cells.cpp and core/cells.patch): the cell screen: a DOS program hands over characters and
+    colours through INT 2Fh and they are drawn into the picture of VESA mode 101h.
     Also modified (2026-12-11, core/mac-jit.patch): on a Mac with Apple silicon the recompiler's code goes in MAP_JIT memory, as
     the hardened runtime requires, and the instruction cache is flushed with macOS's call (reading ctr_el0 is illegal there).
     host/linux/pad.cpp draws with DOSBox's 8x8 font, taken from the core's source at build time.
     Inside it, in our build: libretro-common, TinySoundFont and SIMDe headers (MIT); Nuked OPL3 and Munt's MT-32 emulation
     (LGPL-2.1-or-later); Nuked-SC55 by nukeykt (GPL-2.0-or-later); MAME sound chips and Voodoo code (BSD).
     Not built: midi_opl.h from ScummVM (GPL-3.0-or-later).
+ANSIapps Mono 8x16 and 10x20 (core/font, MIT, Copyright (c) 2026 Joash Chee, https://github.com/joashchee/ansiapps-mono-font,
+  commit 7b01364), in every build as the cell screen's glyphs. SHA-256:
+    f0eae4c7f3eddec4cf37ad1a8bc0a8b1dca9164705ef69be6e53b0bf8c478ac7  AnsiappsMono-Regular.bdf
+    0dfc7432f7df7820981c753e379f48c5107557ec30c7041c0bd71bb4952df592  AnsiappsMono10x20-Regular.bdf
 Linked from the system: SDL2 (zlib), alsa-lib (LGPL-2.1-or-later), the C and C++ runtime.
 No DOS programs, games, BIOS files or sound banks are included.

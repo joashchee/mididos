@@ -102,10 +102,27 @@ version) and:
 | `AH_INPUT` | `pad,touch,mouse,keyboard` | `pad,mouse,keyboard` |
 | `AH_LFN` | `1`: long file name calls work | `1` |
 | `AH_MIXER` | `0` when there is nothing to spare for mixing sound in software (an R36S at up to 8000 cycles), else `auto` | `0` |
+| `AH_CELLS` | the cell screen (below): `64x24` on an R36S, else `80x30` | `64x24` |
 | `AH_RATE` | `auto`; left out when `AH_MIXER` is `0` | |
 
 The same is written as `key=value` lines to `ANSIHOST.TXT` in the temporary folder (`/tmp`), or to the file `MIDIDOS_HOST_REPORT`
 names, with the board's name, cores and clock added.
+
+## The cell screen
+
+A DOS program can hand mididos characters and colours and have them drawn with the whole of
+[ANSIapps Mono](https://github.com/joashchee/ansiapps-mono-font): 64 by 24 cells of 10x20 on an R36S, 80 by 30 cells of 8x16
+everywhere else, both 640x480 in 256 colours. It sets VESA mode 101h (its palette is the colours) and calls INT 2Fh:
+
+| AX | In | Out |
+|---|---|---|
+| `E100h`, is it there | | `AL=FFh`, `BX=414Eh`, `DX=1` |
+| `E101h`, the screen | | `AL=0`, `BH` columns, `BL` rows, `CH` cell width, `CL` cell height |
+| `E102h`, show | `EBX` linear address of the cells (below 1 MB), `CH` columns, `CL` rows, `DL` bit 0: draw every cell | `AL=0`; 1 wrong size, 2 not mode 101h, 3 bad address |
+
+A cell is 8 bytes, row after row: the code point (4 bytes), ink, paper (palette numbers), and 2 bytes of the program's own.
+Only cells that changed are drawn, so set `DL` bit 0 after setting a mode. A code point the font lacks draws as a box, and 0
+as an empty cell. Tested in a container (`tests/test_linux.sh`), not on a unit.
 
 ## Performance
 

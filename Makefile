@@ -58,7 +58,7 @@ $(OUT)/font8x8.h: core/PIN
 		sed 's/^Bit8u /static const unsigned char /' > $@.new
 	grep -q int10_font_08 $@.new && mv $@.new $@
 
-$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/program-hook.patch core/lfn.cpp core/lfn.patch core/rep-cycles.patch core/rep-count.patch core/first-exit.patch core/midi-in.patch core/mac-jit.patch core/PIN
+$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/program-hook.patch core/lfn.cpp core/lfn.patch core/rep-cycles.patch core/rep-count.patch core/first-exit.patch core/midi-in.patch core/mac-jit.patch core/cells.cpp core/cells.patch core/cells-font.sh core/font/*.bdf core/PIN
 	mkdir -p $(OUT)
 	sh core/prepare.sh $(CORE_SRC)
 	# the core's Makefile adds to CFLAGS and LDFLAGS, so a caller's are kept out of it

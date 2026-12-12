@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The cell screen**: a DOS program hands over characters and colours (INT 2Fh, `README.md`) and mididos draws them with all
+  of ANSIapps Mono, 64x24 on an R36S and 80x30 elsewhere; `AH_CELLS` says which. Tested in a container at both sizes, pixel by
+  pixel against the font; not run on a unit or in the Apple app.
+- A 640x480 picture is shown only at whole multiples of its size on a computer, iPad or iPhone, so lines stay even.
 - **Figures for tuning**: `--stats FOLDER` (or `MIDIDOS_STATS_DIR`) writes `run.txt`, `timeline.tsv` and `underruns.tsv`: sound queue
   levels and the gaps between sound batches, frame times (median, 95 %, 99 %), how much the loop was idle, wake-up lateness, each
   thread's CPU and scheduling policy, the CPU clock, memory clock and heat, how many repeated string elements the recompiler

@@ -95,9 +95,18 @@ static void add_to_list(char *list, size_t size, int there, const char *name)
 	if (there) snprintf(list + n, size - n, "%s%s", n ? "," : "", name);
 }
 
+static int is_r36s(const struct mm_machine *m) { return strcasestr(m->model, "R36S") != NULL; }
+
+void mm_cells(const struct mm_machine *m, unsigned *cols, unsigned *rows)
+{
+	const int small = !m->device && is_r36s(m);
+	*cols = small ? 64 : 80;
+	*rows = small ? 24 : 30;
+}
+
 static void decide(const struct mm_machine *m, const struct given *g, struct report *r)
 {
-	const int r36s = strcasestr(m->model, "R36S") != NULL;
+	const int r36s = is_r36s(m);
 	char number[24], sound[64] = "", input[64] = "";
 	r->n = 0;
 	say_key(r, "host", "mididos %s", m->version);
@@ -123,6 +132,10 @@ static void decide(const struct mm_machine *m, const struct given *g, struct rep
 	add_to_list(input, sizeof input, 1, "keyboard");
 	say_key(r, "input", "%s", input);
 	say_key(r, "lfn", "%s", "1");
+	unsigned cols, rows;
+	mm_cells(m, &cols, &rows);
+	snprintf(number, sizeof number, "%ux%u", cols, rows);
+	say_key(r, "cells", "%s", number);
 
 	/* At 8000 cycles an R36S has nothing to spare for mixing sound in software. Nothing else has been measured. */
 	const int no_mixer = r36s && g->cycles > 0 && g->cycles <= 8000;

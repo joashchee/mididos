@@ -2,6 +2,21 @@
 // The DOS screen: shows the picture, and takes the keyboard and mouse (or touches) for the program.
 import SwiftUI
 
+/// Where the picture goes in a view `size` points large that has `scale` pixels to a point. A 640x480 picture (the cell screen,
+/// and pixel programs in that mode) is shown only at whole multiples of its size, so that every cell is 8k by 16k pixels; any
+/// other fills a 4:3 area, as does 640x480 in a view too small for it.
+func pictureFrame(_ image: CGImage?, in size: CGSize, scale: CGFloat) -> CGRect {
+    var fit = CGSize(width: min(size.width, size.height * 4 / 3), height: min(size.height, size.width * 3 / 4))
+    if let image, image.width == 640, image.height == 480 {
+        let times = (min(size.width * scale / 640, size.height * scale / 480) + 0.001).rounded(.down)
+        if times >= 1 { fit = CGSize(width: 640 * times / scale, height: 480 * times / scale) }
+    }
+    // the corner on a whole pixel
+    let x = ((size.width - fit.width) / 2 * scale).rounded(.down) / scale
+    let y = ((size.height - fit.height) / 2 * scale).rounded(.down) / scale
+    return CGRect(origin: CGPoint(x: x, y: y), size: fit)
+}
+
 #if os(macOS)
 import AppKit
 
@@ -10,7 +25,7 @@ struct Screen: NSViewRepresentable {
 
     func makeNSView(context: Context) -> ScreenView {
         let view = ScreenView()
-        session.show = { [weak view] image in view?.layer?.contents = image }
+        session.show = { [weak view] image in view?.show(image) }
         return view
     }
 
@@ -22,8 +37,59 @@ final class ScreenView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
-        layer?.magnificationFilter = .nearest
-        layer?.contentsGravity = .resize
+        picture.magnificationFilter = .nearest
+        picture.contentsGravity = .resize
+        layer?.addSublayer(picture)
+    }
+
+    private let picture = CALayer()
+    private var image: CGImage?
+    /// The window has been given its steps.
+    private var stepped = false
+
+    func show(_ image: CGImage) {
+        self.image = image
+        place()
+        step()
+    }
+
+    private func place() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)          // no sliding or fading from one frame to the next
+        picture.frame = pictureFrame(image, in: bounds.size, scale: window?.backingScaleFactor ?? 1)
+        picture.contents = image
+        CATransaction.commit()
+    }
+
+    /// Once a 640x480 picture is there, the window takes the size that fits it exactly and then resizes in those steps only.
+    private func step() {
+        guard !stepped, let window, image?.width == 640, image?.height == 480, !window.styleMask.contains(.fullScreen),
+              let content = window.contentView?.frame.size, bounds.width > 0 else { return }
+        stepped = true
+        let scale = window.backingScaleFactor
+        let unit = CGSize(width: 640 / scale, height: 480 / scale)
+        let chrome = CGSize(width: content.width - bounds.width, height: content.height - bounds.height)
+        // not below the window's own smallest size, 640x480 points
+        let fits = (min(bounds.width / unit.width, bounds.height / unit.height) + 0.001).rounded(.down)
+        let times = max(fits, scale.rounded(.up))
+        window.setContentSize(CGSize(width: chrome.width + unit.width * times, height: chrome.height + unit.height * times))
+        window.contentResizeIncrements = unit
+    }
+
+    override func layout() {
+        super.layout()
+        place()
+        step()
+    }
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        stepped = false
+        place()
+        step()
+    }
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil, stepped { window?.contentResizeIncrements = NSSize(width: 1, height: 1) }
     }
 
     required init?(coder: NSCoder) { nil }
@@ -81,7 +147,7 @@ struct Screen: UIViewRepresentable {
 
     func makeUIView(context: Context) -> ScreenView {
         let view = ScreenView()
-        session.show = { [weak view] image in view?.layer.contents = image }
+        session.show = { [weak view] image in view?.show(image) }
         return view
     }
 
@@ -102,7 +168,9 @@ final class ScreenView: UIView, UIKeyInput {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .black
-        layer.magnificationFilter = .nearest
+        picture.magnificationFilter = .nearest
+        picture.contentsGravity = .resize
+        layer.addSublayer(picture)
         addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(pan)))
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
         let two = UITapGestureRecognizer(target: self, action: #selector(twoFingerTap))
@@ -111,6 +179,27 @@ final class ScreenView: UIView, UIKeyInput {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    private let picture = CALayer()
+    private var image: CGImage?
+
+    func show(_ image: CGImage) {
+        self.image = image
+        place()
+    }
+
+    private func place() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        picture.frame = pictureFrame(image, in: bounds.size, scale: traitCollection.displayScale)
+        picture.contents = image
+        CATransaction.commit()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        place()
+    }
 
     override var canBecomeFirstResponder: Bool { true }
     override func didMoveToWindow() { if window != nil { becomeFirstResponder() } }

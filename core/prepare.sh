@@ -23,3 +23,9 @@ grep -q 'mididos: a .conf whose autoexec' "$SRC/dosbox_pure_libretro.cpp" || pat
 grep -q 'mididos: MIDI in' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/midi-in.patch"
 # on a Mac with Apple silicon the recompiler uses MAP_JIT memory, so it runs under the hardened runtime (core/mac-jit.patch)
 grep -q 'mididos: MAP_JIT' "$SRC/src/cpu/dyn_cache.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mac-jit.patch"
+# the cell screen (INT 2Fh AX=E1xxh): our source and its glyph tables beside the core's, and the call to it (core/cells.patch)
+cmp -s "$HERE/cells.cpp" "$SRC/src/dos/mididos_cells.cpp" || cp "$HERE/cells.cpp" "$SRC/src/dos/mididos_cells.cpp"
+sh "$HERE/cells-font.sh" > "$SRC/src/dos/mididos_cells_font.h.new"
+if cmp -s "$SRC/src/dos/mididos_cells_font.h.new" "$SRC/src/dos/mididos_cells_font.h"; then rm "$SRC/src/dos/mididos_cells_font.h.new"
+else mv "$SRC/src/dos/mididos_cells_font.h.new" "$SRC/src/dos/mididos_cells_font.h"; touch "$SRC/src/dos/mididos_cells.cpp"; fi
+grep -q mididos_cells_multiplex "$SRC/src/dos/dos_misc.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/cells.patch"

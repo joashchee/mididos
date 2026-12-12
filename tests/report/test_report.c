@@ -53,7 +53,7 @@ int main(int argc, char **argv)
 	check("the variables come first in [autoexec]", has(o, "[autoexec]\n@set ANSIHOST=1\n@set AH_HOST=mididos 9.9\n@set AH_DEVICE=r36s\n"));
 	check("the machine the configuration gives", has(o, "@set AH_CYCLES=8000\n@set AH_MEMORY=16\n@set AH_SOUND=gus,sb16,opl,speaker,lpt\n"));
 	check("the pad, long file names, and no software mixer at 8000 cycles",
-	      has(o, "@set AH_INPUT=pad,mouse,keyboard\n@set AH_LFN=1\n@set AH_MIXER=0\n@echo off\nmount c \"/x\"\nexit\n"));
+	      has(o, "@set AH_INPUT=pad,mouse,keyboard\n@set AH_LFN=1\n@set AH_CELLS=64x24\n@set AH_MIXER=0\n@echo off\nmount c \"/x\"\nexit\n"));
 	check("no rate where there is no mixer", !has(o, "AH_RATE"));
 	const char *t = slurp(text);
 	check("the same as a text file, with what else was found",
@@ -75,6 +75,7 @@ int main(int argc, char **argv)
 	      has(o, "AH_CYCLES=0\n") && has(o, "AH_MIXER=auto\n@set AH_RATE=auto\n"));
 	check("cards: no SB16 or UltraSound or printer port, MIDI there", has(o, "AH_SOUND=opl,speaker,midi\n"));
 	check("a MIDI output is given to DOS, before [autoexec]", has(o, "\n[midi]\nmpu401 = intelligent\nmididevice = default\nmidiconfig = frontend\n[autoexec]"));
+	check("a computer gets the 80 by 30 cell screen", has(o, "AH_CELLS=80x30\n"));
 	check("an unknown machine, no pad", has(o, "AH_DEVICE=unknown\n") && has(o, "AH_INPUT=mouse,keyboard\n") && has(o, "AH_MEMORY=32\n"));
 	check("[autoexec] on the last line with no newline", has(o, "[autoexec]\n@set ANSIHOST=1\n"));
 
