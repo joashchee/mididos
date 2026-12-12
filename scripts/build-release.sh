@@ -53,7 +53,7 @@ cat > "$APP/Contents/Info.plist" <<END
 <plist version="1.0">
 <dict>
 	<key>CFBundleExecutable</key><string>mididos</string>
-	<key>CFBundleIdentifier</key><string>com.ansiapps.mididos</string>
+	<key>CFBundleIdentifier</key><string>com.scorelessmusic.mididos</string>
 	<key>CFBundleName</key><string>mididos</string>
 	<key>CFBundleDisplayName</key><string>mididos</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
@@ -63,7 +63,7 @@ cat > "$APP/Contents/Info.plist" <<END
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key><true/>
-	<key>NSHumanReadableCopyright</key><string>Copyright © 2026 ANSI Apps. GPL-2.0-or-later.</string>
+	<key>NSHumanReadableCopyright</key><string>Copyright © 2026 Scoreless Music. GPL-2.0-or-later.</string>
 </dict>
 </plist>
 END

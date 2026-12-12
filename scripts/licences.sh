@@ -17,7 +17,7 @@ part() { # file, first line's pattern, last line's pattern
 }
 
 cat <<END
-mididos $VERSION, a DOS host for sound and MIDI. Copyright (C) 2026 ANSI Apps.
+mididos $VERSION, a DOS host for sound and MIDI. Copyright (C) 2026 Scoreless Music.
 
 mididos is free software: you may use it, copy it, change it and pass it on under the GNU General Public License, version 2 or
 (at your option) any later version. It comes with no warranty. The licence is below.

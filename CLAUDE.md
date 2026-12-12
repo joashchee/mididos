@@ -12,7 +12,7 @@ GPL-2.0-or-later.
   licence that passes on into this repository or a build.
 - **Licences:** never turn on `C_DBP_SUPPORT_MIDI_ADLIB` (it would make the build GPL-3.0-or-later). A new or updated piece of
   the core gets its licence checked and recorded.
-- **Publisher ANSI Apps**, bundle identifier `com.ansiapps.mididos`. All Apple signing and notarization is by Scoreless Music,
+- **Publisher Scoreless Music** (MIDI DOS is a Scoreless Music release), bundle identifier `com.scorelessmusic.mididos` on macOS and iOS/iPadOS. All Apple signing and notarization is by Scoreless Music,
   on the maintainer's Mac, never on CI. "Build the macOS app" means the `.app` only.
 - **R36S:** genuine RK3326 boards only. Build for the Cortex-A35, **never `-march=native`**. Real-time priority for the sound
   thread only, never a thread that can spin. The speaker plays the left channel only, so sound goes through the system's

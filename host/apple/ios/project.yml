@@ -19,7 +19,7 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: Info.plist
-        PRODUCT_BUNDLE_IDENTIFIER: com.ansiapps.mididos
+        PRODUCT_BUNDLE_IDENTIFIER: com.scorelessmusic.mididos
         MARKETING_VERSION: ${MIDIDOS_VERSION}
         CURRENT_PROJECT_VERSION: ${MIDIDOS_VERSION}
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
