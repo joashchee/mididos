@@ -1,0 +1,243 @@
+--- a/src/cpu/core_dynrec/operators.h	2026-12-12 09:51:31.545859443 +0800
++++ b/src/cpu/core_dynrec/operators.h	2026-12-12 09:51:31.555633778 +0800
+@@ -1640,15 +1640,17 @@
+ }
+ 
+ 
++// mididos: REP count, read by the host (dlsym) for its report: how many elements of repeated string instructions ran
++extern "C" __attribute__((visibility("default"))) unsigned long mididos_rep_elements = 0;
+ static Bit16u DRC_CALL_CONV dynrec_movsb_word(Bit16u count,Bit16s add_index,PhysPt si_base,PhysPt di_base) DRC_FC;
+ static Bit16u DRC_CALL_CONV dynrec_movsb_word(Bit16u count,Bit16s add_index,PhysPt si_base,PhysPt di_base) {
+ 	Bit16u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=(Bit16u)(count-CPU_Cycles);
+-		count=(Bit16u)CPU_Cycles;
++		count=(Bit16u)CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	for (;count>0;count--) {
+@@ -1664,10 +1666,10 @@
+ 	Bit32u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=count-CPU_Cycles;
+-		count=CPU_Cycles;
++		count=CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	for (;count>0;count--) {
+@@ -1683,10 +1685,10 @@
+ 	Bit16u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=(Bit16u)(count-CPU_Cycles);
+-		count=(Bit16u)CPU_Cycles;
++		count=(Bit16u)CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=1;
+@@ -1703,10 +1705,10 @@
+ 	Bit32u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=count-CPU_Cycles;
+-		count=CPU_Cycles;
++		count=CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=1;
+@@ -1723,10 +1725,10 @@
+ 	Bit16u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=(Bit16u)(count-CPU_Cycles);
+-		count=(Bit16u)CPU_Cycles;
++		count=(Bit16u)CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=2;
+@@ -1743,10 +1745,10 @@
+ 	Bit32u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=count-CPU_Cycles;
+-		count=CPU_Cycles;
++		count=CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=2;
+@@ -1764,10 +1766,10 @@
+ 	Bit16u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=(Bit16u)(count-CPU_Cycles);
+-		count=(Bit16u)CPU_Cycles;
++		count=(Bit16u)CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	for (;count>0;count--) {
+@@ -1782,10 +1784,10 @@
+ 	Bit32u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=count-CPU_Cycles;
+-		count=CPU_Cycles;
++		count=CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	for (;count>0;count--) {
+@@ -1800,10 +1802,10 @@
+ 	Bit16u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=(Bit16u)(count-CPU_Cycles);
+-		count=(Bit16u)CPU_Cycles;
++		count=(Bit16u)CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=1;
+@@ -1819,10 +1821,10 @@
+ 	Bit32u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=count-CPU_Cycles;
+-		count=CPU_Cycles;
++		count=CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=1;
+@@ -1838,10 +1840,10 @@
+ 	Bit16u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=(Bit16u)(count-CPU_Cycles);
+-		count=(Bit16u)CPU_Cycles;
++		count=(Bit16u)CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=2;
+@@ -1857,10 +1859,10 @@
+ 	Bit32u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=count-CPU_Cycles;
+-		count=CPU_Cycles;
++		count=CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=2;
+@@ -1877,10 +1879,10 @@
+ 	Bit16u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=(Bit16u)(count-CPU_Cycles);
+-		count=(Bit16u)CPU_Cycles;
++		count=(Bit16u)CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	for (;count>0;count--) {
+@@ -1895,10 +1897,10 @@
+ 	Bit32u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=count-CPU_Cycles;
+-		count=CPU_Cycles;
++		count=CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	for (;count>0;count--) {
+@@ -1913,10 +1915,10 @@
+ 	Bit16u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=(Bit16u)(count-CPU_Cycles);
+-		count=(Bit16u)CPU_Cycles;
++		count=(Bit16u)CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=1;
+@@ -1932,10 +1934,10 @@
+ 	Bit32u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=count-CPU_Cycles;
+-		count=CPU_Cycles;
++		count=CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=1;
+@@ -1951,10 +1953,10 @@
+ 	Bit16u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=(Bit16u)(count-CPU_Cycles);
+-		count=(Bit16u)CPU_Cycles;
++		count=(Bit16u)CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=2;
+@@ -1970,10 +1972,10 @@
+ 	Bit32u count_left;
+ 	if (count<(Bitu)CPU_Cycles) {
+ 		count_left=0;
+-		CPU_Cycles-=count; // mididos: REP costs a cycle an element
++		CPU_Cycles-=count; mididos_rep_elements+=count; // mididos: REP count
+ 	} else {
+ 		count_left=count-CPU_Cycles;
+-		count=CPU_Cycles;
++		count=CPU_Cycles; mididos_rep_elements+=count; // mididos: REP count
+ 		CPU_Cycles=0;
+ 	}
+ 	add_index<<=2;

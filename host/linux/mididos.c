@@ -1,7 +1,7 @@
 /* mididos: the Linux host (R36S) for the DOSBox Pure core, a small libretro frontend.
  * SPDX-License-Identifier: GPL-2.0-or-later
  *
- *   mididos [--midi ALSA_DEVICE|none] [--sound-queue MS] [--sound-buffer FRAMES] [--core FILE] [--option KEY=VALUE]... FILE.conf
+ *   mididos [--midi ALSA_DEVICE|none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--core FILE] [--option KEY=VALUE]... FILE.conf
  *   mididos --version
  *
  * FILE.conf is a DOSBox configuration, [autoexec] included: DOSBox Pure then behaves like plain DOSBox (no start menu, no save
@@ -13,6 +13,8 @@
  * while the program runs (midi.c).
  * Report: what the machine is and offers, as environment variables the DOS program can read (report.c). The same is written to
  * ANSIHOST.TXT in the temporary folder, or where MIDIDOS_HOST_REPORT says, for a person to read.
+ * Stats: --stats FOLDER (or MIDIDOS_STATS_DIR) writes run.txt (the figures and what to change), timeline.tsv (a row a second) and
+ * underruns.tsv (each one), for tuning the sound on a unit (perf.c).
  * Pad: the R36S's buttons as keys and a mouse, with an on-screen keyboard and a keymap for each program (pad.cpp); Select and
  * Start held two seconds leave.
  */
@@ -26,6 +28,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 #ifdef __linux__
@@ -34,6 +37,7 @@
 #include "libretro.h"
 #include "midi.h"
 #include "pad.h"
+#include "perf.h"
 #include "report.h"
 
 #ifndef MIDIDOS_VERSION
@@ -221,12 +225,68 @@ static double sound_began, last_sound, slow_frame_at = -1e9, worst_frame;
 static unsigned long ran_dry_start, ran_dry_slow, ran_dry_on_time, frames_run, frames_slow;
 static double frame_ms_total;
 
+/* ---- the run's figures, for tuning (perf.c) ---- */
+static struct mm_run run;
+static const char *stats_dir;
+static FILE *timeline, *dry_file;
+static double run_t0, sec_t0, sec_slept, sec_over_max, sec_q_sum, sec_q_min = 1e9, sec_q_max, sec_frame_sum, sec_worst;
+static double sec_emu_cpu0, sec_proc_cpu0;
+static unsigned long sec_q_n, sec_frames, sec_slow, sec_unders0, sec_drop0, sec_rep0, sec_in0, sec_out0;
+static unsigned long *rep_counter;      /* the core's own count (core/rep-count.patch), or NULL */
+
+static double cpu_s(clockid_t c)
+{
+	struct timespec t;
+	return clock_gettime(c, &t) ? 0 : t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static void second_row(void)
+{
+	const double now = now_s(), span = now - sec_t0;
+	if (span <= 0) return;
+	struct mm_sys sys;
+	mm_sys_read(&sys);
+	if (sys.khz > 0) {
+		if (run.khz_min <= 0 || sys.khz < run.khz_min) run.khz_min = sys.khz;
+		if (sys.khz > run.khz_max) run.khz_max = sys.khz;
+	}
+	if (sys.temp_c > run.temp_max) run.temp_max = sys.temp_c;
+	if (timeline) {
+		const double emu = cpu_s(CLOCK_THREAD_CPUTIME_ID), proc = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
+		struct mm_midi_stats m;
+		mm_midi_stats_get(&m);
+		const unsigned long rep = rep_counter ? *rep_counter : 0;
+		fprintf(timeline, "%.1f\t%lu\t%lu\t%.2f\t%.2f\t%.1f\t%.1f\t%.1f\t%lu\t%lu\t%.0f\t%.0f\t%.0f\t%.2f\t%ld\t%.0f\t%lu\t%lu\t%lu\n",
+		        now - run_t0, sec_frames, sec_slow, sec_frames ? sec_frame_sum / sec_frames : 0.0, sec_worst,
+		        sec_q_n ? sec_q_min : 0.0, sec_q_n ? sec_q_sum / sec_q_n : 0.0, sec_q_max, underruns - sec_unders0, dropped - sec_drop0,
+		        100 * (emu - sec_emu_cpu0) / span, 100 * (proc - sec_proc_cpu0) / span, 100 * sec_slept / span, sec_over_max,
+		        sys.khz > 0 ? sys.khz / 1000 : -1L, sys.temp_c, rep - sec_rep0, m.in_bytes - sec_in0, m.out_bytes - sec_out0);
+		sec_emu_cpu0 = emu;
+		sec_proc_cpu0 = proc;
+		sec_rep0 = rep;
+		sec_in0 = m.in_bytes;
+		sec_out0 = m.out_bytes;
+		static int rows;
+		if (++rows % 30 == 0) { fflush(timeline); if (dry_file) fflush(dry_file); }   /* a crash keeps all but the last half minute */
+	}
+	sec_t0 = now;
+	sec_slept = sec_over_max = sec_q_sum = sec_worst = sec_frame_sum = sec_q_max = 0;
+	sec_q_min = 1e9;
+	sec_q_n = sec_frames = sec_slow = 0;
+	sec_unders0 = underruns;
+	sec_drop0 = dropped;
+}
+
 static void frame_took(double seconds)
 {
 	frames_run++;
 	frame_ms_total += seconds * 1000;
+	mm_hist_add(&run.frame_ms, seconds * 1000);
+	sec_frames++;
+	sec_frame_sum += seconds * 1000;
+	if (seconds * 1000 > sec_worst) sec_worst = seconds * 1000;
 	if (seconds > worst_frame) worst_frame = seconds;
-	if (seconds > 1.0 / core_fps) { frames_slow++; slow_frame_at = now_s(); }
+	if (seconds > 1.0 / core_fps) { frames_slow++; sec_slow++; slow_frame_at = now_s(); }
 }
 
 static void ran_dry(void)
@@ -237,6 +297,9 @@ static void ran_dry(void)
 	else if (slow) ran_dry_slow++;
 	else ran_dry_on_time++;
 	underruns++;
+	if (dry_file)
+		fprintf(dry_file, "%.2f\t%.1f\t%s\t%.1f\n", now - run_t0, (now - last_sound) * 1000, at < 5 ? "start" : slow ? "emulator behind" : "on time",
+		        worst_frame * 1000);
 	if (underruns <= 200)
 		say("sound underrun %lu at %.1f s, %.0f ms after the sound before%s", underruns, at, (now - last_sound) * 1000,
 		    slow ? ", the emulator behind" : "");
@@ -265,8 +328,20 @@ static size_t on_audio_batch(const int16_t *data, size_t frames)
 {
 	if (!audio) return frames;
 	if (audio_started && SDL_GetQueuedAudioSize(audio) == 0) ran_dry();
-	last_sound = now_s();
-	if (queued_ms() > audio_target_ms * 5) { dropped += frames; return frames; }
+	const double at = now_s(), q = queued_ms();
+	if (last_sound > 0) mm_hist_add(&run.gap_ms, (at - last_sound) * 1000);
+	if (audio_started) {
+		mm_hist_add(&run.queue_ms_at, q);
+		if (q < sec_q_min) sec_q_min = q;
+		if (q > sec_q_max) sec_q_max = q;
+		sec_q_sum += q;
+		sec_q_n++;
+	}
+	run.batches++;
+	if (!run.batch_min || frames < run.batch_min) run.batch_min = frames;
+	if (frames > run.batch_max) run.batch_max = frames;
+	last_sound = at;
+	if (q > audio_target_ms * 5) { dropped += frames; return frames; }
 	SDL_QueueAudio(audio, data, (Uint32)(frames * 4));
 	if (!audio_started && queued_ms() >= audio_target_ms) {
 		SDL_PauseAudioDevice(audio, 0);
@@ -400,6 +475,10 @@ static bool on_environment(unsigned cmd, void *data)
 {
 	switch (cmd) {
 	case MIDIDOS_ENVIRONMENT_PROGRAM:
+		if (data && run.n_programs < MM_MAX_PROGRAMS) {
+			snprintf(run.programs[run.n_programs], sizeof run.programs[0], "%s", (const char *)data);
+			run.program_at[run.n_programs++] = now_s() - run_t0;
+		}
 		mm_pad_program(data);
 		return true;
 	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
@@ -482,6 +561,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--midi") && i + 1 < argc) midi_device = argv[++i];
 		else if (!strcmp(argv[i], "--sound-queue") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 10 && n <= 500) { audio_target_ms = n; i++; }
 		else if (!strcmp(argv[i], "--sound-buffer") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 128 && n <= 8192 && !(n & (n - 1))) { audio_buffer = n; i++; }
+		else if (!strcmp(argv[i], "--stats") && i + 1 < argc) stats_dir = argv[++i];
 		else if (!strcmp(argv[i], "--option") && i + 1 < argc && n_options < 32) options[n_options++] = argv[++i];
 		else if (argv[i][0] != '-' && !content) content = argv[i];
 		else { content = NULL; break; }
@@ -489,11 +569,34 @@ int main(int argc, char **argv)
 	size_t len = content ? strlen(content) : 0;
 	if (len < 6 || strcasecmp(content + len - 5, ".conf")) {
 		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE|none] [--sound-queue MS (10 to 500)] [--sound-buffer FRAMES (128 to 8192, a power of two)]\n"
+		                "               [--stats FOLDER]\n"
 		                "               [--core FILE] [--option KEY=VALUE]... FILE.conf | --version\n");
 		return 2;
 	}
 	if (access(content, R_OK)) { say("cannot read %s", content); return 2; }
 	say("%s (DOSBox Pure %s)", MIDIDOS_VERSION, MIDIDOS_CORE_PIN);
+	run_t0 = now_s();
+	if (!stats_dir) stats_dir = getenv("MIDIDOS_STATS_DIR");
+	if (stats_dir && !*stats_dir) stats_dir = NULL;
+	mm_hist_init(&run.frame_ms, 0.5);
+	mm_hist_init(&run.gap_ms, 0.5);
+	mm_hist_init(&run.queue_ms_at, 1.0);
+	mm_hist_init(&run.oversleep_ms, 0.5);
+	mm_sys_read(&run.start);
+	if (stats_dir) {
+		char path[700];
+		if (mkdir(stats_dir, 0755) && access(stats_dir, W_OK)) { say("cannot write statistics to %s", stats_dir); stats_dir = NULL; }
+		else {
+			snprintf(path, sizeof path, "%s/timeline.tsv", stats_dir);
+			timeline = fopen(path, "w");
+			snprintf(path, sizeof path, "%s/underruns.tsv", stats_dir);
+			dry_file = fopen(path, "w");
+		}
+	}
+	if (timeline)
+		fputs("t_s\tframes\tslow_frames\tframe_ms_mean\tframe_ms_worst\tqueue_ms_min\tqueue_ms_mean\tqueue_ms_max\tunderruns\tdropped\t"
+		      "emu_cpu_pct\tproc_cpu_pct\tidle_pct\toversleep_ms_max\tcpu_mhz\ttemp_c\trep_elements\tmidi_in_bytes\tmidi_out_bytes\n", timeline);
+	if (dry_file) fputs("t_s\tms_since_sound\tcause\tworst_frame_ms_so_far\n", dry_file);
 
 	const char *tmp = getenv("TMPDIR");
 	snprintf(scratch_dir, sizeof scratch_dir, "%s/mididos.XXXXXX", tmp && *tmp ? tmp : "/tmp");
@@ -538,6 +641,7 @@ int main(int argc, char **argv)
 	core.set_input_state(on_input_state);
 
 	name_thread("mididos-emu");       /* the core's own threads take the name of the thread that makes them */
+	rep_counter = dlsym(core.so, "mididos_rep_elements");
 	core.init();
 	struct retro_game_info game = { loaded, NULL, 0, NULL };
 	if (!core.load_game(&game)) { say("the core refused %s", content); return 1; }
@@ -548,6 +652,10 @@ int main(int argc, char **argv)
 	if (av.geometry.aspect_ratio > 0) aspect = av.geometry.aspect_ratio;
 	name_thread("mididos");
 	audio_open((unsigned)(av.timing.sample_rate + 0.5));
+	run.audio_rate = audio_rate;
+	run.audio_driver = audio ? SDL_GetCurrentAudioDriver() : NULL;
+	run.buffer_frames = audio_buffer;
+	run.queue_ms = audio_target_ms;
 
 	/* A program that ends before the first frame leaves the core without a video mode: no frame rate, and the next retro_run would
 	 * ask for gigabytes of silence (DOSBox Pure at the pinned commit). It has ended, so do not run it again. */
@@ -558,6 +666,9 @@ int main(int argc, char **argv)
 
 	const double began = now_s();
 	double due = began;
+	sec_t0 = began;
+	sec_emu_cpu0 = cpu_s(CLOCK_THREAD_CPUTIME_ID);
+	sec_proc_cpu0 = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
 	while (!quit_asked && !core_ended) {
 		const double started = now_s();
 		core.run();
@@ -573,8 +684,15 @@ int main(int argc, char **argv)
 		double wait = due - now_s();
 		if (wait > 0) {
 			struct timespec t = { (time_t)wait, (long)((wait - (time_t)wait) * 1e9) };
+			const double slept_from = now_s();
 			nanosleep(&t, NULL);
+			const double slept = now_s() - slept_from, late = (slept - wait) * 1000;
+			run.sleep_s += slept;
+			sec_slept += slept;
+			mm_hist_add(&run.oversleep_ms, late);
+			if (late > sec_over_max) sec_over_max = late;
 		} else if (wait < -0.1) due = now_s();   /* far behind: do not race to catch up */
+		if (now_s() - sec_t0 >= 1.0) second_row();
 	}
 
 	const double ran = now_s() - began;
@@ -585,12 +703,44 @@ int main(int argc, char **argv)
 		    "%.0f ms at worst, %lu of %lu longer than they last", ran_dry_start, ran_dry_slow, ran_dry_on_time,
 		    frame_ms_total / frames_run, worst_frame * 1000, frames_slow, frames_run);
 
+	/* the figures that need the threads and the core alive */
+	run.ran_s = ran;
+	run.emu_cpu_s = cpu_s(CLOCK_THREAD_CPUTIME_ID);
+	run.proc_cpu_s = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
+	run.n_threads = mm_threads(run.threads, MM_MAX_THREADS);
+	mm_sys_read(&run.end);
+	if (run.end.temp_c > run.temp_max) run.temp_max = run.end.temp_c;
+	if (rep_counter) { run.rep_known = 1; run.rep_elems = *rep_counter; }
+
 	alarm(10);                        /* a core that will not stop must not hold the screen */
 	core.unload_game();
 	core.deinit();
 	if (audio) SDL_CloseAudioDevice(audio);
 	unsigned long midi_lost = mm_midi_close();    /* after the core, which ends by silencing every channel */
 	if (midi_lost) say("%lu MIDI bytes could not be sent", midi_lost);
+	if (stats_dir) {
+		struct mm_midi_stats ms;
+		mm_midi_stats_get(&ms);
+		run.version = MIDIDOS_VERSION;
+		run.core_pin = MIDIDOS_CORE_PIN;
+		run.fps = core_fps;
+		run.frames = frames_run;
+		run.frames_slow = frames_slow;
+		run.frames_shown = frames_shown;
+		run.underruns = underruns;
+		run.dry_start = ran_dry_start;
+		run.dry_slow = ran_dry_slow;
+		run.dry_on_time = ran_dry_on_time;
+		run.dropped = dropped;
+		run.midi = midi_on ? &ms : NULL;
+		if (timeline) { fclose(timeline); timeline = NULL; }
+		if (dry_file) { fclose(dry_file); dry_file = NULL; }
+		char path[700];
+		snprintf(path, sizeof path, "%s/run.txt", stats_dir);
+		FILE *f = fopen(path, "w");
+		if (f) { mm_run_report(f, &run); fclose(f); say("figures for tuning are in %s", stats_dir); }
+		else say("cannot write %s", path);
+	}
 	SDL_Quit();
 	unlink(told);                     /* the core reads it again when the machine restarts, so only now */
 	rmdir(scratch_dir);

@@ -15,6 +15,8 @@ cmp -s "$HERE/lfn.cpp" "$SRC/src/dos/mididos_lfn.cpp" || cp "$HERE/lfn.cpp" "$SR
 grep -q mididos_lfn_call "$SRC/src/dos/dos.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/lfn.patch"
 # a repeated string instruction costs the recompiler a cycle an element, as it does the interpreter (core/rep-cycles.patch)
 grep -q 'mididos: REP' "$SRC/src/cpu/core_dynrec/operators.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/rep-cycles.patch"
+# the same instructions counted, for the host's report (core/rep-count.patch)
+grep -q mididos_rep_elements "$SRC/src/cpu/core_dynrec/operators.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/rep-count.patch"
 # a .conf that ends before the first video frame is not started a second time (core/first-exit.patch)
 grep -q 'mididos: a .conf whose autoexec' "$SRC/dosbox_pure_libretro.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/first-exit.patch"
 # the frontend's MIDI input reaches the DOS program through the MPU-401 (core/midi-in.patch)

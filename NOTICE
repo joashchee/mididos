@@ -13,6 +13,7 @@ Downloaded at build time, never kept in this repository:
     Also modified (2026-12-10, core/lfn.cpp and core/lfn.patch): the long file name calls (INT 21h AH=71h) for mounted folders.
     Also modified (2026-12-11, core/rep-cycles.patch): the recompiler charges a cycle for each element of a repeated string
     instruction, as the core's interpreter does, so that copying memory cannot take far more work than the set speed.
+    Also modified (2026-12-12, core/rep-count.patch): those elements are counted in a variable the host reads for its report.
     Also modified (2026-12-11, core/first-exit.patch): a .conf whose program ends before the first video frame is not started
     a second time.
     Also modified (2026-12-11, core/midi-in.patch): MIDI that arrives at the host reaches the DOS program through the MPU-401 in

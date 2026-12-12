@@ -28,14 +28,18 @@ core: $(OUT)/dosbox_pure_libretro.so
 
 HOST_HEADERS := host/linux/pad.h host/linux/keyboard.h host/linux/keymap.h host/linux/osk.h
 
-$(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o $(OUT)/report.o $(OUT)/midi.o
+$(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o $(OUT)/report.o $(OUT)/midi.o $(OUT)/perf.o
 	$(CXX) $(CPUFLAGS) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(HOST_LIBS)
 
-$(OUT)/mididos.o: host/linux/mididos.c host/linux/pad.h host/linux/report.h host/linux/midi.h VERSION core/PIN
+$(OUT)/mididos.o: host/linux/mididos.c host/linux/pad.h host/linux/report.h host/linux/midi.h host/linux/perf.h VERSION core/PIN
 	mkdir -p $(OUT)
 	$(CC) $(HOST_CFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(OUT)/report.o: host/linux/report.c host/linux/report.h
+	mkdir -p $(OUT)
+	$(CC) $(HOST_CFLAGS) $(CFLAGS) -c -o $@ $<
+
+$(OUT)/perf.o: host/linux/perf.c host/linux/perf.h host/linux/midi.h
 	mkdir -p $(OUT)
 	$(CC) $(HOST_CFLAGS) $(CFLAGS) -c -o $@ $<
 
@@ -54,7 +58,7 @@ $(OUT)/font8x8.h: core/PIN
 		sed 's/^Bit8u /static const unsigned char /' > $@.new
 	grep -q int10_font_08 $@.new && mv $@.new $@
 
-$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/program-hook.patch core/lfn.cpp core/lfn.patch core/rep-cycles.patch core/first-exit.patch core/midi-in.patch core/mac-jit.patch core/PIN
+$(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/program-hook.patch core/lfn.cpp core/lfn.patch core/rep-cycles.patch core/rep-count.patch core/first-exit.patch core/midi-in.patch core/mac-jit.patch core/PIN
 	mkdir -p $(OUT)
 	sh core/prepare.sh $(CORE_SRC)
 	# the core's Makefile adds to CFLAGS and LDFLAGS, so a caller's are kept out of it

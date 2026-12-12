@@ -53,11 +53,12 @@ Pockette's graphics image builds it with `image/build.sh --config dos --mididos 
 ## Use
 
 ```sh
-mididos [--midi hw:1,0,0|none] [--sound-queue MS] [--sound-buffer FRAMES] [--core FILE] [--option KEY=VALUE] FILE.conf
+mididos [--midi hw:1,0,0|none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--core FILE] [--option KEY=VALUE] FILE.conf
 ```
 
 **Sound delay:** 40 ms are queued and the device takes 1024 frames (21 ms) at a time. `--sound-queue` and `--sound-buffer` change
 them; shorter is quicker to hear and likelier to crackle. When mididos ends it says how often the sound ran out and why.
+`--stats FOLDER` (or `MIDIDOS_STATS_DIR`) also writes the figures for tuning: `run.txt` (queue levels, frame times, idle time, CPU by thread, the clock and heat, MIDI timings, and what to try), `timeline.tsv` (a row a second) and `underruns.tsv`.
 
 **MIDI, both ways:** a USB MIDI device (class-compliant) gets what the DOS program sends to its MPU-401 (port 330h), and
 what it plays arrives there, in UART mode with the MPU-401's interrupt (IRQ 9). There is nothing to set, and it may be plugged

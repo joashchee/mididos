@@ -14,9 +14,10 @@ run() { docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v 
 run 10 --version
 chk "--version names itself and the core's pin" "grep -q '^mididos $(cat "$REPO/VERSION") (DOSBox Pure ' '$T/log'"
 conf c 'echo hello>> OUT.TXT' > "$T/t.conf"
-rc=0; run 60 "--option dosbox_pure_perfstats=detailed /t/t.conf" || rc=$?
+rc=0; run 60 "--stats /t/stats --option dosbox_pure_perfstats=detailed /t/t.conf" || rc=$?
 chk "a program that ends at once: it runs once (it used to run twice), and mididos ends cleanly" "[ $rc = 0 ] && [ \"\$(grep -c hello '$T/c/OUT.TXT')\" = 1 ] && grep -q 'ended at once' '$T/log'"
 rc=0; run 10 /t/nope.conf || rc=$?
+chk "--stats writes the report, the timeline and the underruns, even for a run that ended at once" "grep -q '^mididos run report' '$T/stats/run.txt' && grep -q '^WHAT TO TRY' '$T/stats/run.txt' && head -n 1 '$T/stats/timeline.tsv' | grep -q '^t_s' && [ -f '$T/stats/underruns.tsv' ]"
 chk "a missing configuration is refused" "[ $rc = 2 ]"
 rc=0; run 10 /t/c/OUT.TXT || rc=$?
 chk "something that is not a .conf is refused" "[ $rc = 2 ] && grep -q usage '$T/log'"
@@ -43,8 +44,9 @@ mkdir -p "$T/midiin"
 python3 "$REPO/tests/midi/midiin.py" "$T/midiin"
 conf midiin MIDIIN.COM > "$T/midiin.conf"
 rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_MIDI_IN_FILE=/tmp/keys mididos-build \
-  sh -c "mkfifo /tmp/keys; (sleep 8; printf '\\220\\074\\144' > /tmp/keys) & SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/midiin.conf" > "$T/log" 2>&1 || rc=$?
+  sh -c "mkfifo /tmp/keys; (sleep 8; printf '\\220\\074\\144' > /tmp/keys) & SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --stats /t/stats-in --core /md/dosbox_pure_libretro.so /t/midiin.conf" > "$T/log" 2>&1 || rc=$?
 chk "a note played into the MIDI input reaches a DOS program" "[ $rc = 0 ] && od -An -v -tx1 '$T/midiin/MIDIIN.BIN' | tr -d ' \n' | grep -q 903c64"
+chk "the report counts the MIDI bytes that came in, and the timeline has rows and the REP count" "grep -q '^  in: 3 bytes' '$T/stats-in/run.txt' && [ \$(wc -l < '$T/stats-in/timeline.tsv') -gt 3 ] && grep -q 'repeated string elements charged' '$T/stats-in/run.txt'"
 
 # the pad alone: the on-screen keyboard types at the prompt, and a running program gets its own keymap (screenshots in build/test/shots)
 mkdir -p "$T/typed" "$T/keys" "$T/km" "$T/shots"

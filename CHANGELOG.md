@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Figures for tuning**: `--stats FOLDER` (or `MIDIDOS_STATS_DIR`) writes `run.txt`, `timeline.tsv` and `underruns.tsv`: sound queue
+  levels and the gaps between sound batches, frame times (median, 95 %, 99 %), how much the loop was idle, wake-up lateness, each
+  thread's CPU and scheduling policy, the CPU clock, memory clock and heat, how many repeated string elements the recompiler
+  charged, MIDI bytes, write times and the wait of an incoming byte; then a list of what to try. The report logic is tested
+  (`tests/test_perf.sh`); built for Linux and run in a container with `tests/test_linux.sh` (dummy sound, so no real underruns); **not run on a unit**.
+
 - An app for the Mac, iPad and iPhone: open a folder or a zip and choose a program, with sound, keyboard, mouse or touch, and MIDI both
   ways. The Mac app has been run without its window only; the iPad and iPhone app has not been run.
 - On a Mac with Apple silicon the recompiler works: it crashed before, and now also runs under Apple's hardened runtime.

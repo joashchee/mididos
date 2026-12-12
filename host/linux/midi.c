@@ -12,7 +12,17 @@
 #ifdef MIDIDOS_ALSA
 #include <alsa/asoundlib.h>
 #endif
+#include <time.h>
 #include "midi.h"
+
+static struct mm_midi_stats st;        /* guarded by `lock`, like the queues */
+
+static unsigned long now_us(void)
+{
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (unsigned long)(t.tv_sec * 1000000UL + t.tv_nsec / 1000);
+}
 
 /* ---- the queue ---- */
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -40,12 +50,21 @@ static void *send_queued(void *unused)
 		pthread_mutex_unlock(&lock);
 		size_t sent = 0;
 		while (sent < n) {
+			const unsigned long began = now_us();
 			long took = send_to_device(device_handle, chunk + sent, n - sent);
+			const unsigned long spent = now_us() - began;
+			pthread_mutex_lock(&lock);
+			st.out_writes++;
+			st.out_total_us += spent;
+			if (spent > st.out_worst_us) st.out_worst_us = spent;
+			if (took > 0) st.out_bytes += (unsigned long)took;
+			pthread_mutex_unlock(&lock);
 			if (took <= 0) break;
 			sent += (size_t)took;
 		}
 		pthread_mutex_lock(&lock);
 		lost += n - sent;
+		st.out_lost += n - sent;
 	}
 	pthread_mutex_unlock(&lock);
 	return NULL;
@@ -58,6 +77,7 @@ int mm_midi_start(mm_midi_send send, void *to)
 	device_handle = to;
 	head = held = 0;
 	lost = 0;
+	memset(&st, 0, sizeof st);
 	stopping = 0;
 	if (pthread_create(&sender, NULL, send_queued, NULL)) return 0;
 	running = 1;
@@ -71,8 +91,9 @@ int mm_midi_put(uint8_t byte)
 	int room = held < MM_MIDI_QUEUE;
 	if (room) {
 		queue[(head + held++) % MM_MIDI_QUEUE] = byte;
+		if (held > st.out_queue_max) st.out_queue_max = held;
 		pthread_cond_signal(&more);
-	} else lost++;
+	} else { lost++; st.out_lost++; }
 	pthread_mutex_unlock(&lock);
 	return room;
 }
@@ -100,6 +121,7 @@ static int watching, watch_stop, look_every_ms;
 static void (*tell)(const char *);
 
 static uint8_t in_queue[MM_MIDI_IN_QUEUE];
+static unsigned long in_stamp[MM_MIDI_IN_QUEUE];     /* when each byte arrived */
 static size_t in_head, in_held;
 
 static long send_to_open_device(void *unused, const uint8_t *data, size_t n)
@@ -118,7 +140,13 @@ static long send_to_open_device(void *unused, const uint8_t *data, size_t n)
 static void keep(const uint8_t *data, size_t n)
 {
 	pthread_mutex_lock(&lock);
-	for (size_t i = 0; i < n && in_held < MM_MIDI_IN_QUEUE; i++) in_queue[(in_head + in_held++) % MM_MIDI_IN_QUEUE] = data[i];
+	const unsigned long at = now_us();
+	for (size_t i = 0; i < n; i++) {
+		if (in_held >= MM_MIDI_IN_QUEUE) { st.in_dropped += n - i; break; }
+		in_stamp[(in_head + in_held) % MM_MIDI_IN_QUEUE] = at;
+		in_queue[(in_head + in_held++) % MM_MIDI_IN_QUEUE] = data[i];
+		st.in_bytes++;
+	}
 	pthread_mutex_unlock(&lock);
 }
 
@@ -128,6 +156,10 @@ int mm_midi_get(uint8_t *byte)
 	int any = in_held > 0;
 	if (any) {
 		*byte = in_queue[in_head];
+		const unsigned long waited = now_us() - in_stamp[in_head];
+		st.in_taken++;
+		st.in_wait_total_us += waited;
+		if (waited > st.in_wait_worst_us) st.in_wait_worst_us = waited;
 		in_head = (in_head + 1) % MM_MIDI_IN_QUEUE;
 		in_held--;
 	}
@@ -168,6 +200,9 @@ static void *watch(void *unused)
 			pthread_mutex_unlock(&dev_lock);
 			if (got && tell) {
 				char line[200];
+				pthread_mutex_lock(&lock);
+				st.plugs++;
+				pthread_mutex_unlock(&lock);
 				snprintf(line, sizeof line, "MIDI device plugged in: %s", name);
 				tell(line);
 			}
@@ -190,6 +225,9 @@ static void *watch(void *unused)
 			dev_open = dev_failed = 0;
 			pthread_mutex_unlock(&dev_lock);
 			waited = 0;
+			pthread_mutex_lock(&lock);
+			st.pulls++;
+			pthread_mutex_unlock(&lock);
 			if (tell) tell("MIDI device pulled out");
 		}
 	}
@@ -209,6 +247,7 @@ int mm_midi_watch(const struct mm_midi_device *device, void *ctx, int look_ms, c
 	dev_open = dev->open(dev_ctx, opened, size);
 	const int there = dev_open;
 	if (!mm_midi_start(send_to_open_device, NULL)) return 0;
+	if (there) st.plugs++;
 	if (pthread_create(&watcher, NULL, watch, NULL)) return there;
 	watching = 1;
 	return there;
@@ -386,6 +425,13 @@ int mm_midi_open(const char *device, int *there, char *opened, size_t size, void
 	if (device) snprintf(opened, size, "this build has no MIDI");
 	return 0;
 #endif
+}
+
+void mm_midi_stats_get(struct mm_midi_stats *out)
+{
+	pthread_mutex_lock(&lock);
+	*out = st;
+	pthread_mutex_unlock(&lock);
 }
 
 unsigned long mm_midi_close(void)

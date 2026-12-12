@@ -15,6 +15,14 @@
 #define MM_MIDI_OUT 1
 #define MM_MIDI_IN  2
 
+/* What the MIDI threads saw, for the run report. Times are microseconds. */
+struct mm_midi_stats {
+	unsigned long out_bytes, out_writes, out_lost, out_queue_max, out_worst_us, out_total_us;
+	unsigned long in_bytes, in_dropped, in_taken, in_wait_total_us, in_wait_worst_us;   /* the wait is from arriving to the core taking it */
+	unsigned long plugs, pulls;
+};
+void mm_midi_stats_get(struct mm_midi_stats *out);
+
 /* Starts MIDI. `device` is an ALSA raw MIDI name; NULL looks for a USB MIDI device; "none" opens nothing.
  * MIDIDOS_MIDI_FILE in the environment names a file that takes what is sent, and MIDIDOS_MIDI_IN_FILE one whose bytes arrive
  * as if played, for testing without a device. `say` hears of a device plugged in or pulled later (from another thread).
