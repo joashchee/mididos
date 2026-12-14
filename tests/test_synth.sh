@@ -17,8 +17,9 @@ BANK="$REPO/build/soundfont/FluidR3_GM.sf2"
 if [ -f "$BANK" ]; then again "$BANK" 1; else echo "skip the sound bank: run scripts/fetch-soundfont.sh first"; fi
 
 # The level and load test: STRIVING.MID (the test corpus; it plays hot) must peak just under full scale at the levels in
-# host/linux/synth.c, through Fluid (R3) GM and through Neumetik's own instruments. Skipped without the corpus file.
-SONG="${MIDIDOS_CORPUS:-$REPO/../ansiapps-corpus}/mid/STRIVING.MID"
+# host/linux/synth.c, through Fluid (R3) GM and through Neumetik's own instruments. Skipped without the file (it is not
+# distributed here: its hash is below).
+SONG="${MIDIDOS_CORPUS:-/nowhere}/mid/STRIVING.MID"     # MIDIDOS_CORPUS: the folder with mid/STRIVING.MID
 SONG_SHA=38fbe6c498e00504b3182dfb9a7d77476093ded0ac418bd2afbb2e089be05fcd
 sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
 if [ -f "$SONG" ] && [ "$(sha "$SONG")" = "$SONG_SHA" ]; then
@@ -35,6 +36,6 @@ if [ -f "$SONG" ] && [ "$(sha "$SONG")" = "$SONG_SHA" ]; then
   if [ -f "$BANK" ]; then level "$BANK" GAIN_BANK; else echo "skip the bank's level: run scripts/fetch-soundfont.sh first"; fi
   level none GAIN_OWN
 else
-  echo "skip the level test: no STRIVING.MID with the corpus's hash at $SONG"
+  echo "skip the level test: set MIDIDOS_CORPUS to a folder with mid/STRIVING.MID (SHA-256 $SONG_SHA)"
 fi
 exit $rc
