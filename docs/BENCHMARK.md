@@ -4,7 +4,9 @@ The benchmark is IO Checker for DOS's self-run (`IOCHECK /A`; ansiapps, free): n
 68 voices over UltraSound, FM, Sound Blaster PCM, the PC speaker and a printer-port DAC. For each it reports its own clock as a
 share of real time: **97 % or more means the emulator kept up**.
 
-Pockette's **DOS IO Check** runs it once under DOSBox Staging 0.81.2 and once under mididos, cooling the unit between them.
+Pockette's **DOS IO Check** ran it once under DOSBox Staging 0.81.2 and once under mididos, cooling the unit between them. Since
+2026-12-12 Pockette carries only mididos, so it runs mididos alone; a new comparison needs DOSBox Staging from elsewhere, set as
+below.
 
 ## The same for both
 
@@ -37,6 +39,10 @@ These are what is being compared:
 | Peak temperature | 60 C | 70 C |
 
 mididos sounded much better by ear. It also logged 772 sound underruns, which are still to be looked at.
+
+A second run (2026-12-12, the same unit, a mididos build of 2026-12-11): 5 of 9 loads for DOSBox Staging, **9 of 9** for mididos;
+2.34 W against 2.54 W, 68 C against 77 C, the whole process 93 % of one core against 112 %. mididos logged 923 underruns that
+could not be heard: Staging's half stuttered, mididos's was clean.
 
 In a container on an Apple silicon Mac (2026-12-10; software rendering, no real sound card) both engines kept all nine loads
 and IO Checker measured the same machine on each (59 redraws a second at 640x480, 24 voices mixable in software), which says

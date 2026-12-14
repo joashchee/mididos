@@ -49,7 +49,8 @@ scripts/run-dos.sh ~/my-program PROGRAM.EXE /ARGUMENT    # ~/my-program is C:; r
 
 It takes a time limit, other DOSBox settings and scripted pad presses: see the top of the script.
 
-Pockette's graphics image builds it with `image/build.sh --config dos --mididos <this folder>`.
+Pockette's graphics image builds it from a pinned commit of this repository (`image/build.sh --config dos`; `--mididos <folder>` takes a
+local checkout instead).
 
 ## Use
 
