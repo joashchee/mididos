@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-14, not released)
 
 - **A built-in General MIDI synthesizer** in the Linux host (on the R36S once Pockette builds it so): what a DOS program sends to MIDI plays with nothing plugged in,
   on Neumetik MIDI with the Fluid (R3) GM sound bank, which comes with it and is read while the program starts. A USB MIDI
