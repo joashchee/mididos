@@ -76,8 +76,14 @@ until it is in, Neumetik's own synthesized instruments play, and they fill in an
 `FluidR3_GM.sf2` beside the core, then in `/usr/share/mididos`. The synthesizer renders on its own thread, about 37 ms ahead,
 which adds that much to the MIDI's delay; a device plugged in takes over and the synthesizer stops its notes. `--synth none`
 leaves it out. It is built with `make SYNTH=1` (Rust), which also fetches the bank at a pinned hash (`soundfont/PIN`,
-`scripts/fetch-soundfont.sh`); `scripts/build-linux.sh` does. A build without it is as before. Its level is not yet set by ear,
-and it has not run on a unit.
+`scripts/fetch-soundfont.sh`); `scripts/build-linux.sh` does. A build without it is as before. It has not run on a unit.
+
+**Its level** is set so that the reference song, `STRIVING.MID` (which plays hot), peaks at 0.98 of full scale: 0.690 through a
+bank, 0.788 through Neumetik's own instruments, measured by `host/synth/examples/level.rs`. `tests/test_synth.sh` checks it
+whenever the test corpus's copy of the song is beside this folder (`../ansiapps-corpus`, or `MIDIDOS_CORPUS`), and reports the
+cost. A song hotter than it, or MIDI over the program's own sound, can still reach full scale; the samples clipped are counted in
+the log. For a unit: `make level SYNTH=1` (in the build container) makes `mididos-level`; run `mididos-level SONG.MID
+FluidR3_GM.sf2` there for the song's cost on its processor.
 
 `FILE.conf` is a DOSBox configuration. Start from `config/r36s.conf` and add:
 

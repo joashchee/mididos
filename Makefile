@@ -34,7 +34,7 @@ HOST_CFLAGS += -DMIDIDOS_ALSA $(shell $(PKG_CONFIG) --cflags alsa)
 HOST_LIBS   += $(shell $(PKG_CONFIG) --libs alsa)
 endif
 
-.PHONY: all host core install clean
+.PHONY: all host core install clean level
 all: host core $(OUT)/LICENCES.txt $(if $(filter 1,$(SYNTH)),$(BANK))
 host: $(OUT)/mididos
 core: $(OUT)/dosbox_pure_libretro.so
@@ -43,6 +43,14 @@ HOST_HEADERS := host/linux/pad.h host/linux/keyboard.h host/linux/keymap.h host/
 
 $(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o $(OUT)/report.o $(OUT)/midi.o $(OUT)/perf.o $(OUT)/synth.o $(if $(filter 1,$(SYNTH)),$(SYNTH_LIB))
 	$(CXX) $(CPUFLAGS) $(CFLAGS) -o $@ $(filter %.o,$^) $(LDFLAGS) $(HOST_LIBS)
+
+# the synthesizer's level and load test (host/synth/examples/level.rs), to copy to a unit with a MIDI file and the bank:
+#   mididos-level SONG.MID [BANK.sf2|none]
+level: $(OUT)/mididos-level
+$(OUT)/mididos-level: host/synth/examples/level.rs host/synth/Cargo.toml host/synth/Cargo.lock vendor/neumetik-midi/Cargo.toml
+	CARGO_TARGET_DIR=$(abspath $(OUT)/synth) RUSTFLAGS="$(RUSTFLAGS_CPU)" $(CARGO) build --release --offline --locked \
+		--manifest-path host/synth/Cargo.toml --example level $(if $(RUST_TARGET),--target $(RUST_TARGET))
+	cp $(OUT)/synth/$(if $(RUST_TARGET),$(RUST_TARGET)/)release/examples/level $@
 
 # objects that change with SYNTH are made again when it does
 $(OUT)/.synth-$(SYNTH):

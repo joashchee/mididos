@@ -43,7 +43,11 @@ void nmidi_bank_free(struct nmidi_bank *b);
 #define BLOCK 256             /* frames rendered at a time */
 #define RING 8192             /* frames the ring holds */
 #define BYTES 65536           /* MIDI bytes waiting for the thread */
-#define GAIN 0.6f             /* the synthesizer's level against the core's own sound; not yet set by ear */
+/* The levels: the reference song STRIVING.MID, which plays hot, peaks at 0.98 of full scale (host/synth/examples/level.rs,
+ * tests/test_synth.sh). Measured 2026-12-14: its peak 1.4191 through Fluid (R3) GM, 1.2430 through Neumetik's own instruments.
+ * Another bank (--soundfont) gets the bank's level. */
+#define GAIN_BANK 0.690f
+#define GAIN_OWN 0.788f
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wanted = PTHREAD_COND_INITIALIZER;
@@ -112,6 +116,7 @@ static void *render_ahead(void *unused)
 	static uint8_t taken[BYTES];
 	float left[BLOCK], right[BLOCK];
 	int16_t block[BLOCK * 2];
+	float gain = GAIN_OWN;                /* until a bank is in */
 	pthread_mutex_lock(&lock);
 	for (;;) {
 		while (!stopping && ring_fill + BLOCK > ahead) pthread_cond_wait(&wanted, &lock);
@@ -125,15 +130,18 @@ static void *render_ahead(void *unused)
 		bank_ready = NULL;
 		pthread_mutex_unlock(&lock);
 
-		if (b) nmidi_set_bank(synth, b);
+		if (b) {
+			nmidi_set_bank(synth, b);
+			gain = GAIN_BANK;
+		}
 		if (quiet) nmidi_silence(synth);
 		if (n) nmidi_bytes(synth, taken, n);
 		nmidi_render(synth, left, right, BLOCK);
 		unsigned long clipped = 0;
 		int loudest = 0;
 		for (size_t i = 0; i < BLOCK; i++) {
-			block[2 * i] = clip(left[i] * GAIN * 32767.0f, &clipped);
-			block[2 * i + 1] = clip(right[i] * GAIN * 32767.0f, &clipped);
+			block[2 * i] = clip(left[i] * gain * 32767.0f, &clipped);
+			block[2 * i + 1] = clip(right[i] * gain * 32767.0f, &clipped);
 			const int a = block[2 * i] < 0 ? -block[2 * i] : block[2 * i], b = block[2 * i + 1] < 0 ? -block[2 * i + 1] : block[2 * i + 1];
 			if (a > loudest) loudest = a;
 			if (b > loudest) loudest = b;
