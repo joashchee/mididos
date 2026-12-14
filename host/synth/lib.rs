@@ -1,6 +1,8 @@
 // The built-in synthesizer's C calls (host/linux/synth.h). One thread at a time uses a synthesizer: host/linux/synth.c's.
 // SPDX-License-Identifier: GPL-2.0-or-later
-use neumetik_midi::{Synth, MAX_RATE, MIN_RATE};
+use neumetik_midi::{SoundBank, Synth, MAX_RATE, MIN_RATE};
+use std::ffi::{c_char, CStr};
+use std::sync::Arc;
 
 const SYSEX_MOST: usize = 4096; // a longer system exclusive message is skipped
 
@@ -137,6 +139,56 @@ pub unsafe extern "C" fn nmidi_render(s: *mut NmidiSynth, left: *mut f32, right:
     s.synth.render(l, r);
 }
 
+/// A sound bank read from a file, to hand to a synthesizer (on any thread).
+pub struct NmidiBank(Arc<SoundBank>);
+
+/// Reads a SoundFont 2 or DLS file. NULL when it cannot be read or is not a bank.
+/// # Safety
+/// `path` is a NUL-terminated path.
+#[no_mangle]
+pub unsafe extern "C" fn nmidi_bank_load(path: *const c_char) -> *mut NmidiBank {
+    if path.is_null() {
+        return std::ptr::null_mut();
+    }
+    let Ok(path) = CStr::from_ptr(path).to_str() else { return std::ptr::null_mut() };
+    let Ok(mut file) = std::fs::File::open(path) else { return std::ptr::null_mut() };
+    match SoundBank::from_reader(&mut std::io::BufReader::with_capacity(1 << 20, &mut file)) {
+        Ok(Ok(bank)) => Box::into_raw(Box::new(NmidiBank(Arc::new(bank)))),
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// The bytes a bank holds in memory.
+/// # Safety
+/// `b` from `nmidi_bank_load`.
+#[no_mangle]
+pub unsafe extern "C" fn nmidi_bank_bytes(b: *const NmidiBank) -> usize {
+    b.as_ref().map_or(0, |b| b.0.memory_bytes())
+}
+
+/// The synthesizer plays the bank's instruments from its next note on (its own fill in what the bank lacks). Takes `b`.
+/// # Safety
+/// `s` from `nmidi_new`, `b` from `nmidi_bank_load`, neither used by another thread now; `b` not used after.
+#[no_mangle]
+pub unsafe extern "C" fn nmidi_set_bank(s: *mut NmidiSynth, b: *mut NmidiBank) {
+    if b.is_null() {
+        return;
+    }
+    let bank = Box::from_raw(b);
+    if let Some(s) = s.as_mut() {
+        s.synth.set_sound_bank(Some(bank.0));
+    }
+}
+
+/// # Safety
+/// `b` from `nmidi_bank_load`, not used after.
+#[no_mangle]
+pub unsafe extern "C" fn nmidi_bank_free(b: *mut NmidiBank) {
+    if !b.is_null() {
+        drop(Box::from_raw(b));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -174,6 +226,14 @@ mod tests {
         loudest(s, 48000); // the release dies away
         assert!(loudest(s, 4800) < 0.001, "both notes were let go by running status");
         unsafe { nmidi_free(s) };
+    }
+
+    #[test]
+    fn a_missing_or_wrong_bank_is_null() {
+        let missing = std::ffi::CString::new("/nowhere/none.sf2").unwrap();
+        assert!(unsafe { nmidi_bank_load(missing.as_ptr()) }.is_null());
+        let not_a_bank = std::ffi::CString::new(concat!(env!("CARGO_MANIFEST_DIR"), "/lib.rs")).unwrap();
+        assert!(unsafe { nmidi_bank_load(not_a_bank.as_ptr()) }.is_null());
     }
 
     #[test]

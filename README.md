@@ -69,10 +69,15 @@ synthesizer of its own (a SoundFont or ROMs in `midiconfig`) keeps it. Tested wi
 one.
 
 **A built-in General MIDI synthesizer** plays what the program sends while no device takes it, so MIDI music sounds with nothing
-plugged in. It is [Neumetik MIDI](vendor/neumetik-midi) (MIT): every instrument synthesized, no SoundFont or samples. It renders
-on a thread of its own, about 37 ms ahead, which adds that much to the MIDI's delay; a device plugged in takes over and the
-synthesizer stops its notes. `--synth none` leaves it out. It is built with `make SYNTH=1` (Rust; `scripts/build-linux.sh` does);
-a build without it is as before. Its level is not yet set by ear, and it has not run on a unit.
+plugged in. It is [Neumetik MIDI](vendor/neumetik-midi) (MIT) playing **Fluid (R3) GM** (MIT, Frank Wen and others), a sampled
+General MIDI bank. The bank is read on a thread of its own at low priority while the program starts (148 MB, 152 MB in memory);
+until it is in, Neumetik's own synthesized instruments play, and they fill in anything the bank lacks. `--soundfont FILE` (or
+`MIDIDOS_SOUNDFONT`) plays another SoundFont or DLS bank, `--soundfont none` only Neumetik's own. mididos looks for
+`FluidR3_GM.sf2` beside the core, then in `/usr/share/mididos`. The synthesizer renders on its own thread, about 37 ms ahead,
+which adds that much to the MIDI's delay; a device plugged in takes over and the synthesizer stops its notes. `--synth none`
+leaves it out. It is built with `make SYNTH=1` (Rust), which also fetches the bank at a pinned hash (`soundfont/PIN`,
+`scripts/fetch-soundfont.sh`); `scripts/build-linux.sh` does. A build without it is as before. Its level is not yet set by ear,
+and it has not run on a unit.
 
 `FILE.conf` is a DOSBox configuration. Start from `config/r36s.conf` and add:
 
@@ -171,8 +176,8 @@ What the R36S has, and whether it is used. **Only the comparison with DOSBox Sta
 | GPU | used | SDL2's OpenGL ES renderer; only changed rows are uploaded. To try: the palette lookup in a shader |
 | Video decoder, 2D engine | not used | nothing to decode; the mainline kernel has no RGA |
 | Runtime and build | to try | link-time and profile-guided optimisation (`-O2` today, as DOSBox Pure's own build) |
-| Memory | as is | about 210 MB peak in a container; to measure on a unit |
-| Storage | as is | the program runs from the card |
+| Memory | as is | about 210 MB peak in a container, and 152 MB more for the synthesizer's bank, read at every start; to measure on a unit |
+| Storage | as is | the program runs from the card. The bank's 148 MB are read at every start, at low priority: about 2.3 s at the 65 MB/s measured on the first card slot, 8 s at the second's 18 MB/s (estimated, not timed on a unit) |
 | Battery | measured once | 2.48 W in the sound benchmark, against 2.34 W for DOSBox Staging |
 
 ## Licence

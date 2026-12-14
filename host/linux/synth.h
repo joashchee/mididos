@@ -11,8 +11,10 @@
 /* 1 when this build has the synthesizer */
 int mm_synth_built(void);
 
-/* Starts the thread at `rate` frames a second. 0 when not built in or it could not start. */
-int mm_synth_start(unsigned rate);
+/* Starts the thread at `rate` frames a second. `bank` (NULL for none) is a SoundFont or DLS file read on a thread of its own at
+ * low priority: the synthesizer's own instruments play until it is in, then the bank's from the next note. `say` hears how the
+ * reading went, from that thread. 0 when not built in or it could not start. */
+int mm_synth_start(unsigned rate, const char *bank, void (*say)(const char *));
 
 /* MIDI bytes, from any thread; a message may come over many calls. Bytes taken before mm_synth_start are kept for it. */
 void mm_synth_take(const uint8_t *data, size_t n);
@@ -26,6 +28,9 @@ void mm_synth_mix(int16_t *pcm, size_t frames);
 /* Ends the thread. */
 void mm_synth_stop(void);
 
+/* The bank this build looks for when none is named: FluidR3_GM.sf2 */
+#define MM_SYNTH_BANK "FluidR3_GM.sf2"
+
 struct mm_synth_stats {
 	unsigned long bytes;          /* MIDI bytes taken */
 	unsigned long frames;         /* frames mixed */
@@ -33,6 +38,9 @@ struct mm_synth_stats {
 	unsigned long clipped;        /* samples clipped when mixed */
 	int loudest;                  /* the synthesizer's loudest sample, 0 to 32767 */
 	unsigned ahead;               /* the frames it renders ahead */
+	int bank;                     /* 1 the bank is in, 0 none asked or still reading, -1 it could not be read */
+	double bank_s;                /* how long reading it took */
+	size_t bank_bytes;            /* what it holds in memory */
 	double cpu_s;                 /* its thread's processor time */
 };
 void mm_synth_stats_get(struct mm_synth_stats *out);

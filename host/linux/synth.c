@@ -6,7 +6,7 @@
 #ifndef MIDIDOS_SYNTH
 
 int mm_synth_built(void) { return 0; }
-int mm_synth_start(unsigned rate) { (void)rate; return 0; }
+int mm_synth_start(unsigned rate, const char *bank, void (*say)(const char *)) { (void)rate; (void)bank; (void)say; return 0; }
 void mm_synth_take(const uint8_t *data, size_t n) { (void)data; (void)n; }
 void mm_synth_quiet(void) {}
 void mm_synth_mix(int16_t *pcm, size_t frames) { (void)pcm; (void)frames; }
@@ -16,10 +16,15 @@ void mm_synth_stats_get(struct mm_synth_stats *out) { *out = (struct mm_synth_st
 #else
 
 #include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 #ifdef __linux__
 #include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
 #endif
 
 /* host/synth/lib.rs */
@@ -29,6 +34,11 @@ void nmidi_free(struct nmidi *s);
 void nmidi_bytes(struct nmidi *s, const uint8_t *data, size_t n);
 void nmidi_silence(struct nmidi *s);
 void nmidi_render(struct nmidi *s, float *left, float *right, size_t frames);
+struct nmidi_bank;
+struct nmidi_bank *nmidi_bank_load(const char *path);
+size_t nmidi_bank_bytes(const struct nmidi_bank *b);
+void nmidi_set_bank(struct nmidi *s, struct nmidi_bank *b);
+void nmidi_bank_free(struct nmidi_bank *b);
 
 #define BLOCK 256             /* frames rendered at a time */
 #define RING 8192             /* frames the ring holds */
@@ -45,6 +55,46 @@ static size_t ring_start, ring_fill, ahead;
 static uint8_t bytes[BYTES];
 static size_t bytes_held;
 static struct mm_synth_stats st;
+static pthread_t loader;
+static char bank_path[1024];
+static void (*tell)(const char *);
+static struct nmidi_bank *bank_ready; /* read, for the synthesizer's thread to take */
+
+static double now_s(void)
+{
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+/* Reads the bank at low priority, so the emulation and the sound are not kept waiting; the card is shared with the program. */
+static void *read_bank(void *unused)
+{
+	(void)unused;
+#ifdef __linux__
+	prctl(PR_SET_NAME, "mididos-bank", 0, 0, 0);
+	setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
+#endif
+	const double began = now_s();
+	struct nmidi_bank *b = nmidi_bank_load(bank_path);
+	const double took = now_s() - began;
+	const size_t bytes = b ? nmidi_bank_bytes(b) : 0;
+	pthread_mutex_lock(&lock);
+	if (b && !stopping) bank_ready = b;
+	else if (b) { nmidi_bank_free(b); b = NULL; }
+	st.bank = b ? 1 : -1;
+	st.bank_s = took;
+	st.bank_bytes = bytes;
+	pthread_mutex_unlock(&lock);
+	if (tell) {
+		char line[1200];
+		const char *name = strrchr(bank_path, '/');
+		if (b) snprintf(line, sizeof line, "sound bank %s: in after %.1f s, %.0f MB in memory", name ? name + 1 : bank_path, took, bytes / 1e6);
+		else snprintf(line, sizeof line, "sound bank %s could not be read: the synthesizer's own instruments play", bank_path);
+		tell(line);
+	}
+	return NULL;
+}
 
 static int16_t clip(float v, unsigned long *clipped)
 {
@@ -71,8 +121,11 @@ static void *render_ahead(void *unused)
 		bytes_held = 0;
 		const int quiet = quiet_asked;
 		quiet_asked = 0;
+		struct nmidi_bank *b = bank_ready;
+		bank_ready = NULL;
 		pthread_mutex_unlock(&lock);
 
+		if (b) nmidi_set_bank(synth, b);
 		if (quiet) nmidi_silence(synth);
 		if (n) nmidi_bytes(synth, taken, n);
 		nmidi_render(synth, left, right, BLOCK);
@@ -105,7 +158,7 @@ static void *render_ahead(void *unused)
 
 int mm_synth_built(void) { return 1; }
 
-int mm_synth_start(unsigned rate)
+int mm_synth_start(unsigned rate, const char *bank, void (*say)(const char *))
 {
 	if (running || !rate) return 0;
 	synth = nmidi_new(rate);
@@ -127,6 +180,12 @@ int mm_synth_start(unsigned rate)
 		return 0;
 	}
 	running = 1;
+	tell = say;
+	if (bank && *bank && strlen(bank) < sizeof bank_path) {
+		snprintf(bank_path, sizeof bank_path, "%s", bank);
+		/* never waited for: a run that ends while it reads must not wait seconds for the card; it lets go of what it read */
+		if (!pthread_create(&loader, NULL, read_bank, NULL)) pthread_detach(loader);
+	}
 	return 1;
 }
 
@@ -182,6 +241,10 @@ void mm_synth_stop(void)
 	pthread_cond_signal(&wanted);
 	pthread_mutex_unlock(&lock);
 	pthread_join(thread, NULL);
+	pthread_mutex_lock(&lock);
+	if (bank_ready) nmidi_bank_free(bank_ready);
+	bank_ready = NULL;
+	pthread_mutex_unlock(&lock);
 	nmidi_free(synth);
 	synth = NULL;
 	running = 0;

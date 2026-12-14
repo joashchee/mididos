@@ -47,6 +47,11 @@ rc=0; run 60 /t/synth.conf || rc=$?
 if grep -q 'built-in synthesizer: plays' "$T/log"; then
   chk "the built-in synthesizer takes the note when no device is there, and it sounds" "[ $rc = 0 ] && grep -q 'built-in synthesizer: [0-9]* MIDI bytes, loudest [1-9]' '$T/log'"
   chk "and the program is told there is MIDI to play, but no MIDI input" "grep -q '^AH_SOUND=.*,midi' '$T/synth/ENV.TXT' && grep -q '^AH_MIDIIN=0' '$T/synth/ENV.TXT'"
+  chk "its sound bank, FluidR3 GM, is found beside the core and read" "grep -q 'sound bank FluidR3_GM.sf2: in after' '$T/log' && grep -q 'sound bank in\$' '$T/log'"
+  rc=0; run 60 "--soundfont /t/nowhere.sf2 /t/synth.conf" || rc=$?
+  chk "a bank that cannot be read is said, and the synthesizer's own instruments play" "[ $rc = 0 ] && grep -q 'could not be read' '$T/log' && grep -q 'loudest [1-9]' '$T/log'"
+  rc=0; run 60 "--soundfont none /t/synth.conf" || rc=$?
+  chk "--soundfont none reads no bank" "[ $rc = 0 ] && ! grep -q 'sound bank FluidR3' '$T/log' && grep -q 'sound bank none' '$T/log'"
   rc=0; run 60 "--synth none /t/synth.conf" || rc=$?
   chk "--synth none: no synthesizer, and no MIDI said" "[ $rc = 0 ] && ! grep -q 'built-in synthesizer' '$T/log' && ! grep -q '^AH_SOUND=.*,midi' '$T/synth/ENV.TXT'"
 else

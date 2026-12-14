@@ -26,6 +26,11 @@ Downloaded at build time, never kept in this repository:
     Inside it, in our build: libretro-common, TinySoundFont and SIMDe headers (MIT); Nuked OPL3 and Munt's MT-32 emulation
     (LGPL-2.1-or-later); Nuked-SC55 by nukeykt (GPL-2.0-or-later); MAME sound chips and Voodoo code (BSD).
     Not built: midi_opl.h from ScummVM (GPL-3.0-or-later).
+  - Fluid (R3) GM, FluidR3_GM.sf2, MIT, Copyright (c) 2000-2002, 2008 Frank Wen and the people its README names, from Debian's
+    fluid-soundfont 3.1 source, https://deb.debian.org/debian/pool/main/f/fluid-soundfont/fluid-soundfont_3.1.orig.tar.gz ;
+    archive SHA-256 2621acaa1c78e4abdb24bdd163230cc577e61276936d6aa6e3180582142f0343, file SHA-256
+    74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0 (soundfont/PIN). The built-in synthesizer's default bank
+    (2026-12-14), unchanged; in builds made with SYNTH=1.
 ANSIapps Mono 8x16 and 10x20 (core/font, MIT, Copyright (c) 2026 Joash Chee, https://github.com/joashchee/ansiapps-mono-font,
   commit 7b01364), in every build as the cell screen's glyphs. SHA-256:
     f0eae4c7f3eddec4cf37ad1a8bc0a8b1dca9164705ef69be6e53b0bf8c478ac7  AnsiappsMono-Regular.bdf
@@ -36,4 +41,4 @@ Neumetik MIDI 0.3.0 (vendor/neumetik-midi, MIT, Copyright (c) 2026 ansiapps), th
   (BSD-3-Clause, argentum384 and Takeshi OKUBO), each notice in its file. host/synth links it with the Rust standard library
   (MIT or Apache-2.0, used under MIT).
 Linked from the system: SDL2 (zlib), alsa-lib (LGPL-2.1-or-later), the C and C++ runtime.
-No DOS programs, games, BIOS files or sound banks are included.
+No DOS programs, games or BIOS files are included, and no sound bank but Fluid (R3) GM above.

@@ -34,12 +34,17 @@ static int play(size_t frames, int16_t base)
 	return loudest;
 }
 
-int main(void)
+static void told(const char *line) { printf("     %s\n", line); }
+
+/* test_synth [BANK 1|-1]: with a bank to read, and whether it should be read */
+int main(int argc, char **argv)
 {
+	const char *bank = argc > 2 ? argv[1] : NULL;
+	const int expect = argc > 2 ? atoi(argv[2]) : 0;
 	check("built in", mm_synth_built());
 	const uint8_t early[] = { 0x91, 64, 100 }, early_off[] = { 0x81, 64, 0 };
 	mm_synth_take(early, 3);                                                /* the core runs DOS before the rate is known */
-	check("starts", mm_synth_start(48000));
+	check("starts", mm_synth_start(48000, bank, told));
 	usleep(20000);
 	check("a note sent before the start is kept and sounds", play(9600, 0) > 300);
 	mm_synth_take(early_off, 3);
@@ -53,10 +58,23 @@ int main(void)
 	mm_synth_quiet();
 	play(96000, 0);                                                         /* the reverb fades */
 	check("quiet when a device takes over", play(4800, 0) < 3);
-	mm_synth_stop();
 	struct mm_synth_stats s;
+	if (bank) {
+		for (int i = 0; i < 300; i++) {                                     /* up to 30 s */
+			mm_synth_stats_get(&s);
+			if (s.bank) break;
+			play(4800, 0);
+		}
+		check(expect > 0 ? "the bank is read, and held in memory" : "a bank that cannot be read is said so",
+		      expect > 0 ? s.bank == 1 && s.bank_bytes > 100000000 : s.bank == -1);
+		const uint8_t strings[] = { 0xc2, 48, 0x92, 55, 100 };
+		mm_synth_take(strings, sizeof strings);
+		check(expect > 0 ? "a note after it plays the bank's instrument" : "and the synthesizer's own instruments still play",
+		      play(9600, 0) > 300);
+	}
+	mm_synth_stop();
 	mm_synth_stats_get(&s);
-	check("the figures: bytes taken, frames mixed, how far ahead", s.bytes == 9 && s.frames > 100000 && s.ahead == 1792 && s.loudest > 300);
+	check("the figures: bytes taken, frames mixed, how far ahead", s.bytes >= 9 && s.frames > 100000 && s.ahead == 1792 && s.loudest > 300);
 	printf("     %lu of %lu frames late, %lu clipped, loudest %d, %.3f s of processor time\n", s.short_frames, s.frames, s.clipped,
 	       s.loudest, s.cpu_s);
 	return failed;

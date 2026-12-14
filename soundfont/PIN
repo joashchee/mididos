@@ -1,0 +1,7 @@
+# The built-in synthesizer's default bank: Fluid (R3) GM by Frank Wen and others, MIT, from Debian's source package. Fetched at
+# build time, never kept here (148 MB). The one sound bank mididos carries (the maintainer's exception, 2026-12-14).
+SF_URL=https://deb.debian.org/debian/pool/main/f/fluid-soundfont/fluid-soundfont_3.1.orig.tar.gz
+SF_SHA256=2621acaa1c78e4abdb24bdd163230cc577e61276936d6aa6e3180582142f0343
+SF_DIR=fluid-soundfont-3.1
+SF2_NAME=FluidR3_GM.sf2
+SF2_SHA256=74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0

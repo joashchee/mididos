@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- **A built-in General MIDI synthesizer** in the Linux host (on the R36S once Pockette builds it so): what a DOS program sends to MIDI plays with nothing plugged in
-  (Neumetik MIDI, every instrument synthesized, no SoundFont). A USB MIDI device plugged in takes over. `--synth none` leaves it
-  out; built with `make SYNTH=1`. Tested in a container and on a Mac; not heard on a unit, and its level is not yet set by ear.
+- **A built-in General MIDI synthesizer** in the Linux host (on the R36S once Pockette builds it so): what a DOS program sends to MIDI plays with nothing plugged in,
+  on Neumetik MIDI with the Fluid (R3) GM sound bank, which comes with it and is read while the program starts. A USB MIDI
+  device plugged in takes over. `--soundfont FILE|none` chooses another bank or none; `--synth none` leaves the synthesizer out;
+  built with `make SYNTH=1`. Tested in a container and on a Mac; not heard on a unit, and its level is not yet set by ear.
 - A DOS program is told whether MIDI input is there: `AH_MIDIIN` (`1` when a device that plays was there at the start).
 - **L1+R2 sends `]`**, which ansiapps' programs take as "show what the small screen hides".
 - The README says how a program ships its own pad keymap (`r3i6nos-pad.txt` in its folder).

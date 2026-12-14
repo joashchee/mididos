@@ -33,6 +33,26 @@ title "GNU General Public License, version 2"
 cat "$REPO/LICENSE"
 title "ANSIapps Mono, the font of the cell screen (MIT)"
 cat "$REPO/core/font/LICENSE-MIT"
+title "Fluid (R3) GM, the built-in synthesizer's sound bank (MIT)"
+echo "FluidR3_GM.sf2, from Debian's fluid-soundfont 3.1 (soundfont/PIN). Its README credits:"
+sed -n '/constructed in part/,/Ethan Winer/p' "$REPO/build/soundfont/README" 2>/dev/null || \
+  printf 'samples in the public domain and recordings by Frank Wen, with Suren M. Seron, Scott Hanan, Steve Aupperle, Chris Gillman,\nAlex Taubr, Chris Prola, Andrew Klenk, Winfried Hubbe, Dylan, Tim, Gort, Uros Katic and Ethan Winer.\n'
+echo
+cat <<'MIT'
+Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files
+(the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+MIT
 title "Neumetik MIDI, the built-in synthesizer (MIT)"
 cat "$REPO/vendor/neumetik-midi/LICENSE"
 title "Inside Neumetik MIDI: the music-as-text readers (not used by mididos, in its source)"

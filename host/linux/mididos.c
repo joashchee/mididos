@@ -48,6 +48,7 @@
 #define MIDIDOS_CORE_PIN "unknown"
 #endif
 #define DEFAULT_CORE "/usr/lib/mididos/dosbox_pure_libretro.so"
+#define DEFAULT_BANK_DIR "/usr/share/mididos"          /* make install puts the built-in synthesizer's bank here */
 #define AUDIO_TARGET_MS 40   /* sound queued ahead: the host steers its frame rate to keep about this much (--sound-queue) */
 #define AUDIO_BUFFER 1024    /* frames the sound device takes at a time (--sound-buffer) */
 
@@ -382,6 +383,22 @@ static struct retro_midi_interface midi_if = { midi_in_on, midi_out_on, midi_rea
 static const char *midi_device;
 static void midi_news(const char *what) { say("%s", what); }
 
+/* The built-in synthesizer's bank: --soundfont or MIDIDOS_SOUNDFONT, else FluidR3 beside the core (a build folder), else where
+ * make install puts it. NULL: none ("none", or not there). */
+static const char *find_bank(const char *named, const char *core_path)
+{
+	static char path[1024];
+	if (!named || !*named) named = getenv("MIDIDOS_SOUNDFONT");
+	if (named && *named) return strcmp(named, "none") ? named : NULL;
+	const char *slash = strrchr(core_path, '/');
+	snprintf(path, sizeof path, "%.*s/%s", slash ? (int)(slash - core_path) : 1, slash ? core_path : ".", MM_SYNTH_BANK);
+	if (!access(path, R_OK)) return path;
+	snprintf(path, sizeof path, "%s/%s", DEFAULT_BANK_DIR, MM_SYNTH_BANK);
+	if (!access(path, R_OK)) return path;
+	say("no sound bank (%s): the built-in synthesizer plays its own instruments", MM_SYNTH_BANK);
+	return NULL;
+}
+
 /* ---- input ---- */
 static retro_keyboard_event_t key_event;
 static uint8_t keys_held[RETROK_LAST];
@@ -572,7 +589,7 @@ static void name_thread(const char *n)
 int main(int argc, char **argv)
 {
 	const char *core_path = getenv("MIDIDOS_CORE");
-	const char *content = NULL;
+	const char *content = NULL, *soundfont = NULL;
 	if (!core_path || !*core_path) core_path = DEFAULT_CORE;
 	for (int i = 1; i < argc; i++) {
 		int n;
@@ -580,6 +597,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--core") && i + 1 < argc) core_path = argv[++i];
 		else if (!strcmp(argv[i], "--midi") && i + 1 < argc) midi_device = argv[++i];
 		else if (!strcmp(argv[i], "--synth") && i + 1 < argc && !strcmp(argv[i + 1], "none")) { synth_wanted = false; i++; }
+		else if (!strcmp(argv[i], "--soundfont") && i + 1 < argc) soundfont = argv[++i];
 		else if (!strcmp(argv[i], "--sound-queue") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 10 && n <= 500) { audio_target_ms = n; i++; }
 		else if (!strcmp(argv[i], "--sound-buffer") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 128 && n <= 8192 && !(n & (n - 1))) { audio_buffer = n; i++; }
 		else if (!strcmp(argv[i], "--stats") && i + 1 < argc) stats_dir = argv[++i];
@@ -589,7 +607,7 @@ int main(int argc, char **argv)
 	}
 	size_t len = content ? strlen(content) : 0;
 	if (len < 6 || strcasecmp(content + len - 5, ".conf")) {
-		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE|none] [--synth none] [--sound-queue MS (10 to 500)] [--sound-buffer FRAMES (128 to 8192, a power of two)]\n"
+		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE|none] [--synth none] [--soundfont FILE|none] [--sound-queue MS (10 to 500)] [--sound-buffer FRAMES (128 to 8192, a power of two)]\n"
 		                "               [--stats FOLDER]\n"
 		                "               [--core FILE] [--option KEY=VALUE]... FILE.conf | --version\n");
 		return 2;
@@ -679,7 +697,7 @@ int main(int argc, char **argv)
 	audio_open((unsigned)(av.timing.sample_rate + 0.5));
 	run.audio_rate = audio_rate;
 	run.audio_driver = audio ? SDL_GetCurrentAudioDriver() : NULL;
-	if (synth_on && !(audio && mm_synth_start(audio_rate))) {
+	if (synth_on && !(audio && mm_synth_start(audio_rate, find_bank(soundfont, core_path), midi_news))) {
 		synth_on = false;
 		if (audio) say("the built-in synthesizer could not start");
 	}
@@ -753,7 +771,8 @@ int main(int argc, char **argv)
 		mm_synth_stop();
 		mm_synth_stats_get(&ss);
 		say("built-in synthesizer: %lu MIDI bytes, loudest %d of 32767, %lu samples clipped, %lu of %lu frames late, %u frames "
-		    "rendered ahead, %.1f s of processor time", ss.bytes, ss.loudest, ss.clipped, ss.short_frames, ss.frames, ss.ahead, ss.cpu_s);
+		    "rendered ahead, %.1f s of processor time; sound bank %s", ss.bytes, ss.loudest, ss.clipped, ss.short_frames, ss.frames,
+		    ss.ahead, ss.cpu_s, ss.bank > 0 ? "in" : ss.bank < 0 ? "not read" : "none or still reading");
 	}
 	if (stats_dir) {
 		struct mm_midi_stats ms;

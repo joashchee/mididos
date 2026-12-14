@@ -1,5 +1,6 @@
 # The Linux host and the core. A cross build (Pockette's Buildroot package) passes CXX, CC, STRIP, PKG_CONFIG, CPUFLAGS and CORE_SRC,
-# and for the built-in synthesizer SYNTH=1, CARGO and RUST_TARGET (aarch64-unknown-linux-gnu).
+# and for the built-in synthesizer SYNTH=1, CARGO and RUST_TARGET (aarch64-unknown-linux-gnu); SYNTH=1 also fetches its bank,
+# FluidR3_GM.sf2 (148 MB, soundfont/PIN), which make install puts in /usr/share/mididos.
 #   make CORE_SRC=build/dosbox-pure          (scripts/fetch-core.sh unpacks it there)
 #   make install DESTDIR=/somewhere
 include core/PIN
@@ -23,6 +24,7 @@ HOST_CFLAGS := -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) -I
 	-DMIDIDOS_VERSION='"$(VERSION)"' -DMIDIDOS_CORE_PIN='"$(DBP_VERSION) at $(shell echo $(DBP_COMMIT) | cut -c1-10)"' $(shell $(PKG_CONFIG) --cflags sdl2)
 HOST_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2) -ldl -pthread
 SYNTH_LIB  := $(OUT)/synth/$(if $(RUST_TARGET),$(RUST_TARGET)/)release/libmididos_synth.a
+BANK       := $(OUT)/FluidR3_GM.sf2
 ifeq ($(SYNTH),1)
 HOST_CFLAGS += -DMIDIDOS_SYNTH
 HOST_LIBS   := $(SYNTH_LIB) $(HOST_LIBS) -lm
@@ -33,7 +35,7 @@ HOST_LIBS   += $(shell $(PKG_CONFIG) --libs alsa)
 endif
 
 .PHONY: all host core install clean
-all: host core $(OUT)/LICENCES.txt
+all: host core $(OUT)/LICENCES.txt $(if $(filter 1,$(SYNTH)),$(BANK))
 host: $(OUT)/mididos
 core: $(OUT)/dosbox_pure_libretro.so
 
@@ -91,6 +93,12 @@ $(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/
 	env -u CFLAGS -u LDFLAGS $(MAKE) -C $(CORE_SRC) CXX="$(CXX)" STRIP="$(STRIP)" MAKE_CPUFLAGS="$(CPUFLAGS) -DPAGESIZE=4096" ISMAC= platform= OUTNAME=dosbox_pure_libretro.so
 	cp $(CORE_SRC)/dosbox_pure_libretro.so $@
 
+# the synthesizer's bank, fetched at the pinned hash (soundfont/PIN), beside the core where mididos looks first
+$(BANK): soundfont/PIN scripts/fetch-soundfont.sh
+	mkdir -p $(OUT)
+	sh scripts/fetch-soundfont.sh >/dev/null
+	cp build/soundfont/FluidR3_GM.sf2 $@
+
 # the licences and notices every distributed copy carries
 $(OUT)/LICENCES.txt: scripts/licences.sh NOTICE LICENSE VERSION core/PIN vendor/neumetik-midi/LICENSE | core
 	sh scripts/licences.sh $(CORE_SRC) > $@.new && mv $@.new $@
@@ -99,6 +107,7 @@ install: all
 	install -D -m 644 $(OUT)/LICENCES.txt $(DESTDIR)/usr/share/doc/mididos/LICENCES.txt
 	install -D -m 755 $(OUT)/mididos $(DESTDIR)/usr/bin/mididos
 	install -D -m 755 $(OUT)/dosbox_pure_libretro.so $(DESTDIR)/usr/lib/mididos/dosbox_pure_libretro.so
+	$(if $(filter 1,$(SYNTH)),install -D -m 644 $(BANK) $(DESTDIR)/usr/share/mididos/FluidR3_GM.sf2)
 
 clean:
 	rm -rf $(OUT)
