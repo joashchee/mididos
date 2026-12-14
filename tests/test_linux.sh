@@ -39,6 +39,20 @@ rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$
 chk "a note a DOS program plays on the MPU-401 reaches the MIDI output" "[ $rc = 0 ] && od -An -v -tx1 '$T/midi.bin' | tr -d ' \n' | grep -q 903c64803c40"
 chk "and the program is told there is MIDI" "grep -q '^AH_SOUND=.*,midi' '$T/midi/ENV.TXT'"
 
+# the built-in synthesizer: with no device, NOTEON.COM holds a note for a second (INT 15h AH=86h) and the synthesizer plays it
+mkdir -p "$T/synth"
+printf '\272\061\003\260\077\356\272\060\003\260\220\356\260\074\356\260\144\356\264\206\271\017\000\272\100\102\315\025\272\060\003\260\200\356\260\074\356\260\100\356\315\040' > "$T/synth/NOTEON.COM"
+conf synth 'NOTEON.COM\nset> ENV.TXT' > "$T/synth.conf"
+rc=0; run 60 /t/synth.conf || rc=$?
+if grep -q 'built-in synthesizer: plays' "$T/log"; then
+  chk "the built-in synthesizer takes the note when no device is there, and it sounds" "[ $rc = 0 ] && grep -q 'built-in synthesizer: [0-9]* MIDI bytes, loudest [1-9]' '$T/log'"
+  chk "and the program is told there is MIDI to play, but no MIDI input" "grep -q '^AH_SOUND=.*,midi' '$T/synth/ENV.TXT' && grep -q '^AH_MIDIIN=0' '$T/synth/ENV.TXT'"
+  rc=0; run 60 "--synth none /t/synth.conf" || rc=$?
+  chk "--synth none: no synthesizer, and no MIDI said" "[ $rc = 0 ] && ! grep -q 'built-in synthesizer' '$T/log' && ! grep -q '^AH_SOUND=.*,midi' '$T/synth/ENV.TXT'"
+else
+  echo "skip the built-in synthesizer: not in this build (SYNTH=0)"
+fi
+
 # MIDI in: notes that arrive (through a pipe here, in place of a USB keyboard) interrupt a DOS program, which writes them down
 mkdir -p "$T/midiin"
 python3 "$REPO/tests/midi/midiin.py" "$T/midiin"
@@ -65,6 +79,12 @@ rc=0; padrun keymap.txt /t/keys.conf || rc=$?
 chk "the pad sees which program runs, by its path" "grep -qi 'pad: now in /keys/WAITKEY.COM' '$T/log'"
 chk "a key chosen on the Keymap page is saved for that program" "grep -qi '^program = /keys/WAITKEY.COM' '$T'/km/*.TXT && grep -qx 'up = 1' '$T'/km/*.TXT"
 chk "B is Esc again once the menu is closed: the program ends, and so does mididos" "[ $rc = 0 ]"
+# KEY1.COM: writes the first character it reads to KEY.TXT, then ends
+mkdir -p "$T/bracket"; python3 "$REPO/tests/pad-scripts.py" bracket > "$T/bracket.txt"
+printf '\264\010\315\041\242\045\001\264\074\061\311\272\046\001\315\041\211\303\264\100\271\001\000\272\045\001\315\041\264\076\315\041\270\000\114\315\041\000KEY.TXT\000' > "$T/bracket/KEY1.COM"
+conf bracket KEY1.COM > "$T/bracket.conf"
+rc=0; padrun bracket.txt /t/bracket.conf || rc=$?
+chk "L1 and R2 together send ] (and neither Alt nor Ctrl gets in the way)" "[ $rc = 0 ] && [ \"\$(cat '$T/bracket/KEY.TXT' 2>/dev/null)\" = ']' ]"
 
 # long file names: a DOS program makes, finds, renames and deletes them (answers as DOSBox-X gives them)
 mkdir -p "$T/long"

@@ -36,6 +36,7 @@
 #endif
 #include "libretro.h"
 #include "midi.h"
+#include "synth.h"
 #include "pad.h"
 #include "perf.h"
 #include "report.h"
@@ -212,6 +213,7 @@ static SDL_AudioDeviceID audio;
 static unsigned audio_rate = 48000;
 static unsigned long underruns, dropped;
 static bool audio_started;
+static bool synth_on, synth_wanted = true;                     /* the built-in synthesizer plays while no device takes MIDI */
 static int audio_target_ms = AUDIO_TARGET_MS, audio_buffer = AUDIO_BUFFER;
 
 static double now_s(void)
@@ -345,7 +347,16 @@ static size_t on_audio_batch(const int16_t *data, size_t frames)
 	if (frames > run.batch_max) run.batch_max = frames;
 	last_sound = at;
 	if (q > audio_target_ms * 5) { dropped += frames; return frames; }
-	SDL_QueueAudio(audio, data, (Uint32)(frames * 4));
+	if (synth_on) {                   /* the built-in synthesizer's frames are added to a copy of the core's */
+		static int16_t mixed[4096 * 2];
+		for (size_t done = 0; done < frames;) {
+			const size_t n = frames - done < 4096 ? frames - done : 4096;
+			memcpy(mixed, data + 2 * done, n * 4);
+			mm_synth_mix(mixed, n);
+			SDL_QueueAudio(audio, mixed, (Uint32)(n * 4));
+			done += n;
+		}
+	} else SDL_QueueAudio(audio, data, (Uint32)(frames * 4));
 	if (!audio_started && queued_ms() >= audio_target_ms) {
 		SDL_PauseAudioDevice(audio, 0);
 		audio_started = true;
@@ -568,6 +579,7 @@ int main(int argc, char **argv)
 		if (!strcmp(argv[i], "--version")) { printf("mididos %s (DOSBox Pure %s)\n", MIDIDOS_VERSION, MIDIDOS_CORE_PIN); return 0; }
 		else if (!strcmp(argv[i], "--core") && i + 1 < argc) core_path = argv[++i];
 		else if (!strcmp(argv[i], "--midi") && i + 1 < argc) midi_device = argv[++i];
+		else if (!strcmp(argv[i], "--synth") && i + 1 < argc && !strcmp(argv[i + 1], "none")) { synth_wanted = false; i++; }
 		else if (!strcmp(argv[i], "--sound-queue") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 10 && n <= 500) { audio_target_ms = n; i++; }
 		else if (!strcmp(argv[i], "--sound-buffer") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 128 && n <= 8192 && !(n & (n - 1))) { audio_buffer = n; i++; }
 		else if (!strcmp(argv[i], "--stats") && i + 1 < argc) stats_dir = argv[++i];
@@ -577,7 +589,7 @@ int main(int argc, char **argv)
 	}
 	size_t len = content ? strlen(content) : 0;
 	if (len < 6 || strcasecmp(content + len - 5, ".conf")) {
-		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE|none] [--sound-queue MS (10 to 500)] [--sound-buffer FRAMES (128 to 8192, a power of two)]\n"
+		fprintf(stderr, "usage: mididos [--midi ALSA_DEVICE|none] [--synth none] [--sound-queue MS (10 to 500)] [--sound-buffer FRAMES (128 to 8192, a power of two)]\n"
 		                "               [--stats FOLDER]\n"
 		                "               [--core FILE] [--option KEY=VALUE]... FILE.conf | --version\n");
 		return 2;
@@ -620,13 +632,16 @@ int main(int argc, char **argv)
 
 	char midi_said[160];
 	int midi_there;
+	if (synth_wanted && mm_synth_built()) mm_midi_set_fallback(mm_synth_take, mm_synth_quiet);
 	midi_on = mm_midi_open(midi_device, &midi_there, midi_said, sizeof midi_said, midi_news);
 	if (midi_there) say("MIDI %s on %s", midi_there == MM_MIDI_OUT ? "out" : midi_there == MM_MIDI_IN ? "in" : "in and out", midi_said);
 	else if (*midi_said) say("%s", midi_said);
+	synth_on = midi_on && synth_wanted && mm_synth_built();
 
 	/* tell DOS what it runs on: the core is given a copy of the configuration that sets it first thing */
 	struct mm_machine machine = { .version = MIDIDOS_VERSION, .pad = SDL_NumJoysticks() > 0, .touch = SDL_GetNumTouchDevices() > 0,
-	                              .midi = (midi_there & MM_MIDI_OUT) != 0, .midi_port = midi_on };
+	                              .midi = (midi_there & MM_MIDI_OUT) != 0 || synth_on,
+	                              .midi_in = (midi_there & MM_MIDI_IN) != 0, .midi_port = midi_on };
 	const char *model_file = getenv("MIDIDOS_MODEL_FILE");     /* for testing as another board (scripts/run-dos.sh) */
 	mm_machine_look(&machine, model_file && *model_file ? model_file : "/proc/device-tree/model");
 	mm_cells(&machine, &cell_cols, &cell_rows);
@@ -664,6 +679,11 @@ int main(int argc, char **argv)
 	audio_open((unsigned)(av.timing.sample_rate + 0.5));
 	run.audio_rate = audio_rate;
 	run.audio_driver = audio ? SDL_GetCurrentAudioDriver() : NULL;
+	if (synth_on && !(audio && mm_synth_start(audio_rate))) {
+		synth_on = false;
+		if (audio) say("the built-in synthesizer could not start");
+	}
+	if (synth_on) say("built-in synthesizer: plays MIDI while no device takes it");
 	run.buffer_frames = audio_buffer;
 	run.queue_ms = audio_target_ms;
 
@@ -728,6 +748,13 @@ int main(int argc, char **argv)
 	if (audio) SDL_CloseAudioDevice(audio);
 	unsigned long midi_lost = mm_midi_close();    /* after the core, which ends by silencing every channel */
 	if (midi_lost) say("%lu MIDI bytes could not be sent", midi_lost);
+	if (synth_on) {                   /* after MIDI, whose last bytes it may still take */
+		struct mm_synth_stats ss;
+		mm_synth_stop();
+		mm_synth_stats_get(&ss);
+		say("built-in synthesizer: %lu MIDI bytes, loudest %d of 32767, %lu samples clipped, %lu of %lu frames late, %u frames "
+		    "rendered ahead, %.1f s of processor time", ss.bytes, ss.loudest, ss.clipped, ss.short_frames, ss.frames, ss.ahead, ss.cpu_s);
+	}
 	if (stats_dir) {
 		struct mm_midi_stats ms;
 		mm_midi_stats_get(&ms);

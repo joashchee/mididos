@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Preparing a run: finding the programs in a folder, writing the machine's settings, and telling DOS what it runs on.
+import CoreMIDI
 import Foundation
 #if os(iOS)
 import UIKit
@@ -84,6 +85,8 @@ enum Machine {
                 #endif
                 machine.midi = midi ? 1 : 0
                 machine.midi_port = 1
+                // every source is listened to (MIDILink), so a source there now plays into DOS
+                machine.midi_in = MIDIGetNumberOfSources() > 0 ? 1 : 0
                 machine.cores = Int32(ProcessInfo.processInfo.processorCount)
                 return mm_report(&machine, plain.path, told.path, scratch.appendingPathComponent("ANSIHOST.TXT").path)
             }

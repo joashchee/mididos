@@ -30,5 +30,10 @@ ANSIapps Mono 8x16 and 10x20 (core/font, MIT, Copyright (c) 2026 Joash Chee, htt
   commit 7b01364), in every build as the cell screen's glyphs. SHA-256:
     f0eae4c7f3eddec4cf37ad1a8bc0a8b1dca9164705ef69be6e53b0bf8c478ac7  AnsiappsMono-Regular.bdf
     0dfc7432f7df7820981c753e379f48c5107557ec30c7041c0bd71bb4952df592  AnsiappsMono10x20-Regular.bdf
+Neumetik MIDI 0.3.0 (vendor/neumetik-midi, MIT, Copyright (c) 2026 ansiapps), the built-in General MIDI synthesizer of the
+  Linux host when built with SYNTH=1 (2026-12-14). A copy, never changed here, with its own LICENSE. Its music-as-text readers
+  are in the copy but not used: they carry ports of sakuramml-rust (MIT, kujirahand), SiON (MIT, keim) and FlMML on HTML5
+  (BSD-3-Clause, argentum384 and Takeshi OKUBO), each notice in its file. host/synth links it with the Rust standard library
+  (MIT or Apache-2.0, used under MIT).
 Linked from the system: SDL2 (zlib), alsa-lib (LGPL-2.1-or-later), the C and C++ runtime.
 No DOS programs, games, BIOS files or sound banks are included.

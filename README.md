@@ -55,7 +55,7 @@ local checkout instead).
 ## Use
 
 ```sh
-mididos [--midi hw:1,0,0|none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--core FILE] [--option KEY=VALUE] FILE.conf
+mididos [--midi hw:1,0,0|none] [--synth none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--core FILE] [--option KEY=VALUE] FILE.conf
 ```
 
 **Sound delay:** 40 ms are queued and the device takes 1024 frames (21 ms) at a time. `--sound-queue` and `--sound-buffer` change
@@ -64,9 +64,15 @@ them; shorter is quicker to hear and likelier to crackle. When mididos ends it s
 
 **MIDI, both ways:** a USB MIDI device (class-compliant) gets what the DOS program sends to its MPU-401 (port 330h), and
 what it plays arrives there, in UART mode with the MPU-401's interrupt (IRQ 9). There is nothing to set, and it may be plugged
-in or pulled out while the program runs. A program is told there is MIDI (`AH_SOUND`) only when a device was there at the start.
-`--midi` names a device instead, or `none` turns this off. A configuration that chooses a synthesizer of its own (a SoundFont or
-ROMs in `midiconfig`) keeps it. Tested with files in place of a device; not yet with a real one.
+in or pulled out while the program runs. `--midi` names a device instead, or `none` turns MIDI off. A configuration that chooses a
+synthesizer of its own (a SoundFont or ROMs in `midiconfig`) keeps it. Tested with files in place of a device; not yet with a real
+one.
+
+**A built-in General MIDI synthesizer** plays what the program sends while no device takes it, so MIDI music sounds with nothing
+plugged in. It is [Neumetik MIDI](vendor/neumetik-midi) (MIT): every instrument synthesized, no SoundFont or samples. It renders
+on a thread of its own, about 37 ms ahead, which adds that much to the MIDI's delay; a device plugged in takes over and the
+synthesizer stops its notes. `--synth none` leaves it out. It is built with `make SYNTH=1` (Rust; `scripts/build-linux.sh` does);
+a build without it is as before. Its level is not yet set by ear, and it has not run on a unit.
 
 `FILE.conf` is a DOSBox configuration. Start from `config/r36s.conf` and add:
 
@@ -80,12 +86,37 @@ exit
 
 On the R36S's pad: D-pad arrows, A Enter, B Esc, X Backspace, Y Tab, L1 Alt, L2 Shift, R2 Ctrl, Fn F1, R1 with the D-pad Page up
 and down, Home and End; the left stick is the mouse, Select and L3 its left button, Start its right. **R3 opens an on-screen
-keyboard.** **L1+R1 opens a menu**: Keymap, Send F10 to the program, On-screen keyboard, Resume. **Select and Start held two
-seconds leave.**
+keyboard.** **L1+R1 opens a menu**: Keymap, Send F10 to the program, On-screen keyboard, Resume. **L1+R2 sends `]`**, which
+ansiapps' programs take as "show what the small screen hides". **Select and Start held two seconds leave.**
 
 The Keymap page changes what the D-pad, A, B, X, Y, Select and Start send, for the program that is running. Set `MIDIDOS_KEYMAPS`
-to a folder to keep them; each program gets a text file there that names it by its path. `MIDIDOS_PAD_MAP` names a file of
-`button = key` lines that replace the defaults.
+to a folder to keep them; each program gets a text file there that names it by its path.
+
+### A program's own keymap
+
+A program can ship the buttons it wants in a file named `r3i6nos-pad.txt` in its folder. Pockette hands that file to mididos for
+whatever runs from the folder; by hand, `MIDIDOS_PAD_MAP` names it. It is plain text, one button a line:
+
+```
+# My program: A plays, B stops, Select opens Settings
+a = space
+b = esc
+select = f2
+start = enter
+x = osk
+```
+
+- **Buttons:** `a b x y l1 r1 l2 r2 up down left right select start l3 r3 fn`.
+- **What a button sends:** a key, `mouse-left`, `mouse-right`, `mouse-middle`, `osk` (the on-screen keyboard), `increase` (what R1
+  does: the D-pad sends Page up, Page down, Home and End, and the pointer moves faster) or `none`. Keys: `a`-`z`, `0`-`9`, `f1`-`f12`,
+  `esc enter space tab backspace up down left right home end pgup pgdn insert delete lshift lctrl lalt minus equals comma period
+  slash backslash semicolon quote lbracket rbracket grave`.
+- Case and spaces do not matter, `#` starts a comment, a button left out keeps its default, and a line that cannot be read is
+  skipped and logged.
+- It is one map for the whole program, not one per screen: a program that wants different buttons on different screens reads the
+  keys it gets.
+- The chords stay as they are whatever the file says: L1+R1 the menu, L1+R2 `]`, Select and Start held to leave.
+- A person's own changes on the Keymap page come on top of the file, button by button, and can be undone back to it.
 
 Long file names work for DOS programs that ask for them (INT 21h AH=71h), in folders mounted from the computer.
 
@@ -100,9 +131,10 @@ version) and:
 | `AH_DEVICE` | `r36s`, or `unknown` | `r36s` |
 | `AH_CYCLES` | the DOSBox cycles; `0` when not a fixed number | `8000` |
 | `AH_MEMORY` | megabytes | `16` |
-| `AH_SOUND` | the sound there is: `gus,sb16,opl,speaker,lpt,midi` (`midi` only when a MIDI device was there at the start) | `gus,sb16,opl,speaker,lpt` |
+| `AH_SOUND` | the sound there is: `gus,sb16,opl,speaker,lpt,midi` (`midi` when the built-in synthesizer is on or a MIDI device was there at the start) | `gus,sb16,opl,speaker,lpt` |
 | `AH_INPUT` | `pad,touch,mouse,keyboard` | `pad,mouse,keyboard` |
 | `AH_LFN` | `1`: long file name calls work | `1` |
+| `AH_MIDIIN` | `1` when a MIDI device that plays was there at the start: what it plays reaches the MPU-401 (330h, UART mode, IRQ 9); else `0` | `0` |
 | `AH_MIXER` | `0` when there is nothing to spare for mixing sound in software (an R36S at up to 8000 cycles), else `auto` | `0` |
 | `AH_CELLS` | the cell screen (below): `64x24` on an R36S, else `80x30` | `64x24` |
 | `AH_RATE` | `auto`; left out when `AH_MIXER` is `0` | |
@@ -133,8 +165,8 @@ What the R36S has, and whether it is used. **Only the comparison with DOSBox Sta
 
 | Considered | State | Why |
 |---|---|---|
-| Real-time priority | used under Pockette | its launcher sets `SCHED_FIFO` on SDL's sound thread only; never the emulation thread |
-| More cores | partly used | DOSBox Pure emulates on one thread; the host draws and queues sound on another. To try: pinning, measured per thread first |
+| Real-time priority | used under Pockette | its launcher sets `SCHED_FIFO` on SDL's sound thread only; never the emulation thread. The built-in synthesizer's thread runs at normal priority: to try only if `--stats` shows it late |
+| More cores | partly used | DOSBox Pure emulates on one thread; the host draws and queues sound on another; the built-in synthesizer renders on a third, so the emulation thread only adds its samples. To try: pinning, measured per thread first. The synthesizer's cost on a unit is not measured (`--stats` lists its thread, `mididos-synth`) |
 | The CPU's instructions | used | `-mcpu=cortex-a35` and the ARM64 recompiler; never `-march=native` |
 | GPU | used | SDL2's OpenGL ES renderer; only changed rows are uploaded. To try: the palette lookup in a shader |
 | Video decoder, 2D engine | not used | nothing to decode; the mainline kernel has no RGA |

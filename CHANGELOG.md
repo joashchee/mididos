@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A built-in General MIDI synthesizer** in the Linux host (on the R36S once Pockette builds it so): what a DOS program sends to MIDI plays with nothing plugged in
+  (Neumetik MIDI, every instrument synthesized, no SoundFont). A USB MIDI device plugged in takes over. `--synth none` leaves it
+  out; built with `make SYNTH=1`. Tested in a container and on a Mac; not heard on a unit, and its level is not yet set by ear.
+- A DOS program is told whether MIDI input is there: `AH_MIDIIN` (`1` when a device that plays was there at the start).
+- **L1+R2 sends `]`**, which ansiapps' programs take as "show what the small screen hides".
+- The README says how a program ships its own pad keymap (`r3i6nos-pad.txt` in its folder).
 - **The Mac app's mouse is direct**: the DOS pointer follows the Mac's over the picture, where the Mac's own pointer is hidden.
 - iPad and iPhone: the core is now told to read the mouse as a mouse, so that a drag moves the pointer (its own choice there
   was a touchpad mode that read nothing the app sends). Not run on a device.

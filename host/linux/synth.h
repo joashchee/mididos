@@ -1,0 +1,40 @@
+/* The built-in General MIDI synthesizer (Neumetik MIDI, host/synth): what a DOS program sends to MIDI plays here while no MIDI
+ * device takes it. Its own thread renders a little ahead into a ring, and the sound path adds the ring to what the core makes,
+ * so the emulation thread only adds samples. Built with MIDIDOS_SYNTH (make SYNTH=1); without it every call does nothing.
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#ifndef MIDIDOS_SYNTH_H
+#define MIDIDOS_SYNTH_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+/* 1 when this build has the synthesizer */
+int mm_synth_built(void);
+
+/* Starts the thread at `rate` frames a second. 0 when not built in or it could not start. */
+int mm_synth_start(unsigned rate);
+
+/* MIDI bytes, from any thread; a message may come over many calls. Bytes taken before mm_synth_start are kept for it. */
+void mm_synth_take(const uint8_t *data, size_t n);
+
+/* A MIDI device took over: every note stops (the reverb fades). */
+void mm_synth_quiet(void);
+
+/* The sound path: adds the next `frames` stereo frames (interleaved, 16-bit) to `pcm`, clipping at full scale. */
+void mm_synth_mix(int16_t *pcm, size_t frames);
+
+/* Ends the thread. */
+void mm_synth_stop(void);
+
+struct mm_synth_stats {
+	unsigned long bytes;          /* MIDI bytes taken */
+	unsigned long frames;         /* frames mixed */
+	unsigned long short_frames;   /* frames the ring did not have when asked: the thread was late */
+	unsigned long clipped;        /* samples clipped when mixed */
+	int loudest;                  /* the synthesizer's loudest sample, 0 to 32767 */
+	unsigned ahead;               /* the frames it renders ahead */
+	double cpu_s;                 /* its thread's processor time */
+};
+void mm_synth_stats_get(struct mm_synth_stats *out);
+
+#endif

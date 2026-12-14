@@ -18,3 +18,4 @@ jobs:
       - run: tests/test_midi.sh
       - run: tests/test_report.sh
       - run: tests/test_linux.sh
+      - run: tests/test_synth.sh

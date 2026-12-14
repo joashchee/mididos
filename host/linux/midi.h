@@ -30,11 +30,15 @@ void mm_midi_stats_get(struct mm_midi_stats *out);
  * device now (MM_MIDI_OUT, MM_MIDI_IN; 0 is waiting for one), and `opened` names it, or says why a named one did not open. */
 int mm_midi_open(const char *device, int *there, char *opened, size_t size, void (*say)(const char *));
 
+/* What takes the bytes while no device does (the built-in synthesizer), from the sending thread; `quiet` is called once when a
+ * device takes over again. Set before mm_midi_open. */
+void mm_midi_set_fallback(void (*take)(const uint8_t *data, size_t n), void (*quiet)(void));
+
 /* Sends what is queued, then closes. Returns how many bytes were lost (queue full, or the device failing). */
 unsigned long mm_midi_close(void);
 
 /* Queues a byte to send. Never waits for the device. 0 when MIDI is not running or the queue is full.
- * With no device plugged in the byte goes nowhere. */
+ * With no device plugged in the byte goes to the fallback, or nowhere. */
 int mm_midi_put(uint8_t byte);
 
 /* Takes the next byte that arrived. Never waits. 0 when there is none. */

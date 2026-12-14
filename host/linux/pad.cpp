@@ -5,6 +5,7 @@
  *  The pad is read raw, by the button and axis numbers of the unit. Select and Start held for two seconds leave.
  *    - R3 opens an on-screen keyboard over the picture (osk.h);
  *    - L1 + R1 opens a menu over the picture (Keymap, Send F10, On-screen keyboard, Resume);
+ *    - L1 + R2 sends `]`, which every ansiapps R36S program takes as "show what the 64x24 layout hides" (the shared mapping);
  *    - the Keymap page changes what the buttons send, for the program that is running, and keeps it in a file that names that
  *      program by the host path of its executable (keymap.h).
  *
@@ -488,6 +489,19 @@ void button(const int number, const bool down)
 				pad.ui       = Ui::Menu;
 				pad.menu_row = 0;
 				redraw();
+			}
+			return;
+		}
+		// L1 and R2 together send `]` (ansiapps' "show what the layout hides"), instead of Alt and Ctrl; nothing while a menu shows
+		if ((number == L1 && pad.held[R2]) || (number == R2 && pad.held[L1])) {
+			const int other = number == L1 ? R2 : L1;
+			if (pad.sent[other].kind == Action::Key) {
+				mm_key(pad.sent[other].key, false);
+				pad.sent[other] = {};
+			}
+			pad.sent[number] = {};
+			if (!ui_active()) {
+				tap(KBD_rightbracket);
 			}
 			return;
 		}

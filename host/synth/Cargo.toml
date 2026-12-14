@@ -1,0 +1,22 @@
+# The built-in General MIDI synthesizer of the Linux host: Neumetik MIDI (MIT, vendor/neumetik-midi) behind a few C calls.
+# Built only with `make SYNTH=1`.
+[package]
+name = "mididos-synth"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "lib.rs"
+
+[dependencies]
+# the music-as-text readers are left out: only the synthesizer is used
+neumetik-midi = { path = "../../vendor/neumetik-midi", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

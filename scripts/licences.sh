@@ -33,6 +33,13 @@ title "GNU General Public License, version 2"
 cat "$REPO/LICENSE"
 title "ANSIapps Mono, the font of the cell screen (MIT)"
 cat "$REPO/core/font/LICENSE-MIT"
+title "Neumetik MIDI, the built-in synthesizer (MIT)"
+cat "$REPO/vendor/neumetik-midi/LICENSE"
+title "Inside Neumetik MIDI: the music-as-text readers (not used by mididos, in its source)"
+printf 'sakuramml-rust: Copyright (c) 2022 kujirahand, MIT.\nSiON: Copyright (c) 2008-2016 keim, MIT.\nFlMML on HTML5 (BSD-3-Clause):\n'
+sed -n '/Copyright (c) 2015, argentum384/,/POSSIBILITY OF SUCH DAMAGE/p' "$REPO/vendor/neumetik-midi/src/text/flmml.rs" | sed 's,^// \{0\,1\},,'
+title "The Rust standard library, in the built-in synthesizer (MIT or Apache-2.0; used under MIT)"
+printf 'Copyright (c) The Rust Project Contributors. Permission is hereby granted, free of charge, to any person obtaining a copy of\nthis software, under the terms of the MIT licence, whose text is the same as Neumetik MIDI'"'"'s above but for the holder.\n'
 title "DOSBox: authors"
 cat "$SRC/DOSBOX-AUTHORS"
 title "DOSBox: thanks"

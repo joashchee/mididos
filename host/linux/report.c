@@ -17,8 +17,8 @@ struct given {
 	int gus, speaker, lpt;
 };
 
-#define N_KEYS 9
-struct report { char key[N_KEYS + 1][12], value[N_KEYS + 1][64]; int n; };
+#define N_KEYS 16      /* room for every key HOST.md names (11 now) */
+struct report { char key[N_KEYS][12], value[N_KEYS][64]; int n; };
 
 static char *trim(char *s)
 {
@@ -84,6 +84,7 @@ static int read_given(const char *conf, struct given *g)
 
 static void say_key(struct report *r, const char *key, const char *fmt, const char *value)
 {
+	if (r->n >= N_KEYS) return;
 	snprintf(r->key[r->n], sizeof r->key[0], "%s", key);
 	snprintf(r->value[r->n], sizeof r->value[0], fmt, value);
 	r->n++;
@@ -104,7 +105,8 @@ void mm_cells(const struct mm_machine *m, unsigned *cols, unsigned *rows)
 	*rows = small ? 24 : 30;
 }
 
-static void decide(const struct mm_machine *m, const struct given *g, struct report *r)
+/* `midi`: the MPU-401 is joined to the host's MIDI (gives_midi) */
+static void decide(const struct mm_machine *m, const struct given *g, int midi, struct report *r)
 {
 	const int r36s = is_r36s(m);
 	char number[24], sound[64] = "", input[64] = "";
@@ -132,6 +134,7 @@ static void decide(const struct mm_machine *m, const struct given *g, struct rep
 	add_to_list(input, sizeof input, 1, "keyboard");
 	say_key(r, "input", "%s", input);
 	say_key(r, "lfn", "%s", "1");
+	say_key(r, "midiin", "%s", midi && m->midi_in ? "1" : "0");
 	unsigned cols, rows;
 	mm_cells(m, &cols, &rows);
 	snprintf(number, sizeof number, "%ux%u", cols, rows);
@@ -243,7 +246,7 @@ int mm_report(const struct mm_machine *m, const char *conf, const char *out, con
 	if (!read_given(conf, &g)) return 0;
 	const int midi = gives_midi(m, &g);
 	if (midi) snprintf(g.mididevice, sizeof g.mididevice, "default");
-	decide(m, &g, &r);
+	decide(m, &g, midi, &r);
 	if (!copy_with(conf, out, &r, midi ? &g : NULL)) return 0;
 	if (text) write_text(m, text, &r);
 	return 1;

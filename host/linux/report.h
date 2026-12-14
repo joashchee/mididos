@@ -13,6 +13,7 @@ struct mm_machine {
 	int cores, mhz;          /* 0 when not known */
 	int pad, touch;          /* there is a gamepad, a touch screen */
 	int midi;                /* a MIDI output is there now */
+	int midi_in;             /* a MIDI input is there now: what it plays reaches the MPU-401 when MIDI is on */
 	int midi_port;           /* MIDI is on: a device may be there now or be plugged in later */
 };
 

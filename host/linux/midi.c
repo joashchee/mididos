@@ -124,16 +124,34 @@ static uint8_t in_queue[MM_MIDI_IN_QUEUE];
 static unsigned long in_stamp[MM_MIDI_IN_QUEUE];     /* when each byte arrived */
 static size_t in_head, in_held;
 
+static void (*fallback)(const uint8_t *data, size_t n);
+static void (*fallback_quiet)(void);
+static int fell_back;              /* the fallback had bytes since a device last took them; only the sending thread uses it */
+
+void mm_midi_set_fallback(void (*take)(const uint8_t *data, size_t n), void (*quiet)(void))
+{
+	fallback = take;
+	fallback_quiet = quiet;
+}
+
 static long send_to_open_device(void *unused, const uint8_t *data, size_t n)
 {
 	(void)unused;
 	pthread_mutex_lock(&dev_lock);
-	long took = (long)n;           /* with nothing plugged in, what is sent goes nowhere */
-	if ((dev_open & MM_MIDI_OUT) && !dev_failed) {
+	long took = (long)n;           /* with nothing plugged in, what is sent goes to the fallback, or nowhere */
+	const int to_device = (dev_open & MM_MIDI_OUT) && !dev_failed;
+	if (to_device) {
 		took = dev->send(dev_ctx, data, n);
 		if (took <= 0) dev_failed = 1;
 	}
 	pthread_mutex_unlock(&dev_lock);
+	if (to_device && fell_back) {
+		if (fallback_quiet) fallback_quiet();
+		fell_back = 0;
+	} else if (!to_device && fallback) {
+		fallback(data, n);
+		fell_back = 1;
+	}
 	return took;
 }
 

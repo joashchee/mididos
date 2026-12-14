@@ -1,4 +1,5 @@
-# The Linux host and the core. A cross build (Pockette's Buildroot package) passes CXX, CC, STRIP, PKG_CONFIG, CPUFLAGS and CORE_SRC.
+# The Linux host and the core. A cross build (Pockette's Buildroot package) passes CXX, CC, STRIP, PKG_CONFIG, CPUFLAGS and CORE_SRC,
+# and for the built-in synthesizer SYNTH=1, CARGO and RUST_TARGET (aarch64-unknown-linux-gnu).
 #   make CORE_SRC=build/dosbox-pure          (scripts/fetch-core.sh unpacks it there)
 #   make install DESTDIR=/somewhere
 include core/PIN
@@ -12,10 +13,20 @@ PKG_CONFIG ?= pkg-config
 # the R36S's four Cortex-A35 cores; never -march=native or -mcpu=native (an illegal instruction on the unit)
 CPUFLAGS   ?= -mcpu=cortex-a35
 ALSA       ?= 1
+# the built-in General MIDI synthesizer (host/synth, Rust): SYNTH=1 builds it, with CARGO for RUST_TARGET (empty: this machine)
+SYNTH      ?= 0
+CARGO      ?= cargo
+RUST_TARGET ?=
+RUSTFLAGS_CPU ?= -C target-cpu=cortex-a35
 
 HOST_CFLAGS := -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) -I$(CORE_SRC)/libretro-common/include \
 	-DMIDIDOS_VERSION='"$(VERSION)"' -DMIDIDOS_CORE_PIN='"$(DBP_VERSION) at $(shell echo $(DBP_COMMIT) | cut -c1-10)"' $(shell $(PKG_CONFIG) --cflags sdl2)
 HOST_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2) -ldl -pthread
+SYNTH_LIB  := $(OUT)/synth/$(if $(RUST_TARGET),$(RUST_TARGET)/)release/libmididos_synth.a
+ifeq ($(SYNTH),1)
+HOST_CFLAGS += -DMIDIDOS_SYNTH
+HOST_LIBS   := $(SYNTH_LIB) $(HOST_LIBS) -lm
+endif
 ifeq ($(ALSA),1)
 HOST_CFLAGS += -DMIDIDOS_ALSA $(shell $(PKG_CONFIG) --cflags alsa)
 HOST_LIBS   += $(shell $(PKG_CONFIG) --libs alsa)
@@ -28,10 +39,25 @@ core: $(OUT)/dosbox_pure_libretro.so
 
 HOST_HEADERS := host/linux/pad.h host/linux/keyboard.h host/linux/keymap.h host/linux/osk.h
 
-$(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o $(OUT)/report.o $(OUT)/midi.o $(OUT)/perf.o
-	$(CXX) $(CPUFLAGS) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(HOST_LIBS)
+$(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o $(OUT)/report.o $(OUT)/midi.o $(OUT)/perf.o $(OUT)/synth.o $(if $(filter 1,$(SYNTH)),$(SYNTH_LIB))
+	$(CXX) $(CPUFLAGS) $(CFLAGS) -o $@ $(filter %.o,$^) $(LDFLAGS) $(HOST_LIBS)
 
-$(OUT)/mididos.o: host/linux/mididos.c host/linux/pad.h host/linux/report.h host/linux/midi.h host/linux/perf.h VERSION core/PIN
+# objects that change with SYNTH are made again when it does
+$(OUT)/.synth-$(SYNTH):
+	mkdir -p $(OUT)
+	rm -f $(OUT)/.synth-*
+	touch $@
+
+$(OUT)/synth.o: host/linux/synth.c host/linux/synth.h $(OUT)/.synth-$(SYNTH)
+	mkdir -p $(OUT)
+	$(CC) $(HOST_CFLAGS) -pthread $(CFLAGS) -c -o $@ $<
+
+# Neumetik MIDI and its C calls, offline: they need nothing from the network
+$(SYNTH_LIB): host/synth/Cargo.toml host/synth/Cargo.lock host/synth/lib.rs vendor/neumetik-midi/Cargo.toml $(shell find vendor/neumetik-midi/src -name '*.rs' 2>/dev/null)
+	CARGO_TARGET_DIR=$(abspath $(OUT)/synth) RUSTFLAGS="$(RUSTFLAGS_CPU)" $(CARGO) build --release --offline --locked \
+		--manifest-path host/synth/Cargo.toml $(if $(RUST_TARGET),--target $(RUST_TARGET))
+
+$(OUT)/mididos.o: host/linux/mididos.c host/linux/pad.h host/linux/report.h host/linux/midi.h host/linux/perf.h host/linux/synth.h $(OUT)/.synth-$(SYNTH) VERSION core/PIN
 	mkdir -p $(OUT)
 	$(CC) $(HOST_CFLAGS) $(CFLAGS) -c -o $@ $<
 
@@ -66,7 +92,7 @@ $(OUT)/dosbox_pure_libretro.so: core/prepare.sh core/keyb2joypad-empty.cpp core/
 	cp $(CORE_SRC)/dosbox_pure_libretro.so $@
 
 # the licences and notices every distributed copy carries
-$(OUT)/LICENCES.txt: scripts/licences.sh NOTICE LICENSE VERSION core/PIN | core
+$(OUT)/LICENCES.txt: scripts/licences.sh NOTICE LICENSE VERSION core/PIN vendor/neumetik-midi/LICENSE | core
 	sh scripts/licences.sh $(CORE_SRC) > $@.new && mv $@.new $@
 
 install: all

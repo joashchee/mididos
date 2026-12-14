@@ -53,7 +53,7 @@ int main(int argc, char **argv)
 	check("the variables come first in [autoexec]", has(o, "[autoexec]\n@set ANSIHOST=1\n@set AH_HOST=mididos 9.9\n@set AH_DEVICE=r36s\n"));
 	check("the machine the configuration gives", has(o, "@set AH_CYCLES=8000\n@set AH_MEMORY=16\n@set AH_SOUND=gus,sb16,opl,speaker,lpt\n"));
 	check("the pad, long file names, and no software mixer at 8000 cycles",
-	      has(o, "@set AH_INPUT=pad,mouse,keyboard\n@set AH_LFN=1\n@set AH_CELLS=64x24\n@set AH_MIXER=0\n@echo off\nmount c \"/x\"\nexit\n"));
+	      has(o, "@set AH_INPUT=pad,mouse,keyboard\n@set AH_LFN=1\n@set AH_MIDIIN=0\n@set AH_CELLS=64x24\n@set AH_MIXER=0\n@echo off\nmount c \"/x\"\nexit\n"));
 	check("no rate where there is no mixer", !has(o, "AH_RATE"));
 	const char *t = slurp(text);
 	check("the same as a text file, with what else was found",
@@ -87,9 +87,23 @@ int main(int argc, char **argv)
 	o = slurp(out);
 	check("a device plugged into the R36S turns MIDI on and is said", has(o, "AH_SOUND=gus,sb16,opl,speaker,lpt,midi\n") && has(o, "midiconfig = frontend\n[autoexec]\n"));
 
+	check("an output alone is no MIDI input", has(o, "AH_MIDIIN=0\n"));
+	plugged.midi_in = 1;
+	put(conf, whole);
+	mm_report(&plugged, conf, out, NULL);
+	check("a device that plays into DOS is said", has(slurp(out), "AH_MIDIIN=1\n"));
+	struct mm_machine keyboard_only = r36s;
+	keyboard_only.midi_in = keyboard_only.midi_port = 1;
+	put(conf, whole);
+	mm_report(&keyboard_only, conf, out, text);
+	o = slurp(out);
+	check("an input with no output: MIDI in, but no MIDI to play to", has(o, "AH_MIDIIN=1\n") && has(o, "AH_SOUND=gus,sb16,opl,speaker,lpt\n")
+	      && has(slurp(text), "midiin=1\n"));
+
 	put(conf, "[midi]\nmididevice = default\nmidiconfig = MY.SF2\n[autoexec]\n");
 	mm_report(&plugged, conf, out, NULL);
-	check("a SoundFont the configuration chose is left alone", !has(slurp(out), "frontend"));
+	o = slurp(out);
+	check("a SoundFont the configuration chose is left alone, and gets no input", !has(o, "frontend") && has(o, "AH_MIDIIN=0\n"));
 
 	put(conf, "[midi]\nmpu401 = uart\n");
 	mm_report(&plugged, conf, out, NULL);
