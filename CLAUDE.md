@@ -14,6 +14,10 @@ GPL-2.0-or-later.
   the core gets its licence checked and recorded.
 - **Publisher Scoreless Music** (MIDI DOS is a Scoreless Music release), bundle identifier `com.scorelessmusic.mididos` on macOS and iOS/iPadOS. All Apple signing and notarization is by Scoreless Music,
   on the maintainer's Mac, never on CI. "Build the macOS app" means the `.app` only.
+- **Audio fidelity is a prime priority** (the maintainer, 2026-12-16): sound and MIDI play clean on every platform and every output
+  (speaker, headphones, USB) before anything else is tuned; a click, crackle, stutter or dropout is a bug, to be traced to its cause
+  (ours, the core's or the system's). On the R36S, USB sound plays clean only with Pockette's USB audio hold (the USB interrupt on its own
+  core, that core kept out of deep sleep, the clock held; Pockette's `docs/R36S-AUDIO.md`, "USB audio").
 - **R36S:** genuine RK3326 boards only. Build for the Cortex-A35, **never `-march=native`**. Real-time priority for the sound
   thread only, never a thread that can spin. The speaker plays the left channel only, so sound goes through the system's
   default ALSA device (which mixes to mono), never `hw:0,0`. `docs/R36S.md` has the facts used.
