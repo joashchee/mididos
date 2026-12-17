@@ -12,6 +12,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 | [GSPLAY](#gsplay) | 1.0 | MIDI file player | Works | a computer | MPU-401 (UART); Sound Blaster MIDI port |
 | [Composer's Work Bench](#cwb) | 1.35 (shareware, 1992) | MIDI notator and sequencer | Works | a computer | MPU-401 (it asks for one; its mode was not determined) |
 | [BeatMaster](#beatmaster) | 2.1 (shareware, 1998) | MIDI sequencer | Works | a computer | MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which mididos does in UART mode only) |
+| [Cakewalk (for DOS)](#cakewalk5) | 5.00 (1994) | MIDI sequencer | Works | a computer | MPU-401 in UART mode (it gives FFh then 3Fh), with its shipped MPU401.DRV as MIDIPORT.DRV, port 330h, IRQ 2 |
 | [QSEQ](#qseq) | 1.3b (demo, 1997) | MIDI sequencer (Sound Blaster MIDI port) | Works | a computer | Sound Blaster MIDI port in UART mode (DSP 35h), with the BLASTER settings DOSBox sets |
 | [MIDI Data Filer (MDF)](#mdf) | 3.1 (shareware, 1993) | SysEx dump sender and receiver | Works | a computer | MPU-401, put into UART mode by the program (commands FFh, 3Fh) |
 | [GetIt!](#getit) | 3.0 (shareware, 1988) | SysEx librarian, MIDI monitor and small sequencer | Works | a computer | MPU-401 in intelligent mode (it never switches to UART): commands FFh, then 97h (EXCLUSIVE TO HOST : ON) |
@@ -59,6 +60,17 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 - **Not tried:** hearing it; a real R36S; SysEx; MIDI thru; the Sound Blaster FM synth mode; saving (the demo cannot); the recorded notes checked one by one; MIDI clock and start/stop.
 - **Settings to change:** the pad has no Space or Ctrl-Enter by default: ship or use a keymap, for example a = space and x = enter (r3i6nos-pad.txt in its folder) and hold R2 (Ctrl) with X for Ctrl-Enter; a USB keyboard needs nothing.
 - **Notes:** one sound underrun in the second, shorter container run (dummy sound output): not repeated; to judge on a unit.
+
+<a id="cakewalk5"></a>
+## Cakewalk (for DOS) 5.00 (1994)
+
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + patches (not released yet); this program needs only what 0.3.0 has, 2026-12-17.
+- **Kind:** MIDI sequencer. **Licence:** commercial (an old copy from an abandonware archive); not provided here. **Source of the tested copy:** winworldpc.com, 'Cakewalk 5.00 for DOS (1994) (5.25-360k)', two floppy images (SHA-256 `faae1939b0638227db30c6d7e2db1379ddf8f2b3c6a53f26fbe69b8d89d0353c`).
+- **Interface it used:** MPU-401 in UART mode (it gives FFh then 3Fh), with its shipped MPU401.DRV as MIDIPORT.DRV, port 330h, IRQ 2.
+- **What was tried:** Started from the demo song (`cakewalk demo.wrk`) with the shipped settings and drew its screen; played it with Space (290 notes, MIDI Start, and MIDI clock throughout reached the output; the position and clock ran); recorded from MIDI in (select an empty track, R, three notes sent in, Space, answer the Keep take? question with Y): the track gained the three events; stop sent MIDI Stop and all-notes-off.
+- **Not tried:** hearing it; a real R36S; the installer SETUP.COM (the files were unpacked with Microsoft's EXPAND from the floppies instead); editing, sync, loops, saving; the other drivers; longer sessions.
+- **Settings to change:** none: the shipped MPU-401 settings work; the pad needs Space (play), R (record) and Y/N: a USB keyboard, or buttons mapped to those keys.
+- **Notes:** the disk images were unpacked on a computer with 7-Zip and then `expand -r *.*_ dir` inside mididos; files take the names the installer gives them (.EX_ to .EXE, .DR_ to .DRV and so on).
 
 <a id="qseq"></a>
 ## QSEQ 1.3b (demo, 1997)
