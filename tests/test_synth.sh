@@ -9,6 +9,10 @@ CARGO_TARGET_DIR="$T" cargo test --release --offline --locked --quiet --manifest
 CARGO_TARGET_DIR="$T" cargo build --release --offline --locked --quiet --manifest-path "$REPO/host/synth/Cargo.toml"
 "$CC" -std=gnu11 -O1 -Wall -Wextra -Werror -pthread -DMIDIDOS_SYNTH -I"$REPO/host/linux" -o "$T/test_synth" \
   "$HERE/synth/test_synth.c" "$REPO/host/linux/synth.c" "$T/release/libmididos_synth.a" -lm
+# What a General MIDI sequencer expects of a synthesizer (tests/synth/test_gm.c), on the built-in instruments: a FAIL is a finding.
+"$CC" -std=gnu11 -O1 -Wall -Wextra -Werror -o "$T/test_gm" "$HERE/synth/test_gm.c" "$T/release/libmididos_synth.a" -lm -lpthread -ldl
+"$T/test_gm" > "$T/gm.txt" || { grep '^FAIL' "$T/gm.txt"; gm_failed=1; }
+grep -c '^ok' "$T/gm.txt" | sed 's/^/GM conformance: ok /'
 rc=0
 again() { "$T/test_synth" "$@" > "$T/out" || rc=1; grep -v '^ok   \(built\|starts\|a note sent\|silent\|and is added\|quiet\|the figures\)' "$T/out" || true; }
 "$T/test_synth" || rc=1
