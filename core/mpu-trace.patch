@@ -1,0 +1,23 @@
+--- a/src/hardware/mpu401.cpp
++++ b/src/hardware/mpu401.cpp
+@@ -21,6 +21,8 @@
+ #include "dosbox.h"
+ #include "inout.h"
+ #include "pic.h"
++#include <stdio.h>
++#include <stdlib.h>
+ #include "setup.h"
+ #include "cpu.h"
+ #include "support.h"
+@@ -139,6 +141,11 @@
+ }
+ 
+ static void MPU401_WriteCommand(Bitu /*port*/,Bitu val,Bitu /*iolen*/) {
++	{ // mididos: with MIDIDOS_TRACE_MPU set, every command a program gives the MPU-401 is said on stderr (for finding what a program needs)
++		static int trace = -1;
++		if (trace < 0) trace = getenv("MIDIDOS_TRACE_MPU") != NULL;
++		if (trace) fprintf(stderr, "mididos: MPU-401 command %02X (%s mode)\n", (unsigned)val, mpu.mode==M_UART ? "UART" : "intelligent");
++	}
+ 	if (mpu.mode==M_UART && val!=0xff) return;
+ 	if (mpu.state.reset) {
+ 		if (mpu.state.cmd_pending || val!=0xff) {
