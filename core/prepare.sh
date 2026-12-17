@@ -21,6 +21,8 @@ grep -q mididos_rep_elements "$SRC/src/cpu/core_dynrec/operators.h" || patch -p1
 grep -q 'mididos: a .conf whose autoexec' "$SRC/dosbox_pure_libretro.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/first-exit.patch"
 # the frontend's MIDI input reaches the DOS program through the MPU-401 (core/midi-in.patch)
 grep -q 'mididos: MIDI in' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/midi-in.patch"
+# the Sound Blaster's MIDI UART mode (DSP 34h-37h): bytes out and in, with its interrupt (core/sb-midi-uart.patch)
+grep -q 'mididos_sb_uart' "$SRC/src/hardware/sblaster.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/sb-midi-uart.patch"
 # on a Mac with Apple silicon the recompiler uses MAP_JIT memory, so it runs under the hardened runtime (core/mac-jit.patch)
 grep -q 'mididos: MAP_JIT' "$SRC/src/cpu/dyn_cache.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mac-jit.patch"
 # the cell screen (INT 2Fh AX=E1xxh): our source and its glyph tables beside the core's, and the call to it (core/cells.patch)

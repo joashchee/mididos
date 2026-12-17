@@ -67,6 +67,14 @@ rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$
 chk "a note played into the MIDI input reaches a DOS program" "[ $rc = 0 ] && od -An -v -tx1 '$T/midiin/MIDIIN.BIN' | tr -d ' \n' | grep -q 903c64"
 chk "the report counts the MIDI bytes that came in, and the timeline has rows and the REP count" "grep -q '^  in: 3 bytes' '$T/stats-in/run.txt' && [ \$(wc -l < '$T/stats-in/timeline.tsv') -gt 3 ] && grep -q 'repeated string elements charged' '$T/stats-in/run.txt'"
 
+# the Sound Blaster's MIDI UART mode (DSP 35h): bytes written to the DSP reach MIDI out, and MIDI that arrives is read from the DSP by its
+# interrupt; the program echoes three bytes it reads (SBUART.COM, tests/midi/sbuart.py)
+mkdir -p "$T/sbuart"; python3 "$REPO/tests/midi/sbuart.py" "$T/sbuart"
+conf sbuart SBUART.COM > "$T/sbuart.conf"
+rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_MIDI_FILE=/t/sbuart.bin -e MIDIDOS_MIDI_IN_FILE=/tmp/keys mididos-build \
+  sh -c "mkfifo /tmp/keys; (sleep 8; printf '\\221\\100\\120') > /tmp/keys & SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/sbuart.conf" > "$T/log" 2>&1 || rc=$?
+chk "the Sound Blaster's MIDI UART mode: bytes written to the DSP reach MIDI out, and MIDI in is read from it" "[ $rc = 0 ] && od -An -v -tx1 '$T/sbuart.bin' | tr -d ' \n' | grep -q '^903c64914050'"
+
 # the pad alone: the on-screen keyboard types at the prompt, and a running program gets its own keymap (screenshots in build/test/shots)
 mkdir -p "$T/typed" "$T/keys" "$T/km" "$T/shots"
 python3 "$REPO/tests/pad-scripts.py" type > "$T/type.txt"; python3 "$REPO/tests/pad-scripts.py" keymap > "$T/keymap.txt"

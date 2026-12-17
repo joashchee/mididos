@@ -1,0 +1,90 @@
+--- a/src/hardware/sblaster.cpp
++++ b/src/hardware/sblaster.cpp
+@@ -30,6 +30,8 @@
+ #include "setup.h"
+ #include "support.h"
+ #include "shell.h"
++#include "timer.h"
++#include "../../libretro-common/include/libretro.h"
+ using namespace std;
+ 
+ void MIDI_RawOutByte(Bit8u data);
+@@ -272,6 +274,24 @@
+ 	}
+ }
+ 
++// mididos: the Sound Blaster's MIDI UART mode (DSP commands 34h-37h). In it every byte written to the DSP goes straight to MIDI out and every
++// MIDI byte that arrives is read from the DSP (with an interrupt in modes 35h and 37h). A DSP reset leaves it. (The 30h and 31h polling
++// input commands stay unimplemented.) The MPU-401 and this share the frontend's MIDI input: while this one listens, the MPU's tick leaves it alone.
++bool mididos_sb_uart;
++static bool sb_uart_irq;
++bool DBP_GetRetroMidiInterface(retro_midi_interface* res);
++static retro_midi_interface sb_midi_in;
++static bool sb_tick_added;
++static void DSP_AddData(Bit8u val);
++static void SB_UartTick(void) {
++	if (!mididos_sb_uart || !sb_midi_in.read || !sb_midi_in.input_enabled || !sb_midi_in.input_enabled()) return;
++	Bit8u data;
++	for (int n=0; n<4 && sb.dsp.out.used<DSP_BUFSIZE-1 && sb_midi_in.read(&data); n++) {
++		DSP_AddData(data);
++		if (sb_uart_irq) SB_RaiseIRQ(SB_IRQ_8);
++	}
++}
++
+ static INLINE void DSP_FlushData(void) {
+ 	sb.dsp.out.used=0;
+ 	sb.dsp.out.pos=0;
+@@ -792,6 +812,7 @@
+ 
+ static void DSP_Reset(void) {
+ 	LOG(LOG_SB,LOG_ERROR)("DSP:Reset");
++	mididos_sb_uart = false;
+ 	PIC_DeActivateIRQ(sb.hw.irq);
+ 
+ 	DSP_ChangeMode(MODE_NONE);
+@@ -1114,7 +1135,10 @@
+ 		break;
+ 	case 0x34: case 0x35: case 0x36: case 0x37:
+ 		DSP_SB2_ABOVE;
+-		LOG(LOG_SB,LOG_ERROR)("DSP:Unimplemented MIDI UART command %2X",sb.dsp.cmd);
++		if (sb.midi) { // mididos: MIDI UART mode
++			mididos_sb_uart = true;
++			sb_uart_irq = (sb.dsp.cmd & 1) != 0;
++		}
+ 		break;
+ 	case 0x7f: case 0x1f:
+ 		DSP_SB2_ABOVE;
+@@ -1178,6 +1202,7 @@
+ }
+ 
+ static void DSP_DoWrite(Bit8u val) {
++	if (mididos_sb_uart) { MIDI_RawOutByte(val); return; } // mididos: in UART mode a byte written is MIDI out
+ 	switch (sb.dsp.cmd) {
+ 	case DSP_NO_COMMAND:
+ 		sb.dsp.cmd=val;
+@@ -1751,9 +1776,14 @@
+ 		/* Soundblaster midi interface */
+ 		if (!MIDI_Available()) sb.midi = false;
+ 		else sb.midi = true;
++		if (!DBP_GetRetroMidiInterface(&sb_midi_in)) memset(&sb_midi_in,0,sizeof(sb_midi_in)); // mididos: MIDI UART mode's input
++		TIMER_AddTickHandler(&SB_UartTick);
++		sb_tick_added = true;
+ 	}
+ 
+ 	~SBLASTER() {
++		if (sb_tick_added) { TIMER_DelTickHandler(&SB_UartTick); sb_tick_added = false; }
++		mididos_sb_uart = false;
+ 		switch (oplmode) {
+ 		case OPL_none:
+ 			break;
+--- a/src/hardware/mpu401.cpp
++++ b/src/hardware/mpu401.cpp
+@@ -116,6 +116,8 @@
+ static void MPU401_ReceiveTick(void) {
+ 	if (!mpu_in.read || !mpu_in.input_enabled || !mpu_in.input_enabled()) return;
+ 	Bit8u data;
++	extern bool mididos_sb_uart;
++	if (mididos_sb_uart) return; // the Sound Blaster's MIDI UART mode is listening instead
+ 	if (mpu.mode!=M_UART) { while (mpu_in.read(&data)) {} return; } // nobody is listening: do not keep old notes for later
+ 	for (int n=0;n<4 && mpu.queue_used<MPU401_QUEUE && mpu_in.read(&data);n++) {
+ 		mpu.queue[(mpu.queue_pos+mpu.queue_used)%MPU401_QUEUE]=data;
