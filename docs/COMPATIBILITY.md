@@ -14,7 +14,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 | [BeatMaster](#beatmaster) | 2.1 (shareware, 1998) | MIDI sequencer | Works | a computer | MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which mididos does in UART mode only) |
 | [QSEQ](#qseq) | 1.3b (demo, 1997) | MIDI sequencer (Sound Blaster MIDI port) | Works | a computer | Sound Blaster MIDI port in UART mode (DSP 35h), with the BLASTER settings DOSBox sets |
 | [MIDI Data Filer (MDF)](#mdf) | 3.1 (shareware, 1993) | SysEx dump sender and receiver | Works | a computer | MPU-401, put into UART mode by the program (commands FFh, 3Fh) |
-| [GetIt!](#getit) | 3.0 (shareware, 1988) | SysEx librarian, MIDI monitor and small sequencer | Partly | a computer | MPU-401 in intelligent mode (it never switches to UART) |
+| [GetIt!](#getit) | 3.0 (shareware, 1988) | SysEx librarian, MIDI monitor and small sequencer | Works | a computer | MPU-401 in intelligent mode (it never switches to UART): commands FFh, then 97h (EXCLUSIVE TO HOST : ON) |
 
 <a id="karados"></a>
 ## KaraDos 1.7 (shareware, 1996)
@@ -84,10 +84,10 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="getit"></a>
 ## GetIt! 3.0 (shareware, 1988)
 
-- **Result:** Partly, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + the Sound Blaster MIDI UART patch (not released yet), 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + the Sound Blaster MIDI UART patch and the intelligent-mode SysEx input patch (not released yet); receiving did not work without the second, 2026-12-17.
 - **Kind:** SysEx librarian, MIDI monitor and small sequencer. **Licence:** shareware (see its docs). **Source of the tested copy:** Simtel.Net msdos/music/getit30.zip (SHA-256 `e67aa7f3684e5a6a05efdfa9918ca1147f23d52b2e5925ca6aba1c9b739fe95b`).
-- **Interface it used:** MPU-401 in intelligent mode (it never switches to UART).
-- **What was tried:** Transmit mode (`getit30 t file`): sent a 468-byte SysEx file, every byte identical at the output; Receive mode (`getit30 r`) started and showed its screen, but nothing sent to it arrived (0 bytes).
-- **Not tried:** hearing it; a real R36S; the peek, script and sequencer modes; everything that needs MIDI in.
-- **Settings to change:** receiving cannot work yet: MIDI in reaches a program only in the MPU-401's UART mode, and GetIt! stays in intelligent mode (it gives the commands FFh and 97h and waits); the core does not handle command 97h or intelligent-mode recording.
-- **Notes:** the first program tried that needs MIDI in through the MPU-401's intelligent mode; with the MPU-401 forced to UART mode it does not even start (it waits for its reset to be answered); the commands were seen with MIDIDOS_TRACE_MPU.
+- **Interface it used:** MPU-401 in intelligent mode (it never switches to UART): commands FFh, then 97h (EXCLUSIVE TO HOST : ON).
+- **What was tried:** Transmit mode (`getit30 t file`): sent a 468-byte SysEx file, every byte identical at the output; Receive mode (`getit30 r`): a 468-byte dump (three SysEx blocks) sent in through MIDI in showed as 468 bytes received, and after answering its questions (Y, then a file name) the saved file was identical to the original.
+- **Not tried:** hearing it; a real R36S; the peek, script and sequencer modes (the sequencer records, which needs intelligent-mode recording we do not have); larger dumps.
+- **Settings to change:** none for the sound; it asks questions at the keyboard (Enter to end the transfer, Y, a file name): a USB keyboard, or pad buttons mapped to those keys.
+- **Notes:** before the patch the core ignored command 97h and MIDI in reached a program only in UART mode, so nothing arrived; now the core hands System Exclusive from MIDI in to a program in intelligent mode after 97h (core/mpu-sysex-in.patch). Its recording and peek modes need more of the MPU-401 that is not done.

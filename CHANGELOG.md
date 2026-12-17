@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **System Exclusive in through the MPU-401's intelligent mode**: after a program gives command 97h (EXCLUSIVE TO HOST : ON, Roland's MPU-401 Technical Reference Manual) a SysEx message that arrives through MIDI in reaches it as the MPU-401's mark FFh and the message; 96h turns it off. GetIt! can now receive SysEx dumps. Recording (timing bytes) is still not done. Tested with a small DOS program and GetIt!; not on a unit.
 - `MIDIDOS_TRACE_MPU=1` says on stderr every command a DOS program gives the MPU-401, and in which mode, for finding what a program needs.
 - **The Sound Blaster's MIDI UART mode** (DSP commands 34h to 37h) in the core, both ways: bytes written to the DSP reach MIDI out, and MIDI that arrives is read from it with the Sound Blaster's interrupt. DOS sequencers that use the Sound Blaster's MIDI port this way (QSEQ) played nothing before. Tested in a container with a small DOS program and with QSEQ; not on a unit.
 - **A list of DOS programs tried with mididos** (`docs/COMPATIBILITY.md`, made from `compat/programs.tsv`): each entry says what was tried, on a real R36S or a computer, with which mididos, and what was not tried. It starts with GSPLAY.

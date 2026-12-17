@@ -21,6 +21,8 @@ Downloaded at build time, never kept in this repository:
     Also modified (2026-12-17, core/sb-midi-uart.patch): the Sound Blaster's MIDI UART mode (DSP commands 34h to 37h), bytes out and
     in with its interrupt, so that sequencers that use the Sound Blaster's MIDI port as the Sound Blaster Pro's manual describes work.
     Also modified (2026-12-17, core/mpu-trace.patch): with MIDIDOS_TRACE_MPU set, every MPU-401 command is said on stderr.
+    Also modified (2026-12-17, core/mpu-sysex-in.patch): in the MPU-401's intelligent mode, MIDI System Exclusive that arrives from MIDI in reaches the
+    program after the EXCLUSIVE TO HOST : ON command, as the real MPU-401 does.
     Also modified (2026-12-12, core/cells.cpp and core/cells.patch): the cell screen: a DOS program hands over characters and
     colours through INT 2Fh and they are drawn into the picture of VESA mode 101h.
     Also modified (2026-12-11, core/mac-jit.patch): on a Mac with Apple silicon the recompiler's code goes in MAP_JIT memory, as

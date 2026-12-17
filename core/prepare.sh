@@ -25,6 +25,8 @@ grep -q 'mididos: MIDI in' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-b
 grep -q 'mididos_sb_uart' "$SRC/src/hardware/sblaster.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/sb-midi-uart.patch"
 # MIDIDOS_TRACE_MPU: say every MPU-401 command a program gives (core/mpu-trace.patch)
 grep -q 'MIDIDOS_TRACE_MPU' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mpu-trace.patch"
+# MIDI System Exclusive from MIDI in reaches a program in the MPU-401's intelligent mode after EXCLUSIVE TO HOST : ON, $97 (core/mpu-sysex-in.patch)
+grep -q 'mididos_excl_host' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mpu-sysex-in.patch"
 # on a Mac with Apple silicon the recompiler uses MAP_JIT memory, so it runs under the hardened runtime (core/mac-jit.patch)
 grep -q 'mididos: MAP_JIT' "$SRC/src/cpu/dyn_cache.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mac-jit.patch"
 # the cell screen (INT 2Fh AX=E1xxh): our source and its glyph tables beside the core's, and the call to it (core/cells.patch)

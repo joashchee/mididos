@@ -75,6 +75,14 @@ rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$
   sh -c "mkfifo /tmp/keys; (sleep 8; printf '\\221\\100\\120') > /tmp/keys & SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/sbuart.conf" > "$T/log" 2>&1 || rc=$?
 chk "the Sound Blaster's MIDI UART mode: bytes written to the DSP reach MIDI out, and MIDI in is read from it" "[ $rc = 0 ] && od -An -v -tx1 '$T/sbuart.bin' | tr -d ' \n' | grep -q '^903c64914050'"
 
+# the MPU-401's intelligent mode, EXCLUSIVE TO HOST : ON (97h): a SysEx message that arrives through MIDI in reaches the program as the mark FFh then the
+# message (MPUSYX.COM, tests/midi/mpusysex.py; Roland's MPU-401 Technical Reference Manual, 4.3 and 5.2)
+mkdir -p "$T/mpusyx"; python3 "$REPO/tests/midi/mpusysex.py" "$T/mpusyx"
+conf mpusyx MPUSYX.COM > "$T/mpusyx.conf"
+rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_MIDI_IN_FILE=/tmp/keys mididos-build \
+  sh -c "mkfifo /tmp/keys; (sleep 6; printf '\\360\\101\\020\\026\\022\\001\\002\\367') > /tmp/keys & SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/mpusyx.conf" > "$T/log" 2>&1 || rc=$?
+chk "intelligent mode, command 97h: a SysEx message from MIDI in reaches the program after the MPU-401's mark" "[ $rc = 0 ] && od -An -v -tx1 '$T/mpusyx/MPUSYX.BIN' | tr -d ' \n' | grep -q '^fff0411016120102f7'"
+
 # the pad alone: the on-screen keyboard types at the prompt, and a running program gets its own keymap (screenshots in build/test/shots)
 mkdir -p "$T/typed" "$T/keys" "$T/km" "$T/shots"
 python3 "$REPO/tests/pad-scripts.py" type > "$T/type.txt"; python3 "$REPO/tests/pad-scripts.py" keymap > "$T/keymap.txt"
