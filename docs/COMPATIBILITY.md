@@ -8,10 +8,22 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 
 | Program | Version | Kind | Result | Tested on | Interface |
 |---|---|---|---|---|---|
+| [KaraDos](#karados) | 1.7 (shareware, 1996) | karaoke MIDI player with lyrics | Works | a computer | MPU-401 (with `-hd=MPU401`) or the Sound Blaster MIDI port (with `-hd=SB`); both tried |
 | [GSPLAY](#gsplay) | 1.0 | MIDI file player | Works | a computer | MPU-401 (UART); Sound Blaster MIDI port |
 | [Composer's Work Bench](#cwb) | 1.35 (shareware, 1992) | MIDI notator and sequencer | Works | a computer | MPU-401 (it asks for one; its mode was not determined) |
 | [BeatMaster](#beatmaster) | 2.1 (shareware, 1998) | MIDI sequencer | Works | a computer | MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which mididos does in UART mode only) |
 | [QSEQ](#qseq) | 1.3b (demo, 1997) | MIDI sequencer (Sound Blaster MIDI port) | Works | a computer | Sound Blaster MIDI port in UART mode (DSP 35h), with the BLASTER settings DOSBox sets |
+
+<a id="karados"></a>
+## KaraDos 1.7 (shareware, 1996)
+
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + the Sound Blaster MIDI UART patch (not released yet), 2026-12-17.
+- **Kind:** karaoke MIDI player with lyrics. **Licence:** shareware; its licence says the package may only be passed on as the original zip. **Source of the tested copy:** Simtel.Net msdos/music/kardp17.zip (SHA-256 `0202ed2c5a556a2a4a7210935dd19ce87a20e9dec7e8351aa563f87db01df21a`).
+- **Interface it used:** MPU-401 (with `-hd=MPU401`) or the Sound Blaster MIDI port (with `-hd=SB`); both tried.
+- **What was tried:** Played a karaoke MIDI file with its lyrics screen and channel display running: with the MPU-401 about 1440 notes, 13 program changes and the channels of the file reached the output in 45 s; the same with the Sound Blaster MIDI port; it also plays with the MPU-401 forced to UART mode.
+- **Not tried:** hearing it; a real R36S; the lyrics keeping time with the notes (the screen was only looked at twice); the front end KDIR; .KAR files; the mouse; GUS and serial output (not emulated).
+- **Settings to change:** give it `-po=m` (MIDI port output) and `-hd=MPU401` or `-hd=SB` on the command line (kara song.mid -po=m -hd=MPU401), or put them in its setup; its default is the GUS software synth, which is not there, and it then shows "No synth found" and plays silently; it needs a key (Enter) to start playing.
+- **Notes:** the first picture of the lyrics takes the whole screen in graphics; the run held 59 frames a second.
 
 <a id="gsplay"></a>
 ## GSPLAY 1.0
