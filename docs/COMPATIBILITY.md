@@ -9,6 +9,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 | Program | Version | Kind | Result | Tested on | Interface |
 |---|---|---|---|---|---|
 | [GSPLAY](#gsplay) | 1.0 | MIDI file player | Works | a computer | MPU-401 (UART); Sound Blaster MIDI port |
+| [Composer's Work Bench](#cwb) | 1.35 (shareware, 1992) | MIDI notator and sequencer | Works | a computer | MPU-401 (it asks for one; its mode was not determined) |
 | [BeatMaster](#beatmaster) | 2.1 (shareware, 1998) | MIDI sequencer | Works | a computer | MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which mididos does in UART mode only) |
 
 <a id="gsplay"></a>
@@ -21,6 +22,17 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 - **Not tried:** hearing it; a real R36S; MIDI in; SysEx files; the other interfaces; a long file.
 - **Settings to change:** none: the shipped GSPLAY.CFG (MPU401, port 330, IRQ 2) works as it is.
 - **Notes:** MIDI_INTERFACE SB also tried (output only).
+
+<a id="cwb"></a>
+## Composer's Work Bench 1.35 (shareware, 1992)
+
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0, 2026-12-17.
+- **Kind:** MIDI notator and sequencer. **Licence:** shareware (the unregistered copy plays existing files; creating and saving is the licensed version, per its manual). **Source of the tested copy:** Simtel.Net msdos/music/cwb135.zip (SHA-256 `7dfb28d7879eca69940e4165eba6b9df8f00521318b6f07e5c9ebcef34ef050a`).
+- **Interface it used:** MPU-401 (it asks for one; its mode was not determined).
+- **What was tried:** Started with a MIDI file on the command line (`cwb portnua2`), read it, took the answers to its questions (metronome, instruments) and played it: it sent program changes, MIDI Start (FAh), 1080 notes on channels 1-3 and 16 and controllers to the output over 84 s until the test stopped it; no sound underruns.
+- **Not tried:** hearing it; a real R36S; reaching the end of the song (the test stopped at 100 s); creating, modifying or recording music (the screens that need a MIDI keyboard); saving; the bagpipe drones; MIDI in.
+- **Settings to change:** it asks y/n questions and a file name at prompts, so it needs a keyboard (a USB one, or the on-screen keyboard); with the pad, map buttons to the keys it needs (for example a = enter, x = n) and give the file on the command line.
+- **Notes:** the run played 1080 notes in 84 s; GSPLAY played 1274 for the same file in 102 s, so the two agree to the stop.
 
 <a id="beatmaster"></a>
 ## BeatMaster 2.1 (shareware, 1998)
