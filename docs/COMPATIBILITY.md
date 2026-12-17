@@ -11,6 +11,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 | [GSPLAY](#gsplay) | 1.0 | MIDI file player | Works | a computer | MPU-401 (UART); Sound Blaster MIDI port |
 | [Composer's Work Bench](#cwb) | 1.35 (shareware, 1992) | MIDI notator and sequencer | Works | a computer | MPU-401 (it asks for one; its mode was not determined) |
 | [BeatMaster](#beatmaster) | 2.1 (shareware, 1998) | MIDI sequencer | Works | a computer | MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which mididos does in UART mode only) |
+| [QSEQ](#qseq) | 1.3b (demo, 1997) | MIDI sequencer (Sound Blaster MIDI port) | Works | a computer | Sound Blaster MIDI port in UART mode (DSP 35h), with the BLASTER settings DOSBox sets |
 
 <a id="gsplay"></a>
 ## GSPLAY 1.0
@@ -44,3 +45,14 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 - **Not tried:** hearing it; a real R36S; SysEx; MIDI thru; the Sound Blaster FM synth mode; saving (the demo cannot); the recorded notes checked one by one; MIDI clock and start/stop.
 - **Settings to change:** the pad has no Space or Ctrl-Enter by default: ship or use a keymap, for example a = space and x = enter (r3i6nos-pad.txt in its folder) and hold R2 (Ctrl) with X for Ctrl-Enter; a USB keyboard needs nothing.
 - **Notes:** one sound underrun in the second, shorter container run (dummy sound output): not repeated; to judge on a unit.
+
+<a id="qseq"></a>
+## QSEQ 1.3b (demo, 1997)
+
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + the Sound Blaster MIDI UART patch (not released yet); did not work without it, 2026-12-17.
+- **Kind:** MIDI sequencer (Sound Blaster MIDI port). **Licence:** demo version of a licensed program (its text: usable as a MIDI file player and SysEx tool; the full version needs a licence). **Source of the tested copy:** Simtel.Net msdos/sound/qseq-13b.zip (SHA-256 `39df3b1493083d8299f7dbd1a3922cc3d125e98f70b70fa1f5cf0e2c2a7002d3`).
+- **Interface it used:** Sound Blaster MIDI port in UART mode (DSP 35h), with the BLASTER settings DOSBox sets.
+- **What was tried:** Started, loaded its demo song (3 tracks) and played it with Space: 511 notes, program changes and controllers reached the output; recorded from MIDI in (Ctrl-R on an empty track, Space, notes sent in): it asked "Keep recorded track?" with the new track marked; MIDI thru (its default) echoed the notes sent in; a small test program checks the UART mode both ways (bytes out, bytes in with the interrupt).
+- **Not tried:** hearing it; a real R36S; loading a standard MIDI file; saving; SysEx; synchronisation; the FM synth mode; the recorded notes checked one by one; MIDI in on a real device.
+- **Settings to change:** none for the sound; the pad needs Space and Ctrl-R (a keymap such as a = space, x = r, and R2 for Ctrl) or a USB keyboard.
+- **Notes:** before the patch QSEQ started and showed its screen but sent no notes, because the core had no Sound Blaster MIDI UART mode (DSP commands 34h to 37h); the patch is in core/sb-midi-uart.patch.
