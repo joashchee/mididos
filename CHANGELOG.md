@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A list of DOS programs tried with mididos** (`docs/COMPATIBILITY.md`, made from `compat/programs.tsv`): each entry says what was tried, on a real R36S or a computer, with which mididos, and what was not tried. It starts with GSPLAY.
 - **The window is not black while a program starts**: from the moment it opens until the program's first picture it shows the name and
   the seconds so far. Tested in a container; not seen on a unit.
 - **The system's notices show over the picture** (headphones, USB, the data card, power): one line at the top, read from the file the system

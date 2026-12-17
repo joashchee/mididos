@@ -133,6 +133,10 @@ x = osk
 
 Long file names work for DOS programs that ask for them (INT 21h AH=71h), in folders mounted from the computer.
 
+## What works
+
+`docs/COMPATIBILITY.md` lists the DOS programs that have been tried under mididos, what happened and what was not tried (made from `compat/programs.tsv`; `compat/README.md` says how a row is written). Programs are not provided: bring your own.
+
 ## What a program is told about the machine
 
 DOS cannot tell an R36S from a desktop PC, so mididos says. Before the commands in `[autoexec]` it sets `ANSIHOST=1` (the format's
