@@ -16,6 +16,7 @@ extern "C" {
 bool mm_pad_event(const SDL_Event *event);   // true when the event was the pad's and is used up
 void mm_pad_tick(void);                      // each look for host events: sticks, taps, the way out
 void mm_pad_draw(SDL_Renderer *renderer);    // what shows over the picture, drawn just before a frame is presented
+void mm_splash_draw(SDL_Renderer *renderer, double seconds); // the window before the first picture: a name and the seconds so far
 void mm_pad_program(const char *path);       // a program starts (its path) or the one in front ends (NULL); any thread
 
 // mididos.c

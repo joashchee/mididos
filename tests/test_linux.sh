@@ -91,6 +91,29 @@ conf bracket KEY1.COM > "$T/bracket.conf"
 rc=0; padrun bracket.txt /t/bracket.conf || rc=$?
 chk "L1 and R2 together send ] (and neither Alt nor Ctrl gets in the way)" "[ $rc = 0 ] && [ \"\$(cat '$T/bracket/KEY.TXT' 2>/dev/null)\" = ']' ]"
 
+# the system's notices over the picture: what was in the file at the start is history; an info notice, then an error that stays
+# until a button, which is used up (the program gets the next one: Backspace, not Enter); the log's times are there
+mkdir -p "$T/notice"; python3 "$REPO/tests/pad-scripts.py" notice > "$T/notice.txt"
+printf '100\tinfo\tHeadphones in\n' > "$T/events"
+printf '\264\010\315\041\242\045\001\264\074\061\311\272\046\001\315\041\211\303\264\100\271\001\000\272\045\001\315\041\264\076\315\041\270\000\114\315\041\000KEY.TXT\000' > "$T/notice/KEY1.COM"
+conf notice KEY1.COM > "$T/notice.conf"
+rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_PAD_SCRIPT=/t/notice.txt -e MIDIDOS_TOASTS=/t/events \
+  -e MIDIDOS_ROOTS=/t -e MIDIDOS_SHOT_DIR=/t/shots mididos-build \
+  sh -c "(sleep 8; printf '200\tinfo\tUSB headset\n' >> /t/events; sleep 1; printf '201\terror\tData card removed\n' >> /t/events) & SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/notice.conf" > "$T/log" 2>&1 || rc=$?
+chk "the log has times: the window, the core, the program and the picture" "grep -q '^mididos: window open at [0-9.]* s' '$T/log' && grep -q '^mididos: core opened at [0-9.]* s' '$T/log' && grep -q '^mididos: program loaded at [0-9.]* s' '$T/log' && grep -q '^mididos: picture [0-9x]* at [0-9.]* s' '$T/log' && grep -q '^core: [0-9.]* s \[DOSBOX' '$T/log'"
+chk "a notice from the system's file is shown, the history in it is not" "grep -q 'notice (info): USB headset' '$T/log' && ! grep -q 'Headphones in' '$T/log'"
+chk "an error is shown after it, and a button dismisses it" "grep -q 'notice (error): Data card removed' '$T/log' && grep -q 'notice dismissed' '$T/log'"
+chk "and that button is used up: the program's next key is Backspace" "[ $rc = 0 ] && [ \"\$(od -An -tx1 '$T/notice/KEY.TXT' | tr -d ' \n')\" = 08 ]"
+
+# the window is not black before the program's first picture: a screenshot at the first look shows the name and the seconds
+mkdir -p "$T/splash"; cp "$T/notice/KEY1.COM" "$T/splash/"; printf '0 shot 9 0\n' > "$T/splash.txt"
+conf splash KEY1.COM > "$T/splash.conf"
+rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_PAD_SCRIPT=/t/splash.txt -e MIDIDOS_SHOT_DIR=/t/shots -e MIDIDOS_TOASTS=/nonexistent mididos-build \
+  sh -c "SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 8 /md/mididos --core /md/dosbox_pure_libretro.so /t/splash.conf" > "$T/log" 2>&1 || rc=$?
+chk "before the first picture the window shows MIDIDOS and the seconds, not black" "python3 -c \"
+d=open('$T/shots/shot-9.bmp','rb').read(); import struct; off=struct.unpack('<I',d[10:14])[0]; px=d[off:]
+lit=sum(1 for i in range(0,len(px),4) if px[i]|px[i+1]|px[i+2]); import sys; sys.exit(0 if lit>2000 and lit<len(px)//8 else 1)\""
+
 # long file names: a DOS program makes, finds, renames and deletes them (answers as DOSBox-X gives them)
 mkdir -p "$T/long"
 python3 "$REPO/tests/lfn/lfntest.py" build "$T/long"

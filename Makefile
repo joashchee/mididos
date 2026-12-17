@@ -39,7 +39,7 @@ all: host core $(OUT)/LICENCES.txt $(if $(filter 1,$(SYNTH)),$(BANK))
 host: $(OUT)/mididos
 core: $(OUT)/dosbox_pure_libretro.so
 
-HOST_HEADERS := host/linux/pad.h host/linux/keyboard.h host/linux/keymap.h host/linux/osk.h
+HOST_HEADERS := host/linux/pad.h host/linux/keyboard.h host/linux/keymap.h host/linux/osk.h host/linux/toast.h
 
 $(OUT)/mididos: $(OUT)/mididos.o $(OUT)/pad.o $(OUT)/report.o $(OUT)/midi.o $(OUT)/perf.o $(OUT)/synth.o $(if $(filter 1,$(SYNTH)),$(SYNTH_LIB))
 	$(CXX) $(CPUFLAGS) $(CFLAGS) -o $@ $(filter %.o,$^) $(LDFLAGS) $(HOST_LIBS)

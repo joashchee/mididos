@@ -5,7 +5,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); REPO="$HERE/.."
 CXX=${CXX:-c++}; INC="$REPO/build/dosbox-pure/libretro-common/include"
 [ -f "$INC/libretro.h" ] || { echo "fetch the core first: scripts/fetch-core.sh" >&2; exit 1; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/pad.XXXXXX") || exit 1; trap 'rm -rf "$W"' EXIT
-for t in test_osk test_keymap; do
+for t in test_osk test_keymap test_toast; do
   "$CXX" -std=c++17 -O1 -Wall -Wextra -Werror -I"$REPO/host/linux" -I"$INC" -o "$W/$t" "$HERE/pad/$t.cpp" || { echo "FAIL compile ($t)"; exit 1; }
   "$W/$t" || exit 1
 done

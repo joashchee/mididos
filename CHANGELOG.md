@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **The window is not black while a program starts**: from the moment it opens until the program's first picture it shows the name and
+  the seconds so far. Tested in a container; not seen on a unit.
+- **The system's notices show over the picture** (headphones, USB, the data card, power): one line at the top, read from the file the system
+  keeps (`/run/r3i6nos-hotplug/events`, or `MIDIDOS_TOASTS`; lines of `number<TAB>info|error<TAB>text`). What was in it at the start is
+  history and is not shown; an info notice lasts 3 s; an error stays until a key or pad button, which is used up. Tested in a container
+  (`toast.h` has its own test); not seen on a unit.
+- The log has times: `window open`, `core opened`, `program loaded` and `picture WxH at N s` in seconds since start, and each line from the core
+  says when. It says where a slow start goes.
+
 ## 0.3.0 (2026-12-14, not released)
 
 - **A built-in General MIDI synthesizer** in the Linux host (on the R36S once Pockette builds it so): what a DOS program sends to MIDI plays with nothing plugged in,

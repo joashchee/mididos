@@ -54,6 +54,8 @@
 
 static volatile sig_atomic_t quit_asked;
 static bool core_ended;
+static double at_s(void);   /* seconds since mididos started, for the log */
+static void splash(bool force);
 
 static void say(const char *fmt, ...)
 {
@@ -183,7 +185,7 @@ static void on_video(const void *data, unsigned w, unsigned h, size_t pitch)
 		tex_w = (int)w;
 		tex_h = (int)h;
 		fresh = true;
-		say("picture %ux%u", w, h);
+		say("picture %ux%u at %.1f s", w, h, at_s());
 	}
 	/* upload each run of rows that differ from what the texture holds */
 	const uint8_t *src = data;
@@ -207,7 +209,7 @@ static void on_video(const void *data, unsigned w, unsigned h, size_t pitch)
 }
 
 void mm_repaint(void) { if (texture) present(); }
-void mm_screenshot(int n) { shot_wanted = n; mm_repaint(); }
+void mm_screenshot(int n) { shot_wanted = n; mm_repaint(); if (!texture) splash(true); }
 
 /* ---- sound ---- */
 static SDL_AudioDeviceID audio;
@@ -235,7 +237,27 @@ static double frame_ms_total;
 static struct mm_run run;
 static const char *stats_dir;
 static FILE *timeline, *dry_file;
-static double run_t0, sec_t0, sec_slept, sec_over_max, sec_q_sum, sec_q_min = 1e9, sec_q_max, sec_frame_sum, sec_worst;
+static double run_t0;
+static double at_s(void) { return run_t0 > 0 ? now_s() - run_t0 : 0.0; }
+
+/* The window from the moment it opens until the program's first picture: a name and the seconds so far (and the system's notices),
+ * not black. At most four a second; the core calls this while it loads, through the input poll. */
+static void splash(bool force)
+{
+	if (texture || !renderer) return;
+	static double last = -1;
+	const double now = now_s();
+	if (!force && last >= 0 && now - last < 0.25) return;
+	last = now;
+	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+	SDL_RenderClear(renderer);
+	mm_splash_draw(renderer, at_s());
+	mm_pad_draw(renderer);
+	if (shot_wanted >= 0) { save_shot(); shot_wanted = -1; }
+	SDL_RenderPresent(renderer);
+}
+
+static double sec_t0, sec_slept, sec_over_max, sec_q_sum, sec_q_min = 1e9, sec_q_max, sec_frame_sum, sec_worst;
 static double sec_emu_cpu0, sec_proc_cpu0;
 static unsigned long sec_q_n, sec_frames, sec_slow, sec_unders0, sec_drop0, sec_rep0, sec_in0, sec_out0;
 static unsigned long *rep_counter;      /* the core's own count (core/rep-count.patch), or NULL */
@@ -452,6 +474,7 @@ static void on_input_poll(void)
 {
 	SDL_Event e;
 	mm_pad_tick();
+	splash(false);
 	while (SDL_PollEvent(&e)) {
 		if (mm_pad_event(&e)) continue;
 		switch (e.type) {
@@ -497,7 +520,7 @@ static void core_log(enum retro_log_level level, const char *fmt, ...)
 	if (level == RETRO_LOG_DEBUG) return;
 	va_list a;
 	va_start(a, fmt);
-	fputs("core: ", stderr);
+	fprintf(stderr, "core: %.1f s ", at_s());
 	vfprintf(stderr, fmt, a);
 	va_end(a);
 }
@@ -647,6 +670,8 @@ int main(int argc, char **argv)
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
 	if (!video_open()) return 1;
+	say("window open at %.1f s", at_s());
+	splash(true);
 
 	char midi_said[160];
 	int midi_there;
@@ -676,6 +701,7 @@ int main(int argc, char **argv)
 	else say("the program will not be told about this machine: cannot write %s", told);
 
 	if (!core_open(core_path)) return 1;
+	say("core opened at %.1f s", at_s());
 	core.set_environment(on_environment);
 	core.set_video_refresh(on_video);
 	core.set_audio_sample(on_audio_sample);
@@ -686,8 +712,10 @@ int main(int argc, char **argv)
 	name_thread("mididos-emu");       /* the core's own threads take the name of the thread that makes them */
 	rep_counter = dlsym(core.so, "mididos_rep_elements");
 	core.init();
+	splash(true);
 	struct retro_game_info game = { loaded, NULL, 0, NULL };
 	if (!core.load_game(&game)) { say("the core refused %s", content); return 1; }
+	say("program loaded at %.1f s", at_s());
 	core.set_controller_port_device(0, RETRO_DEVICE_NONE);   /* the pad is read here, not by the core's mapper */
 	struct retro_system_av_info av;
 	core.get_system_av_info(&av);

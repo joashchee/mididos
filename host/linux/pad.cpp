@@ -35,6 +35,7 @@
 #include "keyboard.h"
 #include "keymap.h"
 #include "osk.h"
+#include "toast.h"
 
 #define LOG_MSG(...) (fputs("mididos: ", stderr), fprintf(stderr, __VA_ARGS__), fputc('\n', stderr))
 #define LOG_WARNING LOG_MSG
@@ -93,6 +94,68 @@ std::vector<std::pair<bool, std::string>> programs_said;
 void redraw()
 {
 	pad.repaint = true;
+}
+
+// the system's notices (toast.h), read from a file the system keeps (Pockette's, linked as r3i6nos's folder); MIDIDOS_TOASTS names another
+mmtoast::Toasts toasts;
+struct ToastFile {
+	std::string path = {};
+	bool primed      = false;
+	long long stamp  = -1;
+	uint32_t next    = 0;
+	long logged      = 0;
+} toast_file;
+
+bool read_toast_file(std::string& text, long long& stamp)
+{
+	struct stat st;
+	text.clear();
+	if (stat(toast_file.path.c_str(), &st) != 0) {
+		stamp = -1;
+		return false;
+	}
+	stamp = static_cast<long long>(st.st_mtim.tv_sec) * 1000000000LL + st.st_mtim.tv_nsec + st.st_size;
+	std::ifstream file(toast_file.path);
+	std::ostringstream all;
+	all << file.rdbuf();
+	text = all.str();
+	return true;
+}
+
+// each quarter second: look at the file only when it changed, and let time pass for what shows
+void toasts_tick(const uint32_t now)
+{
+	if (toast_file.primed && !SDL_TICKS_PASSED(now, toast_file.next)) {
+		return;
+	}
+	toast_file.next = now + 250;
+	std::string text;
+	long long stamp = -1;
+	if (!toast_file.primed) {
+		const char* named = std::getenv("MIDIDOS_TOASTS");
+		toast_file.path   = named && *named ? named : "/run/r3i6nos-hotplug/events";
+		read_toast_file(text, stamp);
+		toasts.prime(text); // what is there now is history
+		toast_file.stamp  = stamp;
+		toast_file.primed = true;
+		return;
+	}
+	bool changed = toasts.tick(now);
+	struct stat st;
+	if (stat(toast_file.path.c_str(), &st) == 0) {
+		const long long now_stamp = static_cast<long long>(st.st_mtim.tv_sec) * 1000000000LL + st.st_mtim.tv_nsec + st.st_size;
+		if (now_stamp != toast_file.stamp && read_toast_file(text, stamp)) {
+			toast_file.stamp = stamp;
+			changed          = toasts.feed(text, now) || changed;
+		}
+	}
+	if (toasts.showing() && toasts.current().number != toast_file.logged) { // so that the run's log says what was shown, and when
+		toast_file.logged = toasts.current().number;
+		LOG_MSG("notice (%s): %s", toasts.current().error ? "error" : "info", toasts.current().text.c_str());
+	}
+	if (changed) {
+		redraw();
+	}
 }
 
 bool ui_active()
@@ -587,7 +650,7 @@ struct Rgb {
 	Uint8 r, g, b;
 };
 constexpr Rgb White = {0xff, 0xff, 0xff}, Soft = {0xc8, 0xd0, 0xe0}, Slate = {0x3a, 0x42, 0x57}, Gold = {0xff, 0xd2, 0x4a}, Green = {0x6f, 0xd0, 0x8c},
-              Dark = {0x10, 0x10, 0x10}, Panel = {0x1c, 0x20, 0x2b}, Edge = {0xd8, 0xde, 0xe9};
+              Dark = {0x10, 0x10, 0x10}, Panel = {0x1c, 0x20, 0x2b}, Edge = {0xd8, 0xde, 0xe9}, Red = {0xff, 0x6b, 0x6b};
 
 class Painter {
 public:
@@ -779,6 +842,24 @@ void draw_osk(Painter& p)
 	}
 }
 
+// a notice at the top: one line, cut to the width; an error says how to put it away
+void draw_toast(Painter& p)
+{
+	const auto& t = toasts.current();
+	std::string words = t.text;
+	if (t.error) {
+		words += "  (press a key)";
+	}
+	const size_t room = static_cast<size_t>(std::max(8, (p.view.w - 6 * p.edge) / p.gw));
+	if (words.size() > room) {
+		words.resize(room - 3);
+		words += "...";
+	}
+	const int w = static_cast<int>(words.size()) * p.gw + 2 * p.edge, h = p.gh + 2 * p.edge;
+	const auto [x, y] = p.panel(w, h, 1);
+	p.text(x + p.edge, y + p.edge, words, t.error ? Red : Soft);
+}
+
 } // namespace
 
 bool mm_pad_event(const SDL_Event* e)
@@ -786,6 +867,20 @@ bool mm_pad_event(const SDL_Event* e)
 	const SDL_Event& event = *e;
 	switch (event.type) {
 	case SDL_JOYBUTTONDOWN:
+		if (toasts.dismiss(SDL_GetTicks())) { // an error on the screen is dismissed by a button, which is then used up
+			LOG_MSG("notice dismissed");
+			redraw();
+			return true;
+		}
+		button(event.jbutton.button, true);
+		return true;
+	case SDL_KEYDOWN:
+		if (toasts.dismiss(SDL_GetTicks())) {
+			LOG_MSG("notice dismissed");
+			redraw();
+			return true;
+		}
+		return false;
 	case SDL_JOYBUTTONUP: button(event.jbutton.button, event.type == SDL_JOYBUTTONDOWN); return true;
 	case SDL_JOYAXISMOTION:
 		if (event.jaxis.axis < 4) {
@@ -831,6 +926,7 @@ void mm_pad_tick()
 	}
 	take_programs();
 	const uint32_t now = SDL_GetTicks();
+	toasts_tick(now);
 	while (pad.played < pad.script.size() && now - pad.began >= pad.script[pad.played].at) {
 		SDL_Event event = pad.script[pad.played++].event;
 		SDL_PushEvent(&event);
@@ -898,7 +994,7 @@ void mm_pad_program(const char* path)
 // mm_repaint when only that changed.
 void mm_pad_draw(SDL_Renderer* renderer)
 {
-	if (!renderer || !ui_active()) {
+	if (!renderer || (!ui_active() && !toasts.showing())) {
 		return;
 	}
 	Painter painter(renderer);
@@ -906,7 +1002,27 @@ void mm_pad_draw(SDL_Renderer* renderer)
 		draw_osk(painter);
 	} else if (pad.ui == Ui::Menu) {
 		draw_menu(painter);
-	} else {
+	} else if (ui_active()) {
 		draw_keymap(painter);
 	}
+	if (toasts.showing()) {
+		draw_toast(painter);
+	}
+}
+
+// What shows from the moment the window opens until the program's first picture: the window would be black for seconds otherwise.
+void mm_splash_draw(SDL_Renderer* renderer, const double seconds)
+{
+	if (!renderer) {
+		return;
+	}
+	Painter p(renderer);
+	const std::string title = "MIDIDOS";
+	char line[64];
+	std::snprintf(line, sizeof line, "Starting DOS  %d s", static_cast<int>(seconds));
+	const std::string second = line;
+	const int w = static_cast<int>(std::max(title.size(), second.size())) * p.gw + 2 * p.edge, h = 3 * p.gh + 2 * p.edge;
+	const auto [x, y] = p.panel(w, h, 2);
+	p.text(x + (w - static_cast<int>(title.size()) * p.gw) / 2, y + p.edge, title, Gold);
+	p.text(x + (w - static_cast<int>(second.size()) * p.gw) / 2, y + p.edge + 2 * p.gh, second, Soft);
 }
