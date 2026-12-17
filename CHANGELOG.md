@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-17, not released)
 
 - **System Exclusive in through the MPU-401's intelligent mode**: after a program gives command 97h (EXCLUSIVE TO HOST : ON, Roland's MPU-401 Technical Reference Manual) a SysEx message that arrives through MIDI in reaches it as the MPU-401's mark FFh and the message; 96h turns it off. GetIt! can now receive SysEx dumps. Recording (timing bytes) is still not done. Tested with a small DOS program and GetIt!; not on a unit.
 - `MIDIDOS_TRACE_MPU=1` says on stderr every command a DOS program gives the MPU-401, and in which mode, for finding what a program needs.

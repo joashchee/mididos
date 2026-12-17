@@ -20,7 +20,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="karados"></a>
 ## KaraDos 1.7 (shareware, 1996)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + the Sound Blaster MIDI UART patch (not released yet), 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0, 2026-12-17.
 - **Kind:** karaoke MIDI player with lyrics. **Licence:** shareware; its licence says the package may only be passed on as the original zip. **Source of the tested copy:** Simtel.Net msdos/music/kardp17.zip (SHA-256 `0202ed2c5a556a2a4a7210935dd19ce87a20e9dec7e8351aa563f87db01df21a`).
 - **Interface it used:** MPU-401 (with `-hd=MPU401`) or the Sound Blaster MIDI port (with `-hd=SB`); both tried.
 - **What was tried:** Played a karaoke MIDI file with its lyrics screen and channel display running: with the MPU-401 about 1440 notes, 13 program changes and the channels of the file reached the output in 45 s; the same with the Sound Blaster MIDI port; it also plays with the MPU-401 forced to UART mode.
@@ -64,7 +64,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="cakewalk5"></a>
 ## Cakewalk (for DOS) 5.00 (1994)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + patches (not released yet); this program needs only what 0.3.0 has, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0, 2026-12-17.
 - **Kind:** MIDI sequencer. **Licence:** commercial (an old copy from an abandonware archive); not provided here. **Source of the tested copy:** winworldpc.com, 'Cakewalk 5.00 for DOS (1994) (5.25-360k)', two floppy images (SHA-256 `faae1939b0638227db30c6d7e2db1379ddf8f2b3c6a53f26fbe69b8d89d0353c`).
 - **Interface it used:** MPU-401 in UART mode (it gives FFh then 3Fh), with its shipped MPU401.DRV as MIDIPORT.DRV, port 330h, IRQ 2.
 - **What was tried:** Started from the demo song (`cakewalk demo.wrk`) with the shipped settings and drew its screen; played it with Space (290 notes, MIDI Start, and MIDI clock throughout reached the output; the position and clock ran); recorded from MIDI in (select an empty track, R, three notes sent in, Space, answer the Keep take? question with Y): the track gained the three events; stop sent MIDI Stop and all-notes-off.
@@ -75,7 +75,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="qseq"></a>
 ## QSEQ 1.3b (demo, 1997)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + the Sound Blaster MIDI UART patch (not released yet); did not work without it, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0 (the Sound Blaster MIDI UART patch, in 0.4.0, was needed), 2026-12-17.
 - **Kind:** MIDI sequencer (Sound Blaster MIDI port). **Licence:** demo version of a licensed program (its text: usable as a MIDI file player and SysEx tool; the full version needs a licence). **Source of the tested copy:** Simtel.Net msdos/sound/qseq-13b.zip (SHA-256 `39df3b1493083d8299f7dbd1a3922cc3d125e98f70b70fa1f5cf0e2c2a7002d3`).
 - **Interface it used:** Sound Blaster MIDI port in UART mode (DSP 35h), with the BLASTER settings DOSBox sets.
 - **What was tried:** Started, loaded its demo song (3 tracks) and played it with Space: 511 notes, program changes and controllers reached the output; recorded from MIDI in (Ctrl-R on an empty track, Space, notes sent in): it asked "Keep recorded track?" with the new track marked; MIDI thru (its default) echoed the notes sent in; a small test program checks the UART mode both ways (bytes out, bytes in with the interrupt).
@@ -86,7 +86,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="mdf"></a>
 ## MIDI Data Filer (MDF) 3.1 (shareware, 1993)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + the Sound Blaster MIDI UART patch (not released yet); the MPU-401 behaviour is unchanged, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0, 2026-12-17.
 - **Kind:** SysEx dump sender and receiver. **Licence:** shareware (see its docs). **Source of the tested copy:** Simtel.Net msdos/music/mdf31.zip (SHA-256 `4589a8cfcd70e5f8e2f1357e4a3b74843965bea848dd28151ea5d4e2f4e341ad`).
 - **Interface it used:** MPU-401, put into UART mode by the program (commands FFh, 3Fh).
 - **What was tried:** Sent a 468-byte file of three SysEx blocks (`mdf test.syx`): all 468 bytes reached the output exactly; received the same 468 bytes through MIDI in (`mdf name`, with the dump sent to it a few seconds after it started): the saved file was identical to the original.
@@ -96,7 +96,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="getit"></a>
 ## GetIt! 3.0 (shareware, 1988)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0 + the Sound Blaster MIDI UART patch and the intelligent-mode SysEx input patch (not released yet); receiving did not work without the second, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0 (the SysEx input patch, in 0.4.0, was needed for receiving), 2026-12-17.
 - **Kind:** SysEx librarian, MIDI monitor and small sequencer. **Licence:** shareware (see its docs). **Source of the tested copy:** Simtel.Net msdos/music/getit30.zip (SHA-256 `e67aa7f3684e5a6a05efdfa9918ca1147f23d52b2e5925ca6aba1c9b739fe95b`).
 - **Interface it used:** MPU-401 in intelligent mode (it never switches to UART): commands FFh, then 97h (EXCLUSIVE TO HOST : ON).
 - **What was tried:** Transmit mode (`getit30 t file`): sent a 468-byte SysEx file, every byte identical at the output; Receive mode (`getit30 r`): a 468-byte dump (three SysEx blocks) sent in through MIDI in showed as 468 bytes received, and after answering its questions (Y, then a file name) the saved file was identical to the original.
