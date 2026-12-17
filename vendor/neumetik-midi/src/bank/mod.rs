@@ -360,5 +360,8 @@ fn build(name: String, kind: SoundBankKind, samples: Vec<i16>, found: Vec<(bool,
         return Err(Error::BadSoundBank);
     }
     index.sort_by_key(|(k, _)| *k);
+    // Samples decoded one by one (SF3, DLS) grew their vector: give back the spare room.
+    let mut samples = samples;
+    samples.shrink_to_fit();
     Ok(SoundBank { name, kind, samples, presets, regions, index })
 }

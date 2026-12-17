@@ -482,3 +482,13 @@ fn a_24_bit_fonts_low_bytes_are_never_read_from_its_file() {
     assert_eq!(contents(&read), contents(&SoundBank::from_bytes(&plain)));
     assert!(file.1 <= plain.len(), "{} bytes read of {}", file.1, bytes.len());
 }
+
+#[test]
+fn a_trimmed_bank_holds_no_more_than_its_samples() {
+    // Several samples of unlike sizes: a vector left to grow would keep room to spare.
+    let presets: Vec<_> = (0..5u16).map(|i| (0, i, "Some", vec![(vec![LOOP], i)])).collect();
+    let samples: Vec<_> = (0..5).map(|i| sine(100 + i * 37, 10, 44_100, 69)).collect();
+    let bytes = sf2(&presets, &samples);
+    let some = SoundBank::from_reader_with(&mut std::io::Cursor::new(&bytes), None, &mut |i| i.program != 4).unwrap().unwrap();
+    assert_eq!(some.samples.capacity(), some.samples.len());
+}

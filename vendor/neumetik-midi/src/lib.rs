@@ -861,7 +861,8 @@ mod tests {
         assert_eq!(loudest(&render_player(&mut p, 2_000)), 0.0);
         assert!((p.position() - 0.5).abs() < 1e-3, "paused, it holds");
         p.play();
-        render_player(&mut p, 2 * 22_050);
+        // Past its two seconds the last note and the reverb ring out first.
+        render_player(&mut p, 10 * 22_050);
         assert!(p.is_finished() && p.state() == PlayState::Stopped);
         p.play();
         assert!(p.is_playing() && p.position() == 0.0, "played out, play starts again");

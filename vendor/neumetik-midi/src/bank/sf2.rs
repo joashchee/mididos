@@ -440,19 +440,35 @@ pub(super) fn compact_points(found: &mut [(bool, u8, u8, String, Vec<Region>)], 
     compact(found, &mut Source::Points(points)).unwrap_or_default()
 }
 
+/// A region's points with the `GUARD` either side of them that the sample has, of `len` in all.
+fn guarded(r: &Region, len: usize) -> (usize, usize) {
+    let lo = (r.start as usize).saturating_sub(GUARD);
+    (lo, (r.end as usize + GUARD).min(len).max(lo))
+}
+
 fn compact(found: &mut [(bool, u8, u8, String, Vec<Region>)], source: &mut Source) -> std::io::Result<Vec<i16>> {
     use std::collections::HashMap;
-    let mut out: Vec<i16> = Vec::new();
     let mut moved: HashMap<(u32, u32), i64> = HashMap::new();
+    // What will be copied, counted first and asked for at once: a vector left to grow holds up to twice a large bank.
+    let mut all = 0;
+    for r in found.iter().flat_map(|(_, _, _, _, regions)| regions) {
+        if moved.insert((r.start, r.end), 0).is_none() {
+            let (lo, hi) = guarded(r, source.len());
+            all += hi - lo;
+        }
+    }
+    moved.clear();
+    let mut out: Vec<i16> = Vec::new();
+    out.try_reserve_exact(all).map_err(|_| std::io::Error::from(std::io::ErrorKind::OutOfMemory))?;
     for (_, _, _, _, regions) in found.iter_mut() {
         for r in regions.iter_mut() {
-            let (lo, hi) = ((r.start as usize).saturating_sub(GUARD), (r.end as usize + GUARD).min(source.len()));
+            let (lo, hi) = guarded(r, source.len());
             // The shift from the old place to the new, kept by the sample's own start and end.
             let shift = match moved.get(&(r.start, r.end)) {
                 Some(&shift) => shift,
                 None => {
                     let at = out.len() as i64;
-                    source.copy(lo, hi.max(lo), &mut out)?;
+                    source.copy(lo, hi, &mut out)?;
                     let shift = at - lo as i64;
                     moved.insert((r.start, r.end), shift);
                     shift

@@ -215,11 +215,18 @@ mod tests {
         assert!(to_smf(&xmi(&[0xc0, 5])).unwrap_err().contains("no notes"));
     }
 
-    /// The real one in the shared corpus, when it is here.
+    /// A real one, when `NEUMETIK_MIDI_CORPUS` names a folder holding `xmi/thegrey.xmi` (6,140 bytes; not distributed here).
     #[test]
     fn the_corpus_file_converts() {
-        let p = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join("Coding/ansiapps-corpus/xmi/thegrey.xmi");
-        let Ok(b) = std::fs::read(&p) else { return };
+        let Some(dir) = std::env::var_os("NEUMETIK_MIDI_CORPUS") else {
+            eprintln!("skipped: set NEUMETIK_MIDI_CORPUS to a folder with xmi/thegrey.xmi");
+            return;
+        };
+        let Ok(b) = std::fs::read(std::path::Path::new(&dir).join("xmi/thegrey.xmi")) else { return };
+        if b.len() != 6140 {
+            eprintln!("skipped: xmi/thegrey.xmi is not the expected file");
+            return;
+        }
         let smf = to_smf(&b).unwrap();
         let p = crate::Song::from_midi(&smf).unwrap();
         assert!(p.duration() > 10.0, "{}", p.duration());

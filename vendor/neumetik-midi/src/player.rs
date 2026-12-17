@@ -31,6 +31,24 @@ impl Song {
         self.end
     }
 
+    /// The program numbers the song changes to, and 0 (where every channel
+    /// starts): what to keep of a large bank
+    /// ([`SoundBank::from_reader_with`](crate::SoundBank::from_reader_with)).
+    /// Every bank of a kept number, and the drum kit of that number, may be
+    /// played, so a host keeps them all. Not the programs a game sets itself.
+    pub fn programs(&self) -> [bool; 128] {
+        let mut used = [false; 128];
+        used[0] = true;
+        for e in &self.events {
+            if let Message::Channel(status, program, _) = e.message {
+                if status & 0xf0 == 0xc0 {
+                    used[usize::from(program & 0x7f)] = true;
+                }
+            }
+        }
+        used
+    }
+
     /// The loop the file marks, in seconds: a `loopStart` marker (or
     /// CC 111) and a `loopEnd` marker, or the end if it marks a start only.
     pub fn loop_points(&self) -> Option<(f64, f64)> {
@@ -49,6 +67,14 @@ pub enum PlayState {
     Paused,
 }
 
+/// After a song's last event, what still rings (releases, the last hits, the
+/// reverb) is played out: until it has stayed under `TAIL_QUIET` for a
+/// quarter of a second, and never more than `TAIL_MOST` seconds, the last
+/// `TAIL_FADE` of them faded.
+const TAIL_QUIET: f32 = 2.5e-4;
+const TAIL_MOST: f64 = 8.0;
+const TAIL_FADE: f64 = 1.0;
+
 /// Plays a [`Song`] through a [`Synth`]. Load a song, call
 /// [`play`](Player::play), and call [`render`](Player::render) (or
 /// [`render_interleaved`](Player::render_interleaved),
@@ -66,6 +92,9 @@ pub struct Player {
     at: f64,
     state: PlayState,
     finished: bool,
+    /// Past the song's end, its ring dying away: the frames of it played,
+    /// and how many of the latest were quiet.
+    tail: Option<(u64, u64)>,
     looping: bool,
     /// Loop points set by the game, over the song's own.
     loop_start: Option<f64>,
@@ -112,6 +141,7 @@ impl Player {
             at: 0.0,
             state: PlayState::Stopped,
             finished: false,
+            tail: None,
             looping: false,
             loop_start: None,
             loop_end: None,
@@ -182,8 +212,8 @@ impl Player {
         self.state == PlayState::Playing
     }
 
-    /// Whether it played to its end (and isn't looping); [`play`](Player::play)
-    /// starts it again.
+    /// Whether it played to its end, what was still ringing there included
+    /// (and isn't looping); [`play`](Player::play) starts it again.
     pub fn is_finished(&self) -> bool {
         self.finished
     }
@@ -201,6 +231,7 @@ impl Player {
         self.cursor = cursor;
         self.at = t;
         self.finished = false;
+        self.tail = None;
     }
 
     /// Where it's got to in the song, in seconds.
@@ -347,6 +378,7 @@ impl Player {
             let Some(next) = (if self.state == PlayState::Playing { self.advance() } else { None }) else {
                 // Stopped: what's still ringing, and any notes played live.
                 self.synth.render(&mut left[done..n], &mut right[done..n]);
+                self.ring_out(&mut left[done..n], &mut right[done..n]);
                 return;
             };
             let frames = ((next - self.at) * self.rate / self.speed).ceil().max(1.0);
@@ -396,11 +428,41 @@ impl Player {
         }
         let end = if self.looping { loop_end } else { song.end };
         if !self.looping && self.at >= song.end && self.cursor >= song.events.len() {
-            self.state = PlayState::Stopped;
-            self.finished = true;
+            if self.tail.is_none() {
+                // Keys still down, or held by the pedal, are let go.
+                for ch in 0..16 {
+                    self.synth.message(&Message::Channel(0xb0 | ch, 64, 0));
+                }
+                self.synth.all_notes_off();
+                self.tail = Some((0, 0));
+            }
             return None;
         }
         Some(song.events.get(self.cursor).map_or(end, |e| e.seconds.min(end)))
+    }
+
+    /// Counts what has just been rendered past the end of the song, and
+    /// finishes it once that has died away.
+    fn ring_out(&mut self, left: &mut [f32], right: &mut [f32]) {
+        if self.state != PlayState::Playing {
+            return;
+        }
+        let Some((mut age, mut quiet)) = self.tail else { return };
+        let (most, fade) = ((TAIL_MOST * self.rate) as u64, (TAIL_FADE * self.rate) as u64);
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            let gain = (most.saturating_sub(age) as f32 / fade as f32).min(1.0);
+            *l *= gain;
+            *r *= gain;
+            quiet = if l.abs() < TAIL_QUIET && r.abs() < TAIL_QUIET { quiet + 1 } else { 0 };
+            age += 1;
+        }
+        if quiet >= (self.rate / 4.0) as u64 || age >= most {
+            self.tail = None;
+            self.state = PlayState::Stopped;
+            self.finished = true;
+        } else {
+            self.tail = Some((age, quiet));
+        }
     }
 
     /// The next event at `t`, and the channels as they stand there.
@@ -419,5 +481,40 @@ impl Player {
         let (start, _) = self.loop_points();
         let (cursor, state) = self.chase(start);
         self.loop_from = (start, cursor, state);
+    }
+}
+
+#[cfg(test)]
+mod end_tests {
+    use super::*;
+
+    /// A format 0 file whose note off and end of track fall together, a quarter at 120 bpm after the note on.
+    fn cut_short() -> Vec<u8> {
+        let track = [0, 0xc0, 48, 0, 0x90, 60, 100, 96, 0x80, 60, 0, 0, 0xff, 0x2f, 0];
+        let mut f = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk".to_vec();
+        f.extend((track.len() as u32).to_be_bytes());
+        f.extend(track);
+        f
+    }
+
+    #[test]
+    fn what_rings_at_the_end_is_played_out() {
+        let mut p = Player::new(44_100);
+        p.load(&cut_short()).unwrap();
+        p.play();
+        let (mut l, mut r) = (vec![0.0f32; 512], vec![0.0f32; 512]);
+        let (mut frames, mut after_end, mut last) = (0u64, 0.0f32, 0.0f32);
+        while !p.is_finished() {
+            p.render(&mut l, &mut r);
+            if frames >= 22_050 {
+                after_end = l.iter().fold(after_end, |m, x| m.max(x.abs()));
+            }
+            last = l.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+            frames += 512;
+            assert!(frames < 44_100 * 10, "it never finished");
+        }
+        assert!(after_end > 0.01, "nothing rang after the end: {after_end}");
+        assert!(last < 1e-3, "it stopped while still sounding: {last}");
+        assert_eq!(p.state(), PlayState::Stopped);
     }
 }
