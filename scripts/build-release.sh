@@ -112,4 +112,4 @@ if [ -z "${CI:-}${MIDIDOS_NO_INSTALL:-}" ]; then
   rm -rf "$HOME/Applications/mididos.app"
   ditto "$APP" "$HOME/Applications/mididos.app"
 fi
-echo "Release in $OUT: upload mididos_${VERSION}_universal.app.zip and mididos-$VERSION-source.tar.gz together."
+echo "Release in $OUT: upload mididos_${VERSION}_universal.app.zip and mididos-$VERSION-source.tar.gz together, to the GitHub release v$VERSION: LICENCES.txt sends people there for the source."

@@ -15,14 +15,18 @@ git archive HEAD | tar x -C "$D"
 tar xzf "build/dosbox-pure-$DBP_COMMIT.tar.gz" -C "$D/build"
 echo "$DBP_COMMIT" > "$D/build/dosbox-pure/.pin"
 sh "$D/core/prepare.sh" "$D/build/dosbox-pure"
-# the GPL asks every changed file to say so (section 2a)
-for f in keyb2joypad.cpp dosbox_pure_libretro.cpp src/dos/dos.cpp src/dos/dos_execute.cpp src/dos/mididos_lfn.cpp \
-         src/cpu/core_dynrec/operators.h src/hardware/mpu401.cpp src/cpu/dyn_cache.h src/cpu/core_dynrec.cpp src/cpu/core_dynrec/risc_armv8le.h \
-         src/dos/dos_misc.cpp src/dos/mididos_cells.cpp; do
-	[ -f "$D/build/dosbox-pure/$f" ] || { echo "build-source: $f is gone from the core; update this list" >&2; exit 1; }
+# the GPL asks every changed file to say so (section 2a): all that differ from the archive as it was fetched, so none is missed
+mkdir "$W/upstream"; tar xzf "build/dosbox-pure-$DBP_COMMIT.tar.gz" -C "$W/upstream"
+(cd "$D/build/dosbox-pure" && find . -type f ! -name .pin | sort) > "$W/files"
+marked=0
+while IFS= read -r f; do
+	cmp -s "$W/upstream/dosbox-pure/$f" "$D/build/dosbox-pure/$f" && continue
+	case $f in *.cpp|*.h|*.c) ;; *) echo "build-source: $f is changed and cannot take a // notice; mark it here" >&2; exit 1 ;; esac
 	{ echo "// Changed by mididos, 2026: see NOTICE at the top of this archive for what and when."; cat "$D/build/dosbox-pure/$f"; } > "$W/changed"
 	cat "$W/changed" > "$D/build/dosbox-pure/$f"
-done
+	marked=$((marked + 1)); echo "marked as changed: $f"
+done < "$W/files"
+[ "$marked" -gt 0 ] || { echo "build-source: no changed file found in the core" >&2; exit 1; }
 cat > "$D/SOURCE.txt" <<END
 The source of mididos $VERSION (commit $(git rev-parse HEAD)).
 The core, DOSBox Pure $DBP_VERSION with our changes, is in build/dosbox-pure.

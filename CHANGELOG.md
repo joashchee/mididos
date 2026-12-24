@@ -10,6 +10,8 @@
   smoothly before the loud moment comes. Sound that fits comes out bit for bit as before, 2 ms later. A 100 Hz note at 1.5 times full scale:
   distortion -57 dB, where clipping gave -16. Measured on a Mac and in a container; not heard, and its cost on a unit is not measured.
 - `tests/test_synth.sh` now fails when a General MIDI check or one of the synthesizer's own tests does; before, it only said so.
+- **Where the source is:** `LICENCES.txt` gives its web address, and the Apple app's Licences screen links to it.
+- The source archive marks every file of the core that mididos changes, found by comparing with the original; `sblaster.cpp` was missed before.
 
 ## 0.4.0 (2026-12-17, not released)
 

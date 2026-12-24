@@ -22,8 +22,10 @@ mididos $VERSION, a DOS host for sound and MIDI. Copyright (C) 2026 Scoreless Mu
 mididos is free software: you may use it, copy it, change it and pass it on under the GNU General Public License, version 2 or
 (at your option) any later version. It comes with no warranty. The licence is below.
 
-Its complete source code, with the scripts that build it, is the file mididos-$VERSION-source.tar.gz, published beside every
-download of mididos.
+Its complete source code, with the scripts that build it, is free to download at
+https://github.com/joashchee/mididos
+This version's is at https://github.com/joashchee/mididos/releases/tag/v$VERSION ; a released version has it there as one file,
+mididos-$VERSION-source.tar.gz.
 
 It is built on DOSBox Pure by Bernhard Schelling, which is built on DOSBox by the DOSBox team.
 END

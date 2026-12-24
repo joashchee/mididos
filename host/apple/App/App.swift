@@ -291,6 +291,7 @@ struct LicencesView: View {
             HStack {
                 Text("Licences").font(.headline)
                 Spacer()
+                Link("Source code", destination: URL(string: "https://github.com/joashchee/mididos")!)
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding()
