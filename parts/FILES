@@ -1,0 +1,41 @@
+tiny386/LICENSE BSD-3-Clause
+tiny386/i386.c BSD-3-Clause (the project's)
+tiny386/i386.h BSD-3-Clause (the project's)
+tiny386/i386ins.def BSD-3-Clause (the project's)
+tiny386/simd.inc BSD-3-Clause (the project's)
+tiny386/fast/fast.c BSD-3-Clause (the project's)
+tiny386/fast/fast.h BSD-3-Clause (the project's)
+tiny386/fast/fast_ops.h BSD-3-Clause (the project's)
+tiny386/fast/fast_tab.h BSD-3-Clause (the project's)
+tiny386/fast/fast_verify.h BSD-3-Clause (the project's)
+tiny386/fpu.c BSD-3-Clause (the project's)
+tiny386/fpu.h BSD-3-Clause (the project's)
+tiny386/i8042.c MIT
+tiny386/i8042.h MIT (its .c)
+tiny386/i8254.c MIT
+tiny386/i8254.h MIT (its .c)
+tiny386/i8257.c MIT
+tiny386/i8257.h MIT (its .c)
+tiny386/i8259.c MIT
+tiny386/i8259.h MIT (its .c)
+tiny386/misc.c BSD-3-Clause (the project's)
+tiny386/misc.h BSD-3-Clause (the project's)
+tiny386/pcspk.c MIT
+tiny386/pcspk.h MIT (its .c)
+tiny386/pci.c MIT
+tiny386/pci.h MIT
+tiny386/sb16.c MIT
+tiny386/sb16.h MIT (its .c)
+tiny386/vga.c MIT
+tiny386/vga.h MIT (its .c)
+tiny386/vgafont.c public domain (fntcol16.zip, as its header says)
+ymfm/LICENSE BSD-3-Clause
+ymfm/src/ymfm.h BSD-3-Clause
+ymfm/src/ymfm_adpcm.cpp BSD-3-Clause
+ymfm/src/ymfm_adpcm.h BSD-3-Clause
+ymfm/src/ymfm_fm.h BSD-3-Clause
+ymfm/src/ymfm_fm.ipp BSD-3-Clause
+ymfm/src/ymfm_opl.cpp BSD-3-Clause
+ymfm/src/ymfm_opl.h BSD-3-Clause
+ymfm/src/ymfm_pcm.cpp BSD-3-Clause
+ymfm/src/ymfm_pcm.h BSD-3-Clause

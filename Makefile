@@ -1,0 +1,27 @@
+# The engine and its headless runner, for this computer. The iPhone and iPad app builds the same files (app/project.yml).
+B = build/host
+T = build/parts/tiny386
+Y = build/parts/ymfm/src
+WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-empty-body
+PART = -O2 -w -I$T -I$T/fast -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST
+PARTS = fast/fast fpu i8042 i8254 i8257 i8259 misc pci pcspk sb16 vga vgafont
+OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/bios.o $B/dos.o
+all: $B/run
+$B/run: $(OBJ) $B/run.o
+	$(CXX) $^ -lpthread -lm -o $@
+$B/t/%.o: $T/%.c
+	@mkdir -p $(@D)
+	$(CC) $(PART) -c $< -o $@
+$B/ymfm_%.o: $Y/ymfm_%.cpp
+	@mkdir -p $(@D)
+	$(CXX) -std=c++17 -O2 -w -I$Y -c $< -o $@
+$B/%.o: engine/%.c engine/inside.h engine/machine.h engine/fm.h engine/gus.h
+	@mkdir -p $(@D)
+	$(CC) -O2 $(WARN) -Iengine -I$T -c $< -o $@
+$B/fm.o: engine/fm.cpp engine/fm.h
+	@mkdir -p $(@D)
+	$(CXX) -std=c++17 -O2 -Wall -Iengine -I$Y -c $< -o $@
+$B/run.o: host/run.c engine/machine.h
+	@mkdir -p $(@D)
+	$(CC) -O2 $(WARN) -Iengine -c $< -o $@
+.PHONY: all

@@ -1,0 +1,7 @@
+Fetched at build time at the commits and hashes in parts/PIN; parts/FILES lists every file used, with its licence:
+  - tiny386 by Chunhui He, BSD-3-Clause, https://github.com/hchunhui/tiny386 : the processor, and its devices, which it ported from
+    QEMU and TinyEMU (MIT; Fabrice Bellard, Vassili Karpov (malc) and others, each named in its file). Its FM synthesizer (LGPL) and
+    its BIOS (LGPL) are not used, fetched into a build or shipped. The 8x16 text font is public domain.
+  - ymfm by Aaron Giles, BSD-3-Clause, https://github.com/aaronsgiles/ymfm : the OPL3.
+The BIOS, the DOS, the UltraSound and the MIDI port (engine/) are our own, written from documented interfaces.
+No DOS programs, games, ROMs or sound banks are included.

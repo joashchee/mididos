@@ -1,0 +1,236 @@
+#include "inside.h"
+#include <stdarg.h>
+#include <sys/mman.h>
+#include <time.h>
+
+// what tiny386 asks of its host
+static uint64_t micros(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000 + (uint64_t)t.tv_nsec / 1000; }
+uint32_t get_uticks(void) { return (uint32_t)micros(); }
+void *bigmalloc(size_t n) { void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); return p == MAP_FAILED ? NULL : p; }
+
+void say(Machine *m, const char *format, ...) {
+    char line[300]; va_list a;
+    if (!m->setup.text) return;
+    va_start(a, format); vsnprintf(line, sizeof line, format, a); va_end(a);
+    m->setup.text(m->setup.user, line);
+}
+
+static void raise_irq(void *cpu, PicState2 *pic) { (void)pic; cpui386_raise_irq(cpu); }
+static int read_irq(void *pic) { return i8259_read_irq(pic); }
+static void set_irq(void *pic, int irq, int level) { i8259_set_irq(pic, irq, level); }
+static void reset_asked(void *o) { ((Machine *)o)->ended = true; }
+
+// an interrupt stub's OUT: our BIOS or DOS answers, with the caller's registers in m->r
+static void trap(Machine *m, int n) {
+    CPUI386_State before;
+    cpui386_get_state(m->cpu, &m->r);
+    before = m->r;
+    m->frame = (m->r.seg[SS] & 0xFFFF) * 16 + (m->r.gpr[SP] & 0xFFFF);
+    m->wait = false;
+    static int trace = -1; if (trace < 0) trace = getenv("MACHINE_TRACE") != NULL;
+    if (trace && n != 8) fprintf(stderr, "int %02X ax=%04X bx=%04X cx=%04X dx=%04X ds=%04X es=%04X from %04X:%04X ss:sp %04X:%04X\n", n, r16(m, AX), r16(m, BX), r16(m, CX), r16(m, DX),
+        m->r.seg[DS], m->r.seg[ES], get16(m->mem + m->frame + 2), get16(m->mem + m->frame), m->r.seg[SS], r16(m, SP));
+    if (n >= 0x20 && n <= 0x2F && n != 0x2F) dos_call(m, n); else bios_call(m, n);
+    if (!m->wait) {
+        for (int i = 0; i < 8; i++) if (m->r.gpr[i] != before.gpr[i]) cpui386_set_gpr(m->cpu, i, m->r.gpr[i]);
+        for (int i = 0; i < 6; i++) if (i != CS && m->r.seg[i] != before.seg[i]) cpui386_load_seg(m->cpu, i, (int)m->r.seg[i]);
+    }
+    cpu_setflags(m->cpu, m->wait ? CF : 0, m->wait ? 0 : CF);        // carry: the stub rests and asks again
+}
+
+static void mpu_irq(Machine *m) { set_irq(m->pic, 9, m->mpu.uart && m->mpu.head != m->mpu.tail); }
+
+static bool is_gus(int p) { return (p >= 0x240 && p <= 0x24F) || (p >= 0x340 && p <= 0x347); }
+static void gus_irq(void *m, int level) { set_irq(((Machine *)m)->pic, 5, level); }
+
+static uint8_t in8(void *o, int p) {
+    Machine *m = o;
+    if (is_gus(p)) return (uint8_t)gus_read(m->gus, p, micros());
+    switch (p) {
+    case 0x20: case 0x21: case 0xA0: case 0xA1: return (uint8_t)i8259_ioport_read(m->pic, (uint32_t)p);
+    case 0x40: case 0x41: case 0x42: case 0x43: return (uint8_t)i8254_ioport_read(m->pit, (uint32_t)p);
+    case 0x60: return (uint8_t)kbd_read_data(m->i8042, (uint32_t)p);
+    case 0x61: return (uint8_t)pcspk_ioport_read(m->speaker);
+    case 0x64: return (uint8_t)kbd_read_status(m->i8042, (uint32_t)p);
+    case 0x70: case 0x71: return cmos_ioport_read(m->cmos, p);
+    case 0x92: return m->port92;
+    case 0x330:
+        if (m->mpu.ack >= 0) { p = m->mpu.ack; m->mpu.ack = -1; return (uint8_t)p; }
+        if (m->mpu.head == m->mpu.tail) return 0xFF;
+        p = m->mpu.in[m->mpu.tail++ % sizeof m->mpu.in]; mpu_irq(m); return (uint8_t)p;
+    case 0x331: return m->mpu.ack >= 0 || m->mpu.head != m->mpu.tail ? 0x00 : 0x80;
+    case 0x225: return (uint8_t)sb16_mixer_read(m->sb16, (uint32_t)p);
+    case 0x226: case 0x22A: case 0x22C: case 0x22D: case 0x22E: case 0x22F: return (uint8_t)sb16_dsp_read(m->sb16, (uint32_t)p);
+    case 0x220: case 0x222: case 0x228: case 0x388: case 0x38A: return fm_status(m->fm, micros());
+    }
+    if (p < 0x08) return (uint8_t)i8257_read_chan(m->dma, (uint32_t)p, 1);
+    if (p < 0x10) return (uint8_t)i8257_read_cont(m->dma, (uint32_t)p - 8, 1);
+    if (p >= 0x81 && p <= 0x87) return (uint8_t)i8257_read_page(m->dma, (uint32_t)p - 0x80);
+    if (p >= 0x89 && p <= 0x8F) return (uint8_t)i8257_read_page(m->hdma, (uint32_t)p - 0x88);
+    if (p >= 0xC0 && p <= 0xCF) return (uint8_t)i8257_read_chan(m->hdma, (uint32_t)p - 0xC0, 1);
+    if (p >= 0xD0 && p <= 0xDF) return (uint8_t)i8257_read_cont(m->hdma, (uint32_t)p - 0xD0, 1);
+    if ((p >= 0x3B4 && p <= 0x3B5) || p == 0x3BA || (p >= 0x3C0 && p <= 0x3DF)) return (uint8_t)vga_ioport_read(m->vga, (uint32_t)p);
+    return 0xFF;
+}
+static void out8(void *o, int p, uint8_t v) {
+    Machine *m = o;
+    if (is_gus(p)) { gus_write(m->gus, p, v, micros()); return; }
+    if (p >= 0xE0 && p <= 0xF5) { for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][1] == p) trap(m, TRAPS[i][0]); return; }
+    switch (p) {
+    case 0x20: case 0x21: case 0xA0: case 0xA1: i8259_ioport_write(m->pic, (uint32_t)p, v); return;
+    case 0x40: case 0x41: case 0x42: case 0x43: i8254_ioport_write(m->pit, (uint32_t)p, v); return;
+    case 0x60: kbd_write_data(m->i8042, (uint32_t)p, v); return;
+    case 0x61: pcspk_ioport_write(m->speaker, v); return;
+    case 0x64: kbd_write_command(m->i8042, (uint32_t)p, v); return;
+    case 0x70: case 0x71: cmos_ioport_write(m->cmos, p, v); return;
+    case 0x92: m->port92 = v; return;
+    case 0x330: if (m->mpu.uart && m->setup.midi_out) m->setup.midi_out(m->setup.user, &v, 1); return;
+    case 0x331:
+        if (v == 0xFF) { if (!m->mpu.uart) m->mpu.ack = 0xFE; m->mpu.uart = false; m->mpu.head = m->mpu.tail = 0; }
+        else if (!m->mpu.uart) { m->mpu.ack = 0xFE; if (v == 0x3F) m->mpu.uart = true; }
+        return;
+    case 0x224: sb16_mixer_write_indexb(m->sb16, (uint32_t)p, v); return;
+    case 0x225: sb16_mixer_write_datab(m->sb16, (uint32_t)p, v); return;
+    case 0x226: case 0x22C: sb16_dsp_write(m->sb16, (uint32_t)p, v); return;
+    case 0x220: case 0x221: case 0x222: case 0x223: fm_write(m->fm, p - 0x220, v, micros()); return;
+    case 0x228: case 0x229: fm_write(m->fm, p - 0x228, v, micros()); return;
+    case 0x388: case 0x389: case 0x38A: case 0x38B: fm_write(m->fm, p - 0x388, v, micros()); return;
+    }
+    if (p < 0x08) i8257_write_chan(m->dma, (uint32_t)p, v, 1);
+    else if (p < 0x10) i8257_write_cont(m->dma, (uint32_t)p - 8, v, 1);
+    else if (p >= 0x81 && p <= 0x87) i8257_write_page(m->dma, (uint32_t)p - 0x80, v);
+    else if (p >= 0x89 && p <= 0x8F) i8257_write_page(m->hdma, (uint32_t)p - 0x88, v);
+    else if (p >= 0xC0 && p <= 0xCF) i8257_write_chan(m->hdma, (uint32_t)p - 0xC0, v, 1);
+    else if (p >= 0xD0 && p <= 0xDF) i8257_write_cont(m->hdma, (uint32_t)p - 0xD0, v, 1);
+    else if ((p >= 0x3B4 && p <= 0x3B5) || p == 0x3BA || (p >= 0x3C0 && p <= 0x3DF)) vga_ioport_write(m->vga, (uint32_t)p, v);
+}
+static uint16_t in16(void *o, int p) {
+    if (p == 0x1CE || p == 0x1CF) return (uint16_t)vbe_read(((Machine *)o)->vga, (uint32_t)p - 0x1CE);
+    if (is_gus(p)) return (uint16_t)gus_read16(((Machine *)o)->gus, p, micros());
+    return (uint16_t)(in8(o, p) | in8(o, p + 1) << 8);
+}
+static void out16(void *o, int p, uint16_t v) {
+    if (p == 0x1CE || p == 0x1CF) { vbe_write(((Machine *)o)->vga, (uint32_t)p - 0x1CE, v); return; }
+    if (is_gus(p)) { gus_write16(((Machine *)o)->gus, p, v, micros()); return; }
+    out8(o, p, (uint8_t)v); out8(o, p + 1, (uint8_t)(v >> 8));
+}
+static uint32_t in32(void *o, int p) { return in16(o, p) | (uint32_t)in16(o, p + 2) << 16; }
+static void out32(void *o, int p, uint32_t v) { out16(o, p, (uint16_t)v); out16(o, p + 2, (uint16_t)(v >> 16)); }
+static int in_many(void *o, int p, uint8_t *b, int size, int n) { (void)o; (void)p; (void)b; (void)size; (void)n; return 0; }
+static int out_many(void *o, int p, uint8_t *b, int size, int n) { (void)o; (void)p; (void)b; (void)size; (void)n; return 0; }
+
+// video memory: the window at A0000h, and the whole of it at LFB
+static uint8_t mem_r8(void *o, uint32_t a) {
+    Machine *m = o;
+    if (a >= LFB) return a - LFB < m->vram_size ? m->vram[a - LFB] : 0xFF;
+    return a < 0xC0000 ? vga_mem_read(m->vga, a - 0xA0000) : 0xFF;
+}
+static void mem_w8(void *o, uint32_t a, uint8_t v) {
+    Machine *m = o;
+    if (a >= LFB) { if (a - LFB < m->vram_size) m->vram[a - LFB] = v; }
+    else if (a < 0xC0000) vga_mem_write(m->vga, a - 0xA0000, v);
+}
+static uint16_t mem_r16(void *o, uint32_t a) { return (uint16_t)(mem_r8(o, a) | mem_r8(o, a + 1) << 8); }
+static uint32_t mem_r32(void *o, uint32_t a) { return mem_r16(o, a) | (uint32_t)mem_r16(o, a + 2) << 16; }
+static void mem_w16(void *o, uint32_t a, uint16_t v) {
+    Machine *m = o;
+    if (a >= LFB) { if (a - LFB + 1 < m->vram_size) memcpy(m->vram + (a - LFB), &v, 2); }
+    else if (a < 0xC0000) vga_mem_write16(m->vga, a - 0xA0000, v);
+}
+static void mem_w32(void *o, uint32_t a, uint32_t v) {
+    Machine *m = o;
+    if (a >= LFB) { if (a - LFB + 3 < m->vram_size) memcpy(m->vram + (a - LFB), &v, 4); }
+    else if (a < 0xC0000) vga_mem_write32(m->vga, a - 0xA0000, v);
+}
+static bool mem_many(void *o, uint32_t a, uint8_t *b, int n) {
+    Machine *m = o;
+    if (a >= LFB) { if (a - LFB + (uint32_t)n > m->vram_size) return false; memcpy(m->vram + (a - LFB), b, (size_t)n); return true; }
+    return a < 0xC0000 && vga_mem_write_string(m->vga, a - 0xA0000, b, n);
+}
+
+Machine *machine_new(const MachineSetup *setup) {
+    Machine *m = calloc(1, sizeof *m);
+    CPU_CB *cb = NULL;
+    m->setup = *setup;
+    m->mem_size = (uint32_t)(setup->memory_mb ? setup->memory_mb : 16) << 20;
+    m->mem = bigmalloc(m->mem_size);
+    m->vram_size = 2u << 20; m->vram = bigmalloc(m->vram_size);
+    m->picture = bigmalloc(MACHINE_W * MACHINE_H * 4);
+    m->cpu = cpui386_new(4, (char *)m->mem, m->mem_size, &cb);
+    cpui386_enable_fpu(m->cpu);
+    m->pic = i8259_init(raise_irq, m->cpu);
+    m->pit = i8254_init(0, m->pic, set_irq);
+    m->cmos = cmos_init(m->mem_size, 8, m->pic, set_irq);
+    m->vga = vga_init((char *)m->vram, (int)m->vram_size, (uint8_t *)m->picture, MACHINE_W, MACHINE_H);
+    m->i8042 = i8042_init(&m->kbd, &m->ps2mouse, 1, 12, m->pic, set_irq, m, reset_asked);
+    m->dma = i8257_new((char *)m->mem, m->mem_size, 0x00, 0x80, 0x480, 0);
+    m->hdma = i8257_new((char *)m->mem, m->mem_size, 0xC0, 0x88, 0x488, 1);
+    m->sb16 = sb16_new(0x220, 7, m->dma, m->hdma, m->pic, set_irq);
+    m->speaker = pcspk_init(m->pit);
+    m->fm = fm_new();
+    m->gus = gus_new(m->dma, m->hdma, 3, gus_irq, m);
+    m->port92 = 2; m->mpu.ack = -1;
+    *cb = (CPU_CB){ .pic = m->pic, .pic_read_irq = read_irq, .io = m, .io_read8 = in8, .io_write8 = out8, .io_read16 = in16,
+        .io_write16 = out16, .io_read32 = in32, .io_write32 = out32, .io_read_string = in_many, .io_write_string = out_many,
+        .iomem = m, .iomem_read8 = mem_r8, .iomem_write8 = mem_w8, .iomem_read16 = mem_r16, .iomem_write16 = mem_w16,
+        .iomem_read32 = mem_r32, .iomem_write32 = mem_w32, .iomem_write_string = mem_many };
+    cpui386_reset(m->cpu);
+    bios_start(m);
+    m->dos = dos_new(m);
+    return m;
+}
+bool machine_start(Machine *m, const char *program, const char *arguments) { m->ended = false; return dos_start(m, program, arguments); }
+bool machine_run(Machine *m) {
+    i8254_update_irq(m->pit);
+    cmos_update_irq(m->cmos);
+    kbd_step(m->i8042);
+    gus_poll(m->gus, micros());
+    i8257_dma_run(m->dma);
+    i8257_dma_run(m->hdma);
+    if (!m->ended) cpui386_step(m->cpu, 10240);
+    vga_step(m->vga);
+    return !m->ended;
+}
+int machine_exit_code(const Machine *m) { return m->exit_code; }
+static void drawn(void *o, int x, int y, int w, int h) { (void)o; (void)x; (void)y; (void)w; (void)h; }
+const uint32_t *machine_picture(Machine *m, int *w, int *h) {
+    vga_refresh(m->vga, drawn, NULL, 1);
+    *w = m->vbe_mode ? 640 : m->mode == 0x13 || m->mode == 0x12 || m->mode == 0x11 ? 640 : MACHINE_W;      // drawn in the middle
+    *h = m->vbe_mode ? m->mouse_h : m->mode == 0x12 || m->mode == 0x11 ? 480 : 400;
+    return m->picture + (MACHINE_H - *h) / 2 * MACHINE_W + (MACHINE_W - *w) / 2;
+}
+void machine_audio(Machine *m, int16_t *out, int frames) {
+    memset(out, 0, (size_t)frames * 4);
+    sb16_audio_callback(m->sb16, (uint8_t *)out, frames * 4);
+    fm_add(m->fm, out, frames, MACHINE_RATE);
+    gus_add(m->gus, out, frames, micros());
+    if (pcspk_get_active_out(m->speaker) && frames <= 1024) {
+        uint8_t beep[1024];
+        memset(beep, 0x80, sizeof beep);
+        pcspk_callback(m->speaker, beep, frames);
+        for (int i = 0; i < frames * 2; i++) {
+            int v = out[i] + ((beep[i / 2] - 0x80) << 5);
+            out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+        }
+    }
+}
+void machine_key(Machine *m, int scancode, bool down) { ps2_put_keycode(m->kbd, down, scancode); }
+void machine_mouse(Machine *m, int x, int y, int buttons) { m->mouse.x = x; m->mouse.y = y; int was = m->mouse.buttons; m->mouse.buttons = buttons;
+    for (int b = 0; b < 3; b++) if ((was ^ buttons) >> b & 1) {
+        int down = buttons >> b & 1;
+        bios_mouse_moved(m);
+        if (down) { m->mouse.press[b].n++; m->mouse.press[b].x = m->mouse.mx; m->mouse.press[b].y = m->mouse.my; }
+        else { m->mouse.release[b].n++; m->mouse.release[b].x = m->mouse.mx; m->mouse.release[b].y = m->mouse.my; }
+    }
+    bios_mouse_moved(m);
+}
+void machine_midi_in(Machine *m, const uint8_t *b, int n) {
+    while (n-- && m->mpu.head - m->mpu.tail < sizeof m->mpu.in) m->mpu.in[m->mpu.head++ % sizeof m->mpu.in] = *b++;
+    mpu_irq(m);
+}
+void machine_free(Machine *m) {
+    if (!m) return;
+    dos_free(m->dos); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
+    munmap(m->mem, m->mem_size); munmap(m->vram, m->vram_size); munmap(m->picture, MACHINE_W * MACHINE_H * 4);
+    free(m);            // tiny386's devices have no way to be freed: a few kilobytes a run
+}

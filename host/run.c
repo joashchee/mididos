@@ -1,0 +1,47 @@
+// Runs one DOS program with no window: for tests and measuring.
+//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-k KEYS] FOLDER_C PROGRAM [ARGUMENTS]
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <time.h>
+#include <unistd.h>
+#include "machine.h"
+static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
+static void text(void *u, const char *s) { (void)u; fprintf(stderr, "machine: %s\n", s); }
+static long midi_bytes; static void midi(void *u, const uint8_t *b, int n) { (void)u; (void)b; midi_bytes += n; }
+static volatile bool running = true; static FILE *sound;
+static void *audio(void *p) {                               // in real time, as a device's sound thread
+    int16_t b[1024]; double at = now();
+    while (running) {
+        machine_audio(p, b, 512); if (sound) fwrite(b, 1, sizeof b, sound);
+        at += 512.0 / MACHINE_RATE; double d = at - now();
+        if (d > 0) usleep((useconds_t)(d * 1e6));
+    }
+    return NULL;
+}
+int main(int argc, char **argv) {
+    const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; int envs = 4, o; double limit = 60; const char *picture = NULL, *keys = "";
+    MachineSetup s = { .text = text, .midi_out = midi };
+    while ((o = getopt(argc, argv, "t:d:w:p:e:k:")) != -1) switch (o) {
+        case 't': limit = atof(optarg); break; case 'd': s.drive_d = optarg; break; case 'w': sound = fopen(optarg, "wb"); break;
+        case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; default: return 2; }
+    if (argc - optind < 2) { fprintf(stderr, "run: a folder and a program are needed\n"); return 2; }
+    s.drive_c = argv[optind]; s.env = env;
+    Machine *m = machine_new(&s); pthread_t t;
+    if (!machine_start(m, argv[optind + 1], argc - optind > 2 ? argv[optind + 2] : "")) return 3;
+    pthread_create(&t, NULL, audio, m);
+    double start = now(), key = start + 0.5; bool more;
+    while ((more = machine_run(m)) && now() - start < limit)
+        if (*keys && now() > key) { int c = (int)strtol(keys, (char **)&keys, 16); machine_key(m, c, true); machine_key(m, c, false); key = now() + 0.1; if (*keys) keys++; }
+    running = false; pthread_join(t, NULL);
+    if (picture) { int w, h; const uint32_t *p = machine_picture(m, &w, &h); FILE *f = fopen(picture, "wb"); fprintf(f, "P6\n%d %d\n255\n", w, h);
+        for (int y = 0; y < h; y++, p += MACHINE_W) for (int i = 0; i < w; i++) { fputc((int)(p[i] >> 16 & 255), f); fputc((int)(p[i] >> 8 & 255), f); fputc((int)(p[i] & 255), f); } fclose(f); }
+    if (sound) fclose(sound);
+    struct rusage u; getrusage(RUSAGE_SELF, &u);
+    fprintf(stderr, "%s after %.1f s, exit code %d, processor %.1f s, MIDI bytes %ld\n", more ? "stopped" : "ended", now() - start, machine_exit_code(m), (double)u.ru_utime.tv_sec + u.ru_utime.tv_usec / 1e6, midi_bytes);
+    int code = more ? 124 : machine_exit_code(m);
+    machine_free(m);
+    return code;
+}

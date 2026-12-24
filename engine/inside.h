@@ -1,0 +1,80 @@
+// Shared by machine.c, bios.c and dos.c only.
+#pragma once
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "machine.h"
+#include "i386.h"
+#include "i8042.h"
+#include "i8254.h"
+#include "i8257.h"
+#include "i8259.h"
+#include "misc.h"
+#include "pcspk.h"
+#include "sb16.h"
+#include "vga.h"
+#include "fm.h"
+#include "gus.h"
+
+enum { AX, CX, DX, BX, SP, BP, SI, DI };
+enum { ES, CS, SS, DS, FS, GS };
+enum { CF = 1, ZF = 0x40, IF_ = 0x200 };
+// the stubs' OUT: each interrupt we answer has its own port, where no PC device is (tiny386 does not keep IP up to date during one)
+static const uint8_t TRAPS[][2] = { {0x00,0xE0}, {0x06,0xE1}, {0x08,0xE2}, {0x09,0xE3}, {0x10,0xE4}, {0x11,0xE5}, {0x12,0xE6}, {0x13,0xE7}, {0x14,0xE8},
+    {0x15,0xE9}, {0x16,0xEA}, {0x17,0xEB}, {0x1A,0xEC}, {0x20,0xED}, {0x21,0xEE}, {0x27,0xEF}, {0x28,0xF2}, {0x29,0xF3}, {0x2F,0xF4}, {0x33,0xF5} };
+enum { TRAP_COUNT = sizeof TRAPS / sizeof *TRAPS };
+#define ROM_SEG 0xF000
+#define STUB(n) ((n) * 32)             // offset of interrupt n's stub in the ROM segment
+#define LFB 0xE0000000u
+
+typedef struct Dos Dos;
+
+struct Machine {
+    MachineSetup setup;
+    CPUI386 *cpu;
+    uint8_t *mem; uint32_t mem_size;
+    uint8_t *vram; uint32_t vram_size;
+    uint32_t *picture;
+    PicState2 *pic; PITState *pit; CMOS *cmos; VGAState *vga;
+    KBDState *i8042; PS2KbdState *kbd; PS2MouseState *ps2mouse;
+    I8257State *dma, *hdma; SB16State *sb16; PCSpkState *speaker; Fm *fm; Gus *gus;
+    uint8_t port92;
+    bool ended; int exit_code;
+    // the interrupt being answered
+    CPUI386_State r;
+    uint32_t frame;                    // where its IP, CS and FLAGS lie
+    bool wait;                         // ask again after the next hardware interrupt
+    // video
+    int mode, cols, rows; int vbe_mode, mouse_h;     // mouse_h: the picture's height in a VESA mode
+    // mouse (INT 33h)
+    struct { int x, y, buttons, minx, maxx, miny, maxy, shown; int mx, my;
+             struct { int n, x, y; } press[3], release[3]; } mouse;
+    // MPU-401, UART mode
+    struct { uint8_t in[1024]; unsigned head, tail; bool uart; int ack; } mpu;
+    Dos *dos;
+};
+
+static inline uint16_t get16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+static inline uint32_t get32(const uint8_t *p) { return get16(p) | (uint32_t)get16(p + 2) << 16; }
+static inline void put16(uint8_t *p, unsigned v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+static inline void put32(uint8_t *p, uint32_t v) { put16(p, v); put16(p + 2, v >> 16); }
+static inline uint8_t *at(Machine *m, unsigned seg, unsigned off) { return m->mem + ((seg & 0xFFFF) * 16 + (off & 0xFFFF)); }
+// the caller's registers: 16 and 8 bits of them
+static inline unsigned r16(Machine *m, int i) { return m->r.gpr[i] & 0xFFFF; }
+static inline unsigned lo(Machine *m, int i) { return m->r.gpr[i] & 0xFF; }
+static inline unsigned hi(Machine *m, int i) { return m->r.gpr[i] >> 8 & 0xFF; }
+static inline void set16(Machine *m, int i, unsigned v) { m->r.gpr[i] = (m->r.gpr[i] & 0xFFFF0000u) | (v & 0xFFFF); }
+static inline void setlo(Machine *m, int i, unsigned v) { m->r.gpr[i] = (m->r.gpr[i] & ~0xFFu) | (v & 0xFF); }
+static inline void sethi(Machine *m, int i, unsigned v) { m->r.gpr[i] = (m->r.gpr[i] & ~0xFF00u) | (v & 0xFF) << 8; }
+static inline void flag(Machine *m, unsigned f, bool on) { uint8_t *p = m->mem + m->frame + 4; put16(p, on ? get16(p) | f : get16(p) & ~f); }
+
+void say(Machine *m, const char *format, ...);
+void bios_start(Machine *m);
+void bios_call(Machine *m, int n);
+void bios_putc(Machine *m, int c);
+int  bios_key(Machine *m, bool take);         // -1: none; else scan << 8 | ascii
+void bios_mouse_moved(Machine *m);
+Dos *dos_new(Machine *m);
+void dos_free(Dos *d);
+void dos_call(Machine *m, int n);
+bool dos_start(Machine *m, const char *program, const char *arguments);

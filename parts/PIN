@@ -1,0 +1,3 @@
+# name, commit, SHA-256 of the archive, address; fetched at build time by scripts/fetch-parts.sh, never kept here
+tiny386 10003c36b948662e5851cff5ca448aaeea78c207 201a6bada66bb2e52256cdb89e76f4372d877b53835d1e2afa02e5a609d4b900 https://codeload.github.com/hchunhui/tiny386/tar.gz/10003c36b948662e5851cff5ca448aaeea78c207
+ymfm 7c14828549bcfc0fde5347aa32518eb25386d68b d7d4d005bbf0b26ee00eae20609db08b5775e9071e1f47e79e1f1d0d53e10460 https://codeload.github.com/aaronsgiles/ymfm/tar.gz/7c14828549bcfc0fde5347aa32518eb25386d68b

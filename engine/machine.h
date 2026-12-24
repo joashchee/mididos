@@ -1,0 +1,35 @@
+// The machine under the DOS programs: tiny386's processor and devices, with our own BIOS (bios.c) and DOS (dos.c).
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct Machine Machine;
+
+typedef struct {
+    const char *drive_c, *drive_d;     // host folders; drive_d may be NULL
+    const char *const *env;            // "NAME=value" strings, NULL at the end; may be NULL
+    int memory_mb;                     // 0: 16
+    void (*midi_out)(void *user, const uint8_t *bytes, int count);
+    void (*text)(void *user, const char *line);   // what a developer may want to read
+    void *user;
+} MachineSetup;
+
+enum { MACHINE_W = 720, MACHINE_H = 480, MACHINE_RATE = 44100 };
+
+Machine *machine_new(const MachineSetup *setup);
+bool machine_start(Machine *m, const char *program, const char *arguments);   // a DOS path, as C:\GAME\GAME.EXE
+bool machine_run(Machine *m);                       // a short slice; false when the program has ended
+int  machine_exit_code(const Machine *m);
+void machine_audio(Machine *m, int16_t *stereo, int frames);    // any one thread; adds up to 512 frames a call
+const uint32_t *machine_picture(Machine *m, int *w, int *h);    // rows are MACHINE_W pixels apart; 0x00RRGGBB
+void machine_key(Machine *m, int scancode, bool down);          // set 1; 0xE0xx for the grey keys
+void machine_mouse(Machine *m, int x, int y, int buttons);      // 0..65535 across the picture
+void machine_midi_in(Machine *m, const uint8_t *bytes, int count);
+void machine_free(Machine *m);
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,0 +1,20 @@
+# MIDIDOS for iPhone and iPad
+
+A DOS machine for sound and MIDI. This branch shares no code and no history with `main`, which is the version for other computers.
+
+**Early.** It runs in a test runner on a Mac. The app compiles for iPhone and iPad and has not been run on one.
+
+- A 486 with 16 MB, VGA text and 320x200, VESA 640x400 and 640x480; Sound Blaster 16 (220h, IRQ 7, DMA 1 and 5), OPL3, UltraSound with
+  1 MB (240h, IRQ 5, DMA 3), PC speaker, MPU-401 in UART mode (330h, IRQ 9).
+- Its own BIOS and DOS 5: C: and D: are folders. Nothing outside them can be reached.
+
+Not there yet: long file names, other VGA modes, XMS and EMS, a mouse handler called by the driver, a command interpreter, recording sound,
+the MPU-401's intelligent mode, a built-in MIDI synthesizer.
+
+    scripts/fetch-parts.sh       # the parts, at the hashes in parts/PIN
+    make                         # build/host/run, the test runner
+    tests/run.sh                 # needs nasm
+    build/host/run -d DATA_FOLDER FOLDER 'C:\PROGRAM.EXE'
+    scripts/build-app.sh check   # compiles the app for iPhone and iPad; without `check` it makes the Xcode project (XcodeGen)
+
+`engine/` is the machine, `host/` the test runner, `app/` the app. `scripts/check-licences.sh` fails on any GPL or LGPL source.

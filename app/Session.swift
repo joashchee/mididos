@@ -1,0 +1,123 @@
+// One machine at a time: it runs on its own thread, its sound is pulled by the system's sound thread, its picture is taken 60 times a second.
+import AVFoundation
+import SwiftUI
+
+final class Session: ObservableObject {
+    @Published private(set) var programs: [String] = []
+    @Published private(set) var running = false
+    @Published private(set) var image: CGImage?
+    @Published private(set) var load = ""
+    @Published private(set) var lastRun: String?
+    @Published var problem: String?
+
+    private var folder: URL?
+    private var machine: OpaquePointer?
+    private var engine: AVAudioEngine?
+    private let gate = NSLock()                 // held for a moment only: the machine's thread takes `waiting` between two slices
+    private var waiting: [(OpaquePointer) -> Void] = []
+    private var stopping = false
+    private var late = 0
+
+    func open(_ url: URL) {
+        folder?.stopAccessingSecurityScopedResource()
+        guard url.startAccessingSecurityScopedResource() else { problem = "This folder cannot be opened."; return }
+        folder = url
+        do {
+            programs = try FileManager.default.contentsOfDirectory(atPath: url.path)
+                .filter { ["exe", "com"].contains(($0 as NSString).pathExtension.lowercased()) && ($0 as NSString).deletingPathExtension.count <= 8 }.map { $0.uppercased() }.sorted()
+            if programs.isEmpty { problem = "There is no DOS program (.EXE or .COM) in this folder." }
+        } catch { problem = error.localizedDescription }
+    }
+
+    func start(_ program: String) {
+        guard !running, let folder else { return }
+        let data = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("DOSDATA")
+        do { try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true) } catch { problem = error.localizedDescription; return }
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
+                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=0"]
+        machine = make(c: folder.path, d: data.path, env: env)
+        guard let machine, machine_start(machine, "C:\\\(program)", "") else {
+            machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
+        }
+        do { try startSound(machine) } catch { machine_free(machine); self.machine = nil; problem = "There is no sound: \(error.localizedDescription)"; return }
+        running = true; stopping = false; waiting = []; image = nil; late = 0
+        UIApplication.shared.isIdleTimerDisabled = true
+        let thread = Thread { [self] in work(machine) }
+        thread.qualityOfService = .userInteractive; thread.name = "mididos machine"; thread.start()
+    }
+    func stop() { gate.withLock { stopping = true } }
+
+    private func make(c: String, d: String, env: [String]) -> OpaquePointer? {
+        let strings = env.map { strdup($0) }, cc = strdup(c), dd = strdup(d)                    // kept while the app runs: a few hundred bytes a start
+        let list = UnsafeMutablePointer<UnsafePointer<CChar>?>.allocate(capacity: strings.count + 1)
+        for (i, s) in strings.enumerated() { list[i] = UnsafePointer(s) }
+        list[strings.count] = nil
+        var setup = MachineSetup()
+        setup.drive_c = UnsafePointer(cc); setup.drive_d = UnsafePointer(dd); setup.env = UnsafePointer(list)
+        return machine_new(&setup)
+    }
+    private func work(_ m: OpaquePointer) {
+        let began = CACurrentMediaTime(); var shown = began, told = began, told_cpu = cpu(), more = true
+        while more {
+            gate.lock(); let todo = waiting; waiting.removeAll(); let end = stopping; gate.unlock()
+            todo.forEach { $0(m) }
+            more = machine_run(m) && !end
+            let now = CACurrentMediaTime()
+            if now - shown >= 1.0 / 60 { shown = now; let p = picture(m); DispatchQueue.main.async { self.image = p } }
+            if now - told >= 1 {
+                let c = cpu(), percent = Int((c - told_cpu) / (now - told) * 100); told = now; told_cpu = c
+                DispatchQueue.main.async { self.load = "\(percent)%" }
+            }
+        }
+        let seconds = CACurrentMediaTime() - began, used = cpu(), code = machine_exit_code(m)
+        DispatchQueue.main.async { [self] in
+            engine?.stop(); engine = nil; machine_free(m); machine = nil; running = false
+            UIApplication.shared.isIdleTimerDisabled = false
+            lastRun = String(format: "%.0f s, processor busy %.0f %%, sound blocks late %d, exit code %d", seconds, used / max(seconds, 0.001) * 100, late, code)
+        }
+    }
+    private func cpu() -> Double { var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
+    private func picture(_ m: OpaquePointer) -> CGImage? {
+        var w: Int32 = 0, h: Int32 = 0
+        guard let p = machine_picture(m, &w, &h) else { return nil }
+        let row = Int(MACHINE_W) * 4, data = Data(bytes: p, count: row * (Int(h) - 1) + Int(w) * 4)
+        guard let from = CGDataProvider(data: data as CFData) else { return nil }
+        return CGImage(width: Int(w), height: Int(h), bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row, space: CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+                       provider: from, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+    private func startSound(_ m: OpaquePointer) throws {
+        let s = AVAudioSession.sharedInstance()
+        try s.setCategory(.playback); try s.setPreferredSampleRate(Double(MACHINE_RATE)); try s.setPreferredIOBufferDuration(0.01); try s.setActive(true)
+        let engine = AVAudioEngine(), format = AVAudioFormat(standardFormatWithSampleRate: Double(MACHINE_RATE), channels: 2)!
+        let block = UnsafeMutablePointer<Int16>.allocate(capacity: 1024)
+        let node = AVAudioSourceNode(format: format) { [self] _, _, count, list in
+            let out = UnsafeMutableAudioBufferListPointer(list), began = CACurrentMediaTime()
+            var at = 0
+            while at < Int(count) {                                  // 512 frames a call at most
+                let n = min(512, Int(count) - at)
+                machine_audio(m, block, Int32(n))
+                for (c, b) in out.enumerated() { let f = b.mData!.assumingMemoryBound(to: Float.self); for i in 0..<n { f[at + i] = Float(block[i * 2 + min(c, 1)]) / 32768 } }
+                at += n
+            }
+            if CACurrentMediaTime() - began > Double(count) / format.sampleRate { late += 1 }
+            return noErr
+        }
+        engine.attach(node); engine.connect(node, to: engine.mainMixerNode, format: format)
+        try engine.start(); self.engine = engine
+    }
+
+    // ---- what the person does
+    func tap(_ code: Int32) { key(code, true); DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.key(code, false) } }
+    private func key(_ code: Int32, _ down: Bool) { gate.withLock { if running { waiting.append { machine_key($0, code, down) } } } }
+    func touch(_ p: CGPoint, in size: CGSize, down: Bool) {
+        let x = Int32(max(0, min(65535, p.x / size.width * 65536))), y = Int32(max(0, min(65535, p.y / size.height * 65536)))
+        gate.withLock { if running { waiting.append { machine_mouse($0, x, y, down ? 1 : 0) } } }
+    }
+    private static let plain = Array("\u{0}\u{1B}1234567890-=\u{8}\tqwertyuiop[]\r\u{0}asdfghjkl;'`\u{0}\\zxcvbnm,./\u{0}*\u{0} "), shifted = Array("\u{0}\u{1B}!@#$%^&*()_+\u{8}\tQWERTYUIOP{}\r\u{0}ASDFGHJKL:\"~\u{0}|ZXCVBNM<>?\u{0}*\u{0} ")
+    func type(_ c: Character) {
+        if let i = Self.plain.firstIndex(of: c), i > 0 { tap(Int32(i)) }
+        else if let i = Self.shifted.firstIndex(of: c), i > 0 { key(0x2A, true); tap(Int32(i)); DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { self.key(0x2A, false) } }
+    }
+}

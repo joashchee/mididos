@@ -1,0 +1,31 @@
+name: mididos-ios
+options: { bundleIdPrefix: com.scorelessmusic, deploymentTarget: { iOS: "16.0" } }
+targets:
+  mididos:
+    type: application
+    platform: iOS
+    sources:
+      - { path: ../app, excludes: ["*.yml"] }
+      - { path: ../engine }
+      - { path: ../build/parts/tiny386, excludes: ["fast/**", "i386.c", "LICENSE", "*.def", "*.inc"], compilerFlags: "-w" }
+      - { path: ../build/parts/tiny386/fast/fast.c, compilerFlags: "-w" }
+      - { path: ../build/parts/ymfm/src, compilerFlags: "-w", excludes: ["*.ipp"] }
+      - { path: ../build/LICENCES.txt, buildPhase: resources }
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.scorelessmusic.mididos
+      PRODUCT_NAME: MIDIDOS
+      MARKETING_VERSION: "0.1.0"
+      CURRENT_PROJECT_VERSION: "1"
+      TARGETED_DEVICE_FAMILY: "1,2"
+      SWIFT_OBJC_BRIDGING_HEADER: ../../app/bridge.h
+      SWIFT_VERSION: "5.0"
+      CLANG_CXX_LANGUAGE_STANDARD: c++17
+      GCC_OPTIMIZATION_LEVEL: "2"
+      HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../../engine", "$(PROJECT_DIR)/../parts/tiny386", "$(PROJECT_DIR)/../parts/tiny386/fast", "$(PROJECT_DIR)/../parts/ymfm/src"]
+      GCC_PREPROCESSOR_DEFINITIONS: ["I386_ENABLE_FPU", "I386_ENABLE_MMX", "USE_FAST"]
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIFileSharingEnabled: YES
+      INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
