@@ -44,10 +44,10 @@ void nmidi_bank_free(struct nmidi_bank *b);
 #define RING 8192             /* frames the ring holds */
 #define BYTES 65536           /* MIDI bytes waiting for the thread */
 /* The levels: the reference song STRIVING.MID, which plays hot, peaks at 0.98 of full scale (host/synth/examples/level.rs,
- * tests/test_synth.sh). Measured 2026-12-14: its peak 1.4191 through Fluid (R3) GM, 1.2430 through Neumetik's own instruments.
+ * tests/test_synth.sh). Measured 2026-12-24: its peak 1.1209 through Fluid (R3) GM, 1.1305 through Neumetik's own instruments.
  * Another bank (--soundfont) gets the bank's level. */
-#define GAIN_BANK 0.690f
-#define GAIN_OWN 0.788f
+#define GAIN_BANK 0.874f
+#define GAIN_OWN 0.866f
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wanted = PTHREAD_COND_INITIALIZER;

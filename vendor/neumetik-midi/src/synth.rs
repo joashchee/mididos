@@ -101,7 +101,10 @@ impl Buses {
 fn gains(v: &Voice, c: &Channel, muted: bool, drum_pan: &[f32; 128], panned: &mut (f32, f32, f32)) -> Gains {
     let mute = if muted { 0.0 } else { 1.0 };
     let level = if v.is_sampled() { SAMPLED_LEVEL } else { 1.0 };
-    let gain = c.volume * c.volume * c.expression * c.expression * 0.25 * mute * level;
+    let gain = match v.level_curves() {
+        None => c.volume * c.volume * c.expression * c.expression * 0.25 * mute * level,
+        Some((volume, expression)) => c.volume.powf(volume) * c.expression.powf(expression) * 0.25 * mute * level,
+    };
     let key_pan = if c.drums { drum_pan[usize::from(v.key & 127)] } else { 0.0 };
     let pan = (c.pan + v.own_pan() + key_pan).clamp(-1.0, 1.0);
     if pan != panned.0 {
@@ -791,6 +794,21 @@ impl State {
     }
 }
 
+/// One sounding voice, as [`Synth::sounding`] tells it.
+#[derive(Clone, Copy, Debug)]
+pub struct VoiceView {
+    /// Which of the synthesizer's voices it is.
+    pub slot: usize,
+    pub channel: u8,
+    pub key: u8,
+    /// How loud it is now: its envelope times its velocity, about 0 to 1.
+    pub level: f32,
+    /// Its key is up (it may still ring).
+    pub released: bool,
+    /// Counts up with each note: a later note has a higher number.
+    pub started: u64,
+}
+
 /// The synthesizer. Play it live with [`note_on`](Synth::note_on) and the
 /// rest, or feed it a MIDI file's messages; call
 /// [`render`](Synth::render) (or [`render_interleaved`](Synth::render_interleaved),
@@ -803,6 +821,8 @@ pub struct Synth {
     state: State,
     voices: Vec<Voice>,
     clock: u64,
+    /// `clock` as it was when voices were last rendered: one started since has no level yet.
+    rendered: u64,
     rate: u32,
     chorus: Chorus,
     reverb: Reverb,
@@ -850,6 +870,7 @@ impl Synth {
             state: State::new(),
             voices: (0..voices.clamp(1, MAX_POLYPHONY)).map(|i| Voice::new(r, i as u32 + 1)).collect(),
             clock: 0,
+            rendered: 0,
             rate,
             chorus: Chorus::new(r),
             reverb: Reverb::new(r),
@@ -867,6 +888,17 @@ impl Synth {
             cores: None,
             lanes: vec![Lane::default(); voices.clamp(1, MAX_POLYPHONY)],
         }
+    }
+
+    /// Changes how many voices it has (1 to [`MAX_POLYPHONY`]), for a
+    /// host that can afford more or wants fewer. Allocates: before playing,
+    /// never from the audio callback. Voices past the new count stop.
+    pub fn set_polyphony(&mut self, voices: usize) {
+        let n = voices.clamp(1, MAX_POLYPHONY);
+        let r = self.rate as f32;
+        self.voices.truncate(n);
+        self.voices.extend((self.voices.len()..n).map(|i| Voice::new(r, i as u32 + 1)));
+        self.lanes.resize(n, Lane::default());
     }
 
     /// Plays through a SoundFont or DLS bank ([`SoundBank`]), or with
@@ -1160,6 +1192,20 @@ impl Synth {
         self.voices.iter().filter(|v| v.active).count()
     }
 
+    /// The sounding voices, each with the slot it is in (0 up to the
+    /// polyphony, the same slot for as long as the note sounds), for a
+    /// program that draws them. Allocates nothing.
+    pub fn sounding(&self) -> impl Iterator<Item = VoiceView> + '_ {
+        self.voices.iter().enumerate().filter(|(_, v)| v.active).map(|(slot, v)| VoiceView {
+            slot,
+            channel: v.channel,
+            key: v.key,
+            level: v.loudness(),
+            released: v.released,
+            started: v.started,
+        })
+    }
+
     /// The name of the instrument (or drum kit) a channel plays: the sound
     /// bank's, if it has it.
     pub fn instrument_name(&self, channel: u8) -> &str {
@@ -1203,6 +1249,7 @@ impl Synth {
                 self.render_block(l, r);
             }
             done += step;
+            self.rendered = self.clock;
         }
     }
 
@@ -1300,7 +1347,7 @@ impl Synth {
                     v.choke_now();
                 }
             }
-            let i = self.free_voice();
+            let i = self.free_voice(ch, key, None);
             self.voices[i].start_drum(ch as u8, key, vel, drum, self.clock);
             if let Some(k) = setup {
                 self.voices[i].sends = k.sends;
@@ -1310,7 +1357,7 @@ impl Synth {
             for v in self.voices.iter_mut().filter(|v| v.active && v.channel as usize == ch && v.key == key && !v.released) {
                 v.note_off(false);
             }
-            let i = self.free_voice();
+            let i = self.free_voice(ch, key, None);
             self.voices[i].start(ch as u8, key, vel, c.patch, self.clock);
         }
     }
@@ -1341,7 +1388,7 @@ impl Synth {
                     v.choke_now();
                 }
             }
-            let i = self.free_voice();
+            let i = self.free_voice(ch, key, Some((region.start, region.pan)));
             let c = &self.state.channels[ch];
             let times = [c.attack, c.decay, c.release];
             self.voices[i].start_sampled(ch as u8, key, vel, region, self.clock, times, self.interpolation);
@@ -1349,23 +1396,35 @@ impl Synth {
     }
 
     /// A voice to play: a silent one, else the quietest of those let go,
-    /// else the quietest, but never one the note just started.
-    fn free_voice(&mut self) -> usize {
+    /// else the quietest. One started since the last render has no level yet
+    /// (it would read as the quietest of all, and a chord would lose its
+    /// first notes to its last): of those, a double goes before a sounding
+    /// note does, and the rest only when there is no other, oldest first.
+    /// Never one the note just started. `sample` is the coming voice's
+    /// ([`Voice::sounds`]).
+    fn free_voice(&mut self, ch: usize, key: u8, sample: Option<(u32, f32)>) -> usize {
         if let Some(i) = self.voices.iter().position(|v| !v.active) {
             return i;
         }
         self.stolen = self.stolen.saturating_add(1);
-        let clock = self.clock;
+        let (clock, rendered) = (self.clock, self.rendered);
         let quietest = |released: bool| {
             self.voices
                 .iter()
                 .enumerate()
-                .filter(|(_, v)| v.started != clock)
+                .filter(|(_, v)| v.started <= rendered)
                 .filter(|(_, v)| !released || v.released)
                 .min_by(|(_, a), (_, b)| a.loudness().total_cmp(&b.loudness()).then(a.started.cmp(&b.started)))
                 .map(|(i, _)| i)
         };
-        quietest(true).or_else(|| quietest(false)).unwrap_or(0)
+        // Of those not yet rendered, a double (a stacked drum): one the coming note repeats, or struck again since.
+        let fresh = || self.voices.iter().enumerate().filter(|(_, v)| v.started > rendered && v.started != clock);
+        let double = || {
+            let twins = fresh().filter(|(_, v)| v.sounds(ch, key, sample) || self.voices.iter().any(|w| w.started > v.started && w.same_sound(v)));
+            twins.min_by_key(|(_, v)| v.started).map(|(i, _)| i)
+        };
+        let oldest = || fresh().min_by_key(|(_, v)| v.started).map(|(i, _)| i);
+        quietest(true).or_else(double).or_else(|| quietest(false)).or_else(oldest).unwrap_or(0)
     }
 
     /// Whether the next `frames` are worth the cores.
@@ -1548,6 +1607,22 @@ impl Synth {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn sounding_tells_each_sounding_note_its_slot() {
+        let mut s = super::Synth::new(48000);
+        s.note_on(0, 60, 100);
+        s.note_on(1, 64, 100);
+        let (mut l, mut r) = ([0f32; 512], [0f32; 512]);
+        s.render(&mut l, &mut r);
+        let v: Vec<_> = s.sounding().collect();
+        assert_eq!(v.len(), s.active_voices());
+        assert_eq!((v[0].slot, v[0].channel, v[0].key), (0, 0, 60));
+        assert_eq!((v[1].slot, v[1].channel, v[1].key), (1, 1, 64));
+        assert!(v[1].started > v[0].started && v[0].level > 0.0 && !v[0].released);
+        s.note_off(0, 60);
+        assert!(s.sounding().next().unwrap().released);
+    }
+
     use super::*;
 
     // XG's effect parameters (studio4all.de's tables): the variation's 1 to 10 two bytes each, 11 to 16 one; the reverb's and the
@@ -1689,5 +1764,50 @@ mod tests {
         s.render(&mut l, &mut r);
         let (el, er): (f32, f32) = (l.iter().map(|x| x * x).sum(), r.iter().map(|x| x * x).sum());
         assert!(er > el * 20.0, "{el} {er}");
+    }
+
+    #[test]
+    fn a_note_not_yet_rendered_is_not_stolen() {
+        let mut s = Synth::with_polyphony(22_050, 4);
+        for key in [40, 41, 42, 43] {
+            s.note_on(0, key, 100);
+        }
+        let (mut l, mut r) = (vec![0f32; 2048], vec![0f32; 2048]);
+        s.render(&mut l, &mut r);
+        // Three more at one instant: none has a level yet, so each must take an older voice, not the one before it.
+        for key in [60, 64, 67] {
+            s.note_on(0, key, 100);
+        }
+        let mut keys: Vec<u8> = s.voices.iter().filter(|v| v.active && v.key >= 60).map(|v| v.key).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, [60, 64, 67]);
+    }
+
+    #[test]
+    fn more_notes_at_once_than_voices_drops_the_doubles_first() {
+        let mut s = Synth::with_polyphony(22_050, 4);
+        for key in [60, 64, 67, 72, 72, 72] {
+            s.note_on(0, key, 100);
+        }
+        let mut keys: Vec<u8> = s.voices.iter().filter(|v| v.active).map(|v| v.key).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, [60, 64, 67, 72]);
+    }
+
+    #[test]
+    fn polyphony_can_be_changed_before_playing() {
+        let (mut a, mut b) = (Synth::with_polyphony(22_050, 8), Synth::with_polyphony(22_050, 2));
+        b.set_polyphony(8);
+        let play = |s: &mut Synth| {
+            for key in [60, 62, 64, 65, 67, 69] {
+                s.note_on(0, key, 100);
+            }
+            let (mut l, mut r) = (vec![0f32; 4096], vec![0f32; 4096]);
+            s.render(&mut l, &mut r);
+            (s.active_voices(), l)
+        };
+        assert!(play(&mut a) == play(&mut b), "as one made with that many");
+        a.set_polyphony(3);
+        assert_eq!(a.active_voices(), 3);
     }
 }

@@ -410,3 +410,26 @@ fn the_sinc_table_sums_to_one_and_passes_points_through() {
     // At a point exactly, the point itself.
     assert!((t[0][7] - 1.0).abs() < 1e-5, "{:?}", t[0]);
 }
+
+#[test]
+fn an_sf3_opens_with_a_decoder_and_writes_as_an_sf2() {
+    let sf2 = one_sine().to_bytes().unwrap();
+    let points = one_sine().samples[0].data.clone();
+    // As an SF3: the first sample's place is its stream's bytes (here the points themselves), its loop counted
+    // from its start, its type marked compressed.
+    let mut sf3 = sf2.clone();
+    let at = sf3.windows(4).position(|w| w == b"shdr").unwrap() + 8;
+    let word = |b: &[u8], k: usize| u32::from_le_bytes(b[k..k + 4].try_into().unwrap());
+    let (start, end) = (word(&sf3, at + 20), word(&sf3, at + 24));
+    let (ls, le) = (word(&sf3, at + 28) - start, word(&sf3, at + 32) - start);
+    for (k, v) in [(20, start * 2), (24, end * 2), (28, ls), (32, le)] {
+        sf3[at + k..at + k + 4].copy_from_slice(&v.to_le_bytes());
+    }
+    sf3[at + 44] |= 0x10;
+    assert_eq!(SoundFont::from_bytes(&sf3).err(), Some(crate::Error::CompressedSoundFont));
+    let mut decode = |b: &[u8]| Some(b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect());
+    let opened = SoundFont::from_bytes_decoding(&sf3, &mut decode).unwrap();
+    assert_eq!(opened.samples[0].data, points);
+    assert_eq!((opened.samples[0].loop_start, opened.samples[0].loop_end), (ls, le));
+    assert_eq!(opened.to_bytes().unwrap(), sf2);
+}

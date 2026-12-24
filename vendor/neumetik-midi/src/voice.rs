@@ -443,6 +443,25 @@ impl Voice {
         std::mem::size_of::<Voice>() + self.string.capacity() * 4
     }
 
+    /// Whether it plays this channel's key: from a bank, also `sample` (a region's start and pan).
+    pub fn sounds(&self, ch: usize, key: u8, sample: Option<(u32, f32)>) -> bool {
+        usize::from(self.channel) == ch && self.key == key && self.sample() == sample
+    }
+
+    /// Whether it plays the same sound as `other`.
+    pub fn same_sound(&self, other: &Voice) -> bool {
+        self.sounds(usize::from(other.channel), other.key, other.sample())
+    }
+
+    fn sample(&self) -> Option<(u32, f32)> {
+        // copies: skip
+        if let Some(s) = &self.sampled {
+            return Some(s.sample());
+        }
+        // copies: end
+        None
+    }
+
     pub fn loudness(&self) -> f32 {
         // copies: skip
         if let Some(s) = &self.sampled {
@@ -977,6 +996,17 @@ impl Voice {
         if self.t > d.length() * 1.05 + 0.01 {
             self.active = false;
         }
+    }
+
+    /// The powers the channel's volume and expression are taken to, when its
+    /// bank gives others than the usual squares.
+    pub fn level_curves(&self) -> Option<(f32, f32)> {
+        // copies: skip
+        if let Some(s) = &self.sampled {
+            return s.level_curves();
+        }
+        // copies: end
+        None
     }
 
     /// Its own pan, added to the channel's: a drum's by its place in the

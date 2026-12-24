@@ -82,8 +82,19 @@ fn defaults() -> [i32; GENERATORS] {
 }
 
 /// The modulators read, as (source, destination): linear, unipolar and
-/// rising, with no amount source.
-const MODULATORS: [(u16, usize); 5] = [(2, CUTOFF), (3, CUTOFF), (2, VOL_ENV + 1), (0x81, VIB_LFO_PITCH), (0x81, MOD_LFO_PITCH)];
+/// rising, with no amount source; then the standard's own three for the
+/// level (concave, falling: the velocity, channel volume and expression),
+/// which a bank may give another amount.
+const MODULATORS: [(u16, usize); 8] =
+    [(2, CUTOFF), (3, CUTOFF), (2, VOL_ENV + 1), (0x81, VIB_LFO_PITCH), (0x81, MOD_LFO_PITCH), (0x0502, ATTENUATION), (0x0587, ATTENUATION), (0x058b, ATTENUATION)];
+/// What each does when the bank says nothing: 50 cents of vibrato for the
+/// mod wheel, and 960 centibels down at nothing for the three levels, which
+/// makes the level the square of each.
+const MODULATOR_DEFAULTS: [i32; MODULATORS.len()] = [0, 0, 0, 50, 0, 960, 960, 960];
+/// The power a level modulator's amount makes: 960 is 2.
+fn curve(amount: i32) -> f32 {
+    (amount as f32 / 480.0).clamp(0.0, 8.0)
+}
 
 /// A zone: the generators and modulators it sets, and its key and
 /// velocity ranges.
@@ -338,7 +349,7 @@ pub(super) fn read_parts(info: &[u8], pdta: &[u8], mut source: Source, mut decod
                 let iz = iglobal.over(iz);
                 let (Some(keys), Some(vels)) = (cross(pz.keys, iz.keys), cross(pz.vels, iz.vels)) else { continue };
                 let mut g = defaults();
-                let mut m = [0, 0, 0, 50, 0];
+                let mut m = MODULATOR_DEFAULTS;
                 for (i, v) in iz.mods.iter().enumerate() {
                     if let Some(v) = v {
                         m[i] = *v;
@@ -543,7 +554,9 @@ fn region(g: &[i32; GENERATORS], m: &[i32; MODULATORS.len()], s: &SampleHeader, 
         // by half of it, so a resonant filter isn't louder than the rest;
         // as FluidSynth does, even with the filter open.
         attenuation: 0.4 * g[ATTENUATION].clamp(0, 1440) as f32 + 5.0 * q,
-        vel_curve: 2.0,
+        vel_curve: curve(m[5]),
+        volume_curve: curve(m[6]),
+        expression_curve: curve(m[7]),
         pan: (g[PAN] as f32 / 500.0).clamp(-1.0, 1.0),
         reverb: (g[REVERB] as f32 / 1000.0).clamp(0.0, 1.0),
         chorus: (g[CHORUS] as f32 / 1000.0).clamp(0.0, 1.0),

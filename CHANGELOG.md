@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **A big chord keeps its notes** in the built-in synthesizer (Neumetik MIDI synced again): with every voice in use, notes that started at the
+  same instant used to take each other's voices. Drums struck twice at once no longer stack up either, so the reference song's peaks are lower,
+  and the synthesizer is about 2 dB louder through a sound bank (0.8 dB through its own instruments) for the same 0.98 of full scale. Measured
+  on a Mac; not heard, not on a unit.
+
 ## 0.4.0 (2026-12-17, not released)
 
 - **System Exclusive in through the MPU-401's intelligent mode**: after a program gives command 97h (EXCLUSIVE TO HOST : ON, Roland's MPU-401 Technical Reference Manual) a SysEx message that arrives through MIDI in reaches it as the MPU-401's mark FFh and the message; 96h turns it off. GetIt! can now receive SysEx dumps. Recording (timing bytes) is still not done. Tested with a small DOS program and GetIt!; not on a unit.

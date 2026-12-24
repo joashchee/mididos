@@ -107,7 +107,7 @@ pub use sequencer::Sequencer;
 pub use soundfont::SoundFont;
 pub use effects::{CHORUS_TYPES, REVERB_TYPES};
 pub use sampled::Interpolation;
-pub use synth::{Synth, MAX_RATE, MIN_RATE};
+pub use synth::{Synth, VoiceView, MAX_RATE, MIN_RATE};
 
 /// Voices at once; past it, the quietest is stolen.
 pub const POLYPHONY: usize = 64;

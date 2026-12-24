@@ -89,6 +89,8 @@ fn defaults() -> Region {
         fixed_vel: None,
         attenuation: 0.0,
         vel_curve: 2.0,
+        volume_curve: 2.0,
+        expression_curve: 2.0,
         pan: 0.0,
         reverb: 0.0,
         chorus: 0.0,

@@ -133,6 +133,10 @@ pub(crate) struct Region {
     /// The level follows the velocity to this power: 2, (velocity/127)²,
     /// in both formats unless a DLS file says otherwise.
     pub vel_curve: f32,
+    /// The same for the channel's volume and expression: 2 each, unless a
+    /// SoundFont's modulators say otherwise.
+    pub volume_curve: f32,
+    pub expression_curve: f32,
     /// -1 left to 1 right; the sends 0 to 1.
     pub pan: f32,
     pub reverb: f32,

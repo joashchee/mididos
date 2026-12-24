@@ -140,8 +140,8 @@ int main(void)
 	check("a SysEx sent in pieces is taken whole", render(300) > 0.01f);
 	fresh(); send("f0 43 10 4c 00 00 7e 00 f7 b0 07 40"); send("90 3c 64"); check("an unknown SysEx is passed over, and the next message works", render(300) > 0.01f);
 	/* polyphony and level */
-	/* mididos scales the synthesizer by GAIN_OWN (0.788 for these instruments, host/linux/synth.c) and clips at full scale; there is no limiter */
-	const float gain = 0.788f;
+	/* mididos scales the synthesizer by GAIN_OWN (0.866 for these instruments, host/linux/synth.c) and clips at full scale; there is no limiter */
+	const float gain = 0.866f;
 	fresh(); { char m[512] = "90 "; for (int k = 0; k < 10; k++) { char t[16]; snprintf(t, sizeof t, "%x 64 ", 48 + 3 * k); strcat(m, t); } send(m); }
 	const float chord = render(400) * gain;
 	snprintf(what, sizeof what, "a ten-note chord at velocity 100 stays under full scale as mididos scales it (%.3f)", chord); check(what, chord > 0.05f && chord <= 1.0f);

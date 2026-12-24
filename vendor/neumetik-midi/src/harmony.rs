@@ -166,7 +166,15 @@ fn register_cost(v: &[u8], centre: u8) -> u32 {
 /// gets an empty one (and the chords either side of it are led as if it
 /// were not there).
 pub fn lead(chords: &[Vec<u8>], low: u8, high: u8, centre: u8, cyclic: bool) -> Vec<Vec<u8>> {
-    solve(chords, low, high, centre, cyclic, [None, None])
+    solve(chords, low, high, centre, cyclic, [None, None], 0)
+}
+
+/// [`lead`] keeping the top note: each semitone the highest voice moves
+/// costs `top_weight` more (0 is [`lead`]; 2 or 3 keeps a top note
+/// where the chords allow, 20 or more holds it as a pedal whenever any
+/// voicing has it).
+pub fn lead_keeping_top(chords: &[Vec<u8>], low: u8, high: u8, centre: u8, cyclic: bool, top_weight: u32) -> Vec<Vec<u8>> {
+    solve(chords, low, high, centre, cyclic, [None, None], top_weight)
 }
 
 /// [`lead`] for a passage between music already voiced: `before` is the
@@ -176,10 +184,12 @@ pub fn lead(chords: &[Vec<u8>], low: u8, high: u8, centre: u8, cyclic: bool) -> 
 /// first voicing as `after`. Neither is changed or returned.
 pub fn lead_between(chords: &[Vec<u8>], low: u8, high: u8, centre: u8, before: Option<&[u8]>, after: Option<&[u8]>) -> Vec<Vec<u8>> {
     let given = |v: Option<&[u8]>| v.filter(|v| !v.is_empty()).map(<[u8]>::to_vec);
-    solve(chords, low, high, centre, false, [given(before), given(after)])
+    solve(chords, low, high, centre, false, [given(before), given(after)], 0)
 }
 
-fn solve(chords: &[Vec<u8>], low: u8, high: u8, centre: u8, cyclic: bool, [before, after]: [Option<Vec<u8>>; 2]) -> Vec<Vec<u8>> {
+fn solve(chords: &[Vec<u8>], low: u8, high: u8, centre: u8, cyclic: bool, [before, after]: [Option<Vec<u8>>; 2], top_weight: u32) -> Vec<Vec<u8>> {
+    let top = |v: &[u8]| v.iter().max().copied().unwrap_or(0);
+    let cost = |a: &[u8], b: &[u8]| cost(a, b) + top_weight * u32::from(top(a).abs_diff(top(b)));
     let options: Vec<Vec<Vec<u8>>> = chords.iter().map(|c| voicings(c, low, high)).collect();
     let used: Vec<usize> = (0..chords.len()).filter(|i| !options[*i].is_empty()).collect();
     let mut out = vec![Vec::new(); chords.len()];
@@ -336,6 +346,20 @@ mod tests {
         // With neither, it is lead's own.
         assert_eq!(lead_between(&intro, 48, 76, 55, None, None), alone);
         assert_eq!(lead_between(&intro, 48, 76, 55, Some(&[]), Some(&[])), alone);
+    }
+
+    #[test]
+    fn keeping_the_top_holds_a_pedal() {
+        let prog = [C.to_vec(), F.to_vec(), G.to_vec(), C.to_vec()];
+        let top = |v: &Vec<u8>| *v.iter().max().unwrap();
+        let free = lead(&prog, 48, 76, 57, false);
+        assert_eq!(lead_keeping_top(&prog, 48, 76, 57, false, 0), free);
+        let held = lead_keeping_top(&prog, 48, 76, 57, false, 3);
+        let moves = |o: &[Vec<u8>]| o.windows(2).map(|w| top(&w[0]).abs_diff(top(&w[1]))).sum::<u8>();
+        assert!(moves(&held) <= moves(&free), "{free:?} {held:?}");
+        // C, Am and F/C all hold a C on top.
+        let pedal = lead_keeping_top(&[C.to_vec(), AM.to_vec(), F.to_vec()], 48, 76, 57, false, 30);
+        assert!(pedal.iter().all(|v| top(v) == top(&pedal[0])), "{pedal:?}");
     }
 
     #[test]

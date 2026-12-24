@@ -81,8 +81,8 @@ leaves it out. It is built with `make SYNTH=1` (Rust), which also fetches the ba
 `scripts/fetch-soundfont.sh`); `scripts/build-linux.sh` does. A build without it is as before. It has
 started on an R36S (2026-12-17, version 0.3.0: the bank was in after about 2 s, no sound dropouts logged); nobody has listened to it there yet.
 
-**Its level** is set so that the reference song, `STRIVING.MID` (which plays hot), peaks at 0.98 of full scale: 0.690 through a
-bank, 0.788 through Neumetik's own instruments, measured by `host/synth/examples/level.rs`. `tests/test_synth.sh` checks it
+**Its level** is set so that the reference song, `STRIVING.MID` (which plays hot), peaks at 0.98 of full scale: 0.874 through a
+bank, 0.866 through Neumetik's own instruments, measured by `host/synth/examples/level.rs`. `tests/test_synth.sh` checks it
 when `MIDIDOS_CORPUS` names a folder with `mid/STRIVING.MID` (the song is not distributed here; the script has its hash), and
 reports the cost. A song hotter than it, or MIDI over the program's own sound, can still reach full scale; the samples clipped are counted in
 the log. For a unit: `make level SYNTH=1` (in the build container) makes `mididos-level`; run `mididos-level SONG.MID

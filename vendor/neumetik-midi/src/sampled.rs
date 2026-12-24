@@ -306,9 +306,21 @@ impl Sampled {
         self.modenv.release();
     }
 
+    /// The sample it plays and where: its region's start and pan.
+    pub fn sample(&self) -> (u32, f32) {
+        (self.r.start, self.r.pan)
+    }
+
     /// How loud it is now, for choosing which voice to steal.
     pub fn loudness(&self) -> f32 {
         self.level
+    }
+
+    /// Its bank's powers for the channel's volume and expression, when they
+    /// are not both the usual square.
+    pub fn level_curves(&self) -> Option<(f32, f32)> {
+        let (v, e) = (self.r.volume_curve, self.r.expression_curve);
+        (v != 2.0 || e != 2.0).then_some((v, e))
     }
 
     pub fn pan(&self) -> f32 {

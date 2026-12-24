@@ -64,7 +64,10 @@ fn zones(headers: &[u8], size: usize, bag_at: usize, bags: &[u8], gens: &[u8], m
     out
 }
 
-pub fn read(bytes: &[u8]) -> Result<SoundFont, Error> {
+/// What turns an SF3's Ogg Vorbis sample into 16-bit points.
+pub type Decode<'a> = &'a mut dyn FnMut(&[u8]) -> Option<Vec<i16>>;
+
+pub fn read(bytes: &[u8], mut decode: Option<Decode<'_>>) -> Result<SoundFont, Error> {
     let body = &bytes[12..(8 + u32_at(bytes, 4) as usize).clamp(12, bytes.len())];
     let info = find(body, b"INFO").unwrap_or(&[]);
     let text = |id: &[u8; 4]| find(info, id).map(name).unwrap_or_default();
@@ -83,7 +86,8 @@ pub fn read(bytes: &[u8]) -> Result<SoundFont, Error> {
     // samples (not in the file) are dropped.
     let headers: Vec<&[u8]> = shdr.chunks_exact(46).collect();
     let headers = &headers[..headers.len().saturating_sub(1)];
-    if headers.iter().any(|h| u16_at(h, 44) & 0x10 != 0 && u16_at(h, 44) & 0x8000 == 0) {
+    let compressed = |h: &[u8]| u16_at(h, 44) & 0x10 != 0 && u16_at(h, 44) & 0x8000 == 0;
+    if decode.is_none() && headers.iter().any(|h| compressed(h)) {
         return Err(Error::CompressedSoundFont);
     }
     let mut place = vec![None; headers.len()];
@@ -91,6 +95,23 @@ pub fn read(bytes: &[u8]) -> Result<SoundFont, Error> {
     for (i, h) in headers.iter().enumerate() {
         let kind = u16_at(h, 44);
         if kind & 0x8000 != 0 {
+            continue;
+        }
+        if compressed(h) {
+            // An SF3's: its start and end are its stream's bytes, its loop counted from the sample's start.
+            let (a, b) = (u32_at(h, 20) as usize, u32_at(h, 24) as usize);
+            let stream = smpl.get(a.min(smpl.len())..b.clamp(a.min(smpl.len()), smpl.len())).unwrap_or(&[]);
+            // Two points of silence when it can't be decoded, as the bank's reader has it.
+            let data = decode.as_mut().and_then(|d| d(stream)).filter(|p| p.len() >= 2).unwrap_or_else(|| vec![0; 2]);
+            let (ls, le) = (u32_at(h, 28), u32_at(h, 32));
+            let le = le.min(data.len() as u32);
+            let (ls, le) = if le > ls { (ls, le) } else { (0, 0) };
+            place[i] = Some(samples.len());
+            samples.push((
+                Sample { name: name(&h[..20]), data, rate: u32_at(h, 36), root: h[40], correction: h[41] as i8, loop_start: ls, loop_end: le, link: Link::Mono },
+                kind & !0x10,
+                usize::from(u16_at(h, 42)),
+            ));
             continue;
         }
         let start = (u32_at(h, 20) as usize).min(words);

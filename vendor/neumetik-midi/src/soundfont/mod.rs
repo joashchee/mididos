@@ -331,13 +331,26 @@ impl SoundFont {
     /// Samples a SoundFont keeps in a sound card's ROM aren't in the file
     /// and are left out, with the zones that play them; 24-bit samples
     /// keep their top 16 bits. A compressed SoundFont (`.sf3`) is
-    /// refused: [`Error::CompressedSoundFont`].
+    /// refused: [`Error::CompressedSoundFont`] (open it with
+    /// [`SoundFont::from_bytes_decoding`]).
     pub fn from_bytes(bytes: &[u8]) -> Result<SoundFont, Error> {
+        SoundFont::open(bytes, None)
+    }
+
+    /// [`SoundFont::from_bytes`], and a compressed SoundFont (`.sf3`) too:
+    /// `decode` turns each of its Ogg Vorbis samples into 16-bit points (as
+    /// for [`crate::SoundBank::from_bytes_decoding`]). Written again it is a
+    /// plain SF2.
+    pub fn from_bytes_decoding(bytes: &[u8], decode: &mut dyn FnMut(&[u8]) -> Option<Vec<i16>>) -> Result<SoundFont, Error> {
+        SoundFont::open(bytes, Some(decode))
+    }
+
+    fn open(bytes: &[u8], decode: Option<read::Decode<'_>>) -> Result<SoundFont, Error> {
         if bytes.len() < 12 || &bytes[..4] != b"RIFF" {
             return Err(Error::NotSoundBank);
         }
         match &bytes[8..12] {
-            b"sfbk" => read::read(bytes),
+            b"sfbk" => read::read(bytes, decode),
             b"DLS " => Ok(convert::from_bank(&crate::SoundBank::from_bytes(bytes)?)),
             _ => Err(Error::NotSoundBank),
         }
