@@ -798,9 +798,11 @@ int main(int argc, char **argv)
 		struct mm_synth_stats ss;
 		mm_synth_stop();
 		mm_synth_stats_get(&ss);
-		say("built-in synthesizer: %lu MIDI bytes, loudest %d of 32767, %lu samples clipped, %lu of %lu frames late, %u frames "
-		    "rendered ahead, %.1f s of processor time; sound bank %s", ss.bytes, ss.loudest, ss.clipped, ss.short_frames, ss.frames,
+		say("built-in synthesizer: %lu MIDI bytes, loudest %d (32767 is full scale), %lu of %lu frames late, %u frames "
+		    "rendered ahead, %.1f s of processor time; sound bank %s", ss.bytes, ss.loudest, ss.short_frames, ss.frames,
 		    ss.ahead, ss.cpu_s, ss.bank > 0 ? "in" : ss.bank < 0 ? "not read" : "none or still reading");
+		say("limiter: %.2f s of the sound turned down, to %.0f %% at the least; %lu samples cut off", ss.limited / (double)audio_rate,
+		    ss.least * 100, ss.cut);
 	}
 	if (stats_dir) {
 		struct mm_midi_stats ms;

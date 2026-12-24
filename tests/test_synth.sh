@@ -4,16 +4,19 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd); REPO="$HERE/.."
 CC=${CC:-cc}
-T="$REPO/build/synth-host"
-CARGO_TARGET_DIR="$T" cargo test --release --offline --locked --quiet --manifest-path "$REPO/host/synth/Cargo.toml" 2>&1 | grep -E 'test result|FAIL|panicked' || true
+T="$REPO/build/synth-host"; rc=0; mkdir -p "$T"
+CARGO_TARGET_DIR="$T" cargo test --release --offline --locked --quiet --manifest-path "$REPO/host/synth/Cargo.toml" > "$T/cargo.txt" 2>&1 || rc=1
+if [ $rc = 0 ]; then grep 'test result' "$T/cargo.txt"; else cat "$T/cargo.txt"; echo "FAIL the synthesizer's own tests"; fi
 CARGO_TARGET_DIR="$T" cargo build --release --offline --locked --quiet --manifest-path "$REPO/host/synth/Cargo.toml"
 "$CC" -std=gnu11 -O1 -Wall -Wextra -Werror -pthread -DMIDIDOS_SYNTH -I"$REPO/host/linux" -o "$T/test_synth" \
   "$HERE/synth/test_synth.c" "$REPO/host/linux/synth.c" "$T/release/libmididos_synth.a" -lm
+# The limiter after the synthesizer (host/linux/limiter.h), alone.
+"$CC" -std=gnu11 -O2 -Wall -Wextra -Werror -I"$REPO/host/linux" -o "$T/test_limiter" "$HERE/synth/test_limiter.c" -lm
+"$T/test_limiter" || rc=1
 # What a General MIDI sequencer expects of a synthesizer (tests/synth/test_gm.c), on the built-in instruments: a FAIL is a finding.
 "$CC" -std=gnu11 -O1 -Wall -Wextra -Werror -o "$T/test_gm" "$HERE/synth/test_gm.c" "$T/release/libmididos_synth.a" -lm -lpthread -ldl
-"$T/test_gm" > "$T/gm.txt" || { grep '^FAIL' "$T/gm.txt"; gm_failed=1; }
+"$T/test_gm" > "$T/gm.txt" || { grep '^FAIL' "$T/gm.txt"; rc=1; }
 grep -c '^ok' "$T/gm.txt" | sed 's/^/GM conformance: ok /'
-rc=0
 again() { "$T/test_synth" "$@" > "$T/out" || rc=1; grep -v '^ok   \(built\|starts\|a note sent\|silent\|and is added\|quiet\|the figures\)' "$T/out" || true; }
 "$T/test_synth" || rc=1
 again /nowhere/FluidR3_GM.sf2 -1

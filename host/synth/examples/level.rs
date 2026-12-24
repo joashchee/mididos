@@ -1,4 +1,4 @@
-// The built-in synthesizer's level and load test: a MIDI file through Neumetik MIDI as mididos plays it (no limiter), with a
+// The built-in synthesizer's level and load test: a MIDI file through Neumetik MIDI as mididos plays it, before its limiter, with a
 // sound bank or without. Prints its peak, loudness, cost and the gain that brings the peak to just under full scale.
 //   cargo run --release --example level -- SONG.MID [BANK.sf2|none] [TARGET_PEAK]
 // The player is run at a low volume, where its own peak rounding (above 0.9 of full scale) never acts, and the figures scaled

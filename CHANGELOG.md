@@ -6,6 +6,10 @@
   same instant used to take each other's voices. Drums struck twice at once no longer stack up either, so the reference song's peaks are lower,
   and the synthesizer is about 2 dB louder through a sound bank (0.8 dB through its own instruments) for the same 0.98 of full scale. Measured
   on a Mac; not heard, not on a unit.
+- **A limiter instead of clipping** when the built-in synthesizer and the program's own sound together pass full scale: the sum is turned down
+  smoothly before the loud moment comes. Sound that fits comes out bit for bit as before, 2 ms later. A 100 Hz note at 1.5 times full scale:
+  distortion -57 dB, where clipping gave -16. Measured on a Mac and in a container; not heard, and its cost on a unit is not measured.
+- `tests/test_synth.sh` now fails when a General MIDI check or one of the synthesizer's own tests does; before, it only said so.
 
 ## 0.4.0 (2026-12-17, not released)
 

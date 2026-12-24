@@ -54,7 +54,8 @@ int main(int argc, char **argv)
 	for (size_t i = 0; i < sizeof note; i++) mm_synth_take(note + i, 1);   /* a byte at a time, as a DOS program sends */
 	usleep(20000);
 	check("a note sent a byte at a time sounds", play(9600, 0) > 300);
-	check("and is added to the core's sound, clipped at full scale rather than wrapped", play(4800, 32000) > 0 && lowest > 0);
+	play(800, 32000);                                                       /* the limiter's 2 ms of the quiet before */
+	check("and is added to the core's sound, held under full scale rather than wrapped", play(4800, 32000) > 0 && lowest > 0);
 	mm_synth_quiet();
 	play(96000, 0);                                                         /* the reverb fades */
 	check("quiet when a device takes over", play(4800, 0) < 3);
@@ -72,10 +73,17 @@ int main(int argc, char **argv)
 		check(expect > 0 ? "a note after it plays the bank's instrument" : "and the synthesizer's own instruments still play",
 		      play(9600, 0) > 300);
 	}
+	uint8_t many[1 + 40 * 2] = { 0x93 };                                    /* far more than fits: 40 keys as hard as they go */
+	for (int k = 0; k < 40; k++) { many[1 + 2 * k] = (uint8_t)(36 + k); many[2 + 2 * k] = 127; }
+	mm_synth_stats_get(&s);
+	const unsigned long before = s.limited;
+	mm_synth_take(many, sizeof many);
+	const int peak = play(48000, 0);
 	mm_synth_stop();
 	mm_synth_stats_get(&s);
+	check("40 keys at once pass full scale and are turned down, nothing cut off", s.loudest > 32767 && s.limited > before && peak <= 32768 && peak > 30000 && !s.cut);
 	check("the figures: bytes taken, frames mixed, how far ahead", s.bytes >= 9 && s.frames > 100000 && s.ahead == 1792 && s.loudest > 300);
-	printf("     %lu of %lu frames late, %lu clipped, loudest %d, %.3f s of processor time\n", s.short_frames, s.frames, s.clipped,
-	       s.loudest, s.cpu_s);
+	printf("     %lu of %lu frames late, %lu turned down (to %.2f), loudest %d, %.3f s of processor time\n", s.short_frames, s.frames, s.limited,
+	       s.least, s.loudest, s.cpu_s);
 	return failed;
 }

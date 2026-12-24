@@ -58,7 +58,7 @@ $(OUT)/.synth-$(SYNTH):
 	rm -f $(OUT)/.synth-*
 	touch $@
 
-$(OUT)/synth.o: host/linux/synth.c host/linux/synth.h $(OUT)/.synth-$(SYNTH)
+$(OUT)/synth.o: host/linux/synth.c host/linux/synth.h host/linux/limiter.h $(OUT)/.synth-$(SYNTH)
 	mkdir -p $(OUT)
 	$(CC) $(HOST_CFLAGS) -pthread $(CFLAGS) -c -o $@ $<
 

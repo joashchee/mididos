@@ -46,6 +46,7 @@ conf synth 'NOTEON.COM\nset> ENV.TXT' > "$T/synth.conf"
 rc=0; run 60 /t/synth.conf || rc=$?
 if grep -q 'built-in synthesizer: plays' "$T/log"; then
   chk "the built-in synthesizer takes the note when no device is there, and it sounds" "[ $rc = 0 ] && grep -q 'built-in synthesizer: [0-9]* MIDI bytes, loudest [1-9]' '$T/log'"
+  chk "the limiter after it cuts nothing off" "grep -q 'limiter: .* 0 samples cut off' '$T/log'"
   chk "and the program is told there is MIDI to play, but no MIDI input" "grep -q '^AH_SOUND=.*,midi' '$T/synth/ENV.TXT' && grep -q '^AH_MIDIIN=0' '$T/synth/ENV.TXT'"
   chk "its sound bank, FluidR3 GM, is found beside the core and read" "grep -q 'sound bank FluidR3_GM.sf2: in after' '$T/log' && grep -q 'sound bank in\$' '$T/log'"
   rc=0; run 60 "--soundfont /t/nowhere.sf2 /t/synth.conf" || rc=$?

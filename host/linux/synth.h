@@ -22,7 +22,8 @@ void mm_synth_take(const uint8_t *data, size_t n);
 /* A MIDI device took over: every note stops (the reverb fades). */
 void mm_synth_quiet(void);
 
-/* The sound path: adds the next `frames` stereo frames (interleaved, 16-bit) to `pcm`, clipping at full scale. */
+/* The sound path: adds the next `frames` stereo frames (interleaved, 16-bit) to `pcm`, and a limiter (limiter.h) turns the sum down where
+ * it would pass full scale. What comes out is 2 ms late, the core's sound with it. */
 void mm_synth_mix(int16_t *pcm, size_t frames);
 
 /* Ends the thread. */
@@ -35,8 +36,10 @@ struct mm_synth_stats {
 	unsigned long bytes;          /* MIDI bytes taken */
 	unsigned long frames;         /* frames mixed */
 	unsigned long short_frames;   /* frames the ring did not have when asked: the thread was late */
-	unsigned long clipped;        /* samples clipped when mixed */
-	int loudest;                  /* the synthesizer's loudest sample, 0 to 32767 */
+	unsigned long limited;        /* frames the limiter turned down */
+	unsigned long cut;            /* samples cut off all the same: always 0, or the limiter is wrong */
+	float least;                  /* its lowest gain, 1 when it had nothing to do */
+	int loudest;                  /* the synthesizer's loudest sample before the limiter; 32767 is full scale */
 	unsigned ahead;               /* the frames it renders ahead */
 	int bank;                     /* 1 the bank is in, 0 none asked or still reading, -1 it could not be read */
 	double bank_s;                /* how long reading it took */

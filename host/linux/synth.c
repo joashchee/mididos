@@ -15,6 +15,7 @@ void mm_synth_stats_get(struct mm_synth_stats *out) { *out = (struct mm_synth_st
 
 #else
 
+#include "limiter.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,11 +55,12 @@ static pthread_cond_t wanted = PTHREAD_COND_INITIALIZER;
 static pthread_t thread;
 static int running, stopping, quiet_asked;
 static struct nmidi *synth;
-static int16_t ring[RING * 2];
+static float ring[RING * 2];          /* 32767 is full scale, and it may pass it: the limiter comes after the sum */
 static size_t ring_start, ring_fill, ahead;
 static uint8_t bytes[BYTES];
 static size_t bytes_held;
 static struct mm_synth_stats st;
+static struct mm_limiter limiter;      /* the sound path's */
 static pthread_t loader;
 static char bank_path[1024];
 static void (*tell)(const char *);
@@ -100,13 +102,6 @@ static void *read_bank(void *unused)
 	return NULL;
 }
 
-static int16_t clip(float v, unsigned long *clipped)
-{
-	if (v > 32767.0f) { ++*clipped; return 32767; }
-	if (v < -32768.0f) { ++*clipped; return -32768; }
-	return (int16_t)v;
-}
-
 static void *render_ahead(void *unused)
 {
 	(void)unused;
@@ -115,7 +110,7 @@ static void *render_ahead(void *unused)
 #endif
 	static uint8_t taken[BYTES];
 	float left[BLOCK], right[BLOCK];
-	int16_t block[BLOCK * 2];
+	float block[BLOCK * 2];
 	float gain = GAIN_OWN;                /* until a bank is in */
 	pthread_mutex_lock(&lock);
 	for (;;) {
@@ -137,12 +132,11 @@ static void *render_ahead(void *unused)
 		if (quiet) nmidi_silence(synth);
 		if (n) nmidi_bytes(synth, taken, n);
 		nmidi_render(synth, left, right, BLOCK);
-		unsigned long clipped = 0;
-		int loudest = 0;
+		float loudest = 0;
 		for (size_t i = 0; i < BLOCK; i++) {
-			block[2 * i] = clip(left[i] * gain * 32767.0f, &clipped);
-			block[2 * i + 1] = clip(right[i] * gain * 32767.0f, &clipped);
-			const int a = block[2 * i] < 0 ? -block[2 * i] : block[2 * i], b = block[2 * i + 1] < 0 ? -block[2 * i + 1] : block[2 * i + 1];
+			block[2 * i] = left[i] * gain * 32767.0f;
+			block[2 * i + 1] = right[i] * gain * 32767.0f;
+			const float a = fabsf(block[2 * i]), b = fabsf(block[2 * i + 1]);
 			if (a > loudest) loudest = a;
 			if (b > loudest) loudest = b;
 		}
@@ -156,8 +150,7 @@ static void *render_ahead(void *unused)
 			ring[2 * at + 1] = block[2 * i + 1];
 		}
 		ring_fill += BLOCK;
-		st.clipped += clipped;
-		if (loudest > st.loudest) st.loudest = loudest;
+		if (loudest > st.loudest) st.loudest = (int)loudest;
 		st.cpu_s = t.tv_sec + t.tv_nsec / 1e9;
 	}
 	pthread_mutex_unlock(&lock);
@@ -181,6 +174,7 @@ int mm_synth_start(unsigned rate, const char *bank, void (*say)(const char *))
 	memset(&st, 0, sizeof st);
 	st.bytes = early;
 	st.ahead = (unsigned)ahead;
+	lim_start(&limiter, rate);
 	pthread_mutex_unlock(&lock);
 	if (pthread_create(&thread, NULL, render_ahead, NULL)) {
 		nmidi_free(synth);
@@ -218,7 +212,7 @@ void mm_synth_quiet(void)
 void mm_synth_mix(int16_t *pcm, size_t frames)
 {
 	if (!running) return;
-	static int16_t got[RING * 2];
+	static float got[RING * 2];
 	pthread_mutex_lock(&lock);
 	const size_t n = frames < ring_fill ? frames : ring_fill;
 	for (size_t i = 0; i < n; i++) {
@@ -231,13 +225,13 @@ void mm_synth_mix(int16_t *pcm, size_t frames)
 	st.frames += frames;
 	st.short_frames += frames - n;
 	pthread_cond_signal(&wanted);
-	unsigned long clipped = 0;
+	st.limited = limiter.limited;     /* as of the call before */
+	st.cut = limiter.cut;
+	st.least = limiter.least;
 	pthread_mutex_unlock(&lock);
-	for (size_t i = 0; i < 2 * n; i++) pcm[i] = clip((float)pcm[i] + got[i], &clipped);
-	if (clipped) {
-		pthread_mutex_lock(&lock);
-		st.clipped += clipped;
-		pthread_mutex_unlock(&lock);
+	for (size_t i = 0; i < frames; i++) {
+		const float l = i < n ? got[2 * i] : 0, r = i < n ? got[2 * i + 1] : 0;
+		lim_frame(&limiter, pcm[2 * i] + l, pcm[2 * i + 1] + r, pcm + 2 * i);
 	}
 }
 
@@ -250,6 +244,9 @@ void mm_synth_stop(void)
 	pthread_mutex_unlock(&lock);
 	pthread_join(thread, NULL);
 	pthread_mutex_lock(&lock);
+	st.limited = limiter.limited;
+	st.cut = limiter.cut;
+	st.least = limiter.least;
 	if (bank_ready) nmidi_bank_free(bank_ready);
 	bank_ready = NULL;
 	pthread_mutex_unlock(&lock);
