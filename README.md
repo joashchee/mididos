@@ -67,8 +67,8 @@ The window shows a name and the seconds until the program's first picture. The s
 **MIDI, both ways:** a USB MIDI device (class-compliant) gets what the DOS program sends to its MPU-401 (port 330h), and
 what it plays arrives there, in UART mode with the MPU-401's interrupt (IRQ 9). There is nothing to set, and it may be plugged
 in or pulled out while the program runs. `--midi` names a device instead, or `none` turns MIDI off. A configuration that chooses a
-synthesizer of its own (a SoundFont or ROMs in `midiconfig`) keeps it. Tested with files in place of a device; not yet with a real
-one.
+synthesizer of its own (a SoundFont or ROMs in `midiconfig`) keeps it. Tested with files in place of a device, and on
+an R36S with one real device (an M-VAVE FM-1, 2026-12-12, version 0.2.1, a DOS test program); not yet with a music program there.
 
 **A built-in General MIDI synthesizer** plays what the program sends while no device takes it, so MIDI music sounds with nothing
 plugged in. It is [Neumetik MIDI](vendor/neumetik-midi) (MIT) playing **Fluid (R3) GM** (MIT, Frank Wen and others), a sampled
@@ -78,7 +78,8 @@ until it is in, Neumetik's own synthesized instruments play, and they fill in an
 `FluidR3_GM.sf2` beside the core, then in `/usr/share/mididos`. The synthesizer renders on its own thread, about 37 ms ahead,
 which adds that much to the MIDI's delay; a device plugged in takes over and the synthesizer stops its notes. `--synth none`
 leaves it out. It is built with `make SYNTH=1` (Rust), which also fetches the bank at a pinned hash (`soundfont/PIN`,
-`scripts/fetch-soundfont.sh`); `scripts/build-linux.sh` does. A build without it is as before. It has not run on a unit.
+`scripts/fetch-soundfont.sh`); `scripts/build-linux.sh` does. A build without it is as before. It has
+started on an R36S (2026-12-17, version 0.3.0: the bank was in after about 2 s, no sound dropouts logged); nobody has listened to it there yet.
 
 **Its level** is set so that the reference song, `STRIVING.MID` (which plays hot), peaks at 0.98 of full scale: 0.690 through a
 bank, 0.788 through Neumetik's own instruments, measured by `host/synth/examples/level.rs`. `tests/test_synth.sh` checks it
