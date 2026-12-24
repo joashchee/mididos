@@ -16,7 +16,7 @@ void say(Machine *m, const char *format, ...) {
 }
 
 static void raise_irq(void *cpu, PicState2 *pic) { (void)pic; cpui386_raise_irq(cpu); }
-static int read_irq(void *pic) { return i8259_read_irq(pic); }
+static int read_irq(void *o) { Machine *m = o; int n = i8259_read_irq(m->pic); if (n == 9) m->key_held = false; return n; }
 static void set_irq(void *pic, int irq, int level) { i8259_set_irq(pic, irq, level); }
 static void reset_asked(void *o) { ((Machine *)o)->ended = true; }
 
@@ -43,13 +43,18 @@ static void mpu_irq(Machine *m) { set_irq(m->pic, 9, m->mpu.uart && m->mpu.head 
 static bool is_gus(int p) { return (p >= 0x240 && p <= 0x24F) || (p >= 0x340 && p <= 0x347); }
 static void gus_irq(void *m, int level) { set_irq(((Machine *)m)->pic, 5, level); }
 
+// a program's own keyboard handler reads the byte and hands on to the BIOS, which reads the same one
+int read_key_port(Machine *m) {
+    if (!m->key_held) { m->key_byte = (uint8_t)kbd_read_data(m->i8042, 0x60); m->key_held = true; }
+    return m->key_byte;
+}
 static uint8_t in8(void *o, int p) {
     Machine *m = o;
     if (is_gus(p)) return (uint8_t)gus_read(m->gus, p, micros());
     switch (p) {
     case 0x20: case 0x21: case 0xA0: case 0xA1: return (uint8_t)i8259_ioport_read(m->pic, (uint32_t)p);
     case 0x40: case 0x41: case 0x42: case 0x43: return (uint8_t)i8254_ioport_read(m->pit, (uint32_t)p);
-    case 0x60: return (uint8_t)kbd_read_data(m->i8042, (uint32_t)p);
+    case 0x60: return (uint8_t)read_key_port(m);
     case 0x61: return (uint8_t)pcspk_ioport_read(m->speaker);
     case 0x64: return (uint8_t)kbd_read_status(m->i8042, (uint32_t)p);
     case 0x70: case 0x71: return cmos_ioport_read(m->cmos, p);
@@ -170,7 +175,7 @@ Machine *machine_new(const MachineSetup *setup) {
     m->fm = fm_new();
     m->gus = gus_new(m->dma, m->hdma, 3, gus_irq, m);
     m->port92 = 2; m->mpu.ack = -1;
-    *cb = (CPU_CB){ .pic = m->pic, .pic_read_irq = read_irq, .io = m, .io_read8 = in8, .io_write8 = out8, .io_read16 = in16,
+    *cb = (CPU_CB){ .pic = m, .pic_read_irq = read_irq, .io = m, .io_read8 = in8, .io_write8 = out8, .io_read16 = in16,
         .io_write16 = out16, .io_read32 = in32, .io_write32 = out32, .io_read_string = in_many, .io_write_string = out_many,
         .iomem = m, .iomem_read8 = mem_r8, .iomem_write8 = mem_w8, .iomem_read16 = mem_r16, .iomem_write16 = mem_w16,
         .iomem_read32 = mem_r32, .iomem_write32 = mem_w32, .iomem_write_string = mem_many };

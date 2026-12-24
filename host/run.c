@@ -1,5 +1,5 @@
 // Runs one DOS program with no window: for tests and measuring.
-//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-k KEYS] FOLDER_C PROGRAM [ARGUMENTS]
+//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] FOLDER_C PROGRAM [ARGUMENTS]
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,19 +22,20 @@ static void *audio(void *p) {                               // in real time, as 
     return NULL;
 }
 int main(int argc, char **argv) {
-    const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; int envs = 4, o; double limit = 60; const char *picture = NULL, *keys = "";
+    const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; int envs = 4, o; double limit = 60, before = 0.5; const char *picture = NULL, *keys = "";
     MachineSetup s = { .text = text, .midi_out = midi };
-    while ((o = getopt(argc, argv, "t:d:w:p:e:k:")) != -1) switch (o) {
+    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:")) != -1) switch (o) {
         case 't': limit = atof(optarg); break; case 'd': s.drive_d = optarg; break; case 'w': sound = fopen(optarg, "wb"); break;
-        case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; default: return 2; }
+        case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; case 's': before = atof(optarg); break; default: return 2; }
     if (argc - optind < 2) { fprintf(stderr, "run: a folder and a program are needed\n"); return 2; }
     s.drive_c = argv[optind]; s.env = env;
     Machine *m = machine_new(&s); pthread_t t;
     if (!machine_start(m, argv[optind + 1], argc - optind > 2 ? argv[optind + 2] : "")) return 3;
     pthread_create(&t, NULL, audio, m);
-    double start = now(), key = start + 0.5; bool more;
+    double start = now(), key = start + before; bool more; int held = 0;
     while ((more = machine_run(m)) && now() - start < limit)
-        if (*keys && now() > key) { int c = (int)strtol(keys, (char **)&keys, 16); machine_key(m, c, true); machine_key(m, c, false); key = now() + 0.1; if (*keys) keys++; }
+        if (held && now() > key - 0.2) { machine_key(m, held, false); held = 0; }            // a key is down for a fifth of a second
+        else if (*keys && now() > key) { int c = (int)strtol(keys, (char **)&keys, 16); machine_key(m, c, true); held = c; key = now() + 0.4; if (*keys) keys++; }
     running = false; pthread_join(t, NULL);
     if (picture) { int w, h; const uint32_t *p = machine_picture(m, &w, &h); FILE *f = fopen(picture, "wb"); fprintf(f, "P6\n%d %d\n255\n", w, h);
         for (int y = 0; y < h; y++, p += MACHINE_W) for (int i = 0; i < w; i++) { fputc((int)(p[i] >> 16 & 255), f); fputc((int)(p[i] >> 8 & 255), f); fputc((int)(p[i] & 255), f); } fclose(f); }

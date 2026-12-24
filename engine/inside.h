@@ -39,6 +39,7 @@ struct Machine {
     KBDState *i8042; PS2KbdState *kbd; PS2MouseState *ps2mouse;
     I8257State *dma, *hdma; SB16State *sb16; PCSpkState *speaker; Fm *fm; Gus *gus;
     uint8_t port92;
+    uint8_t key_byte; bool key_held;   // what port 60h gives until the next keyboard interrupt
     bool ended; int exit_code;
     // the interrupt being answered
     CPUI386_State r;
@@ -69,6 +70,7 @@ static inline void sethi(Machine *m, int i, unsigned v) { m->r.gpr[i] = (m->r.gp
 static inline void flag(Machine *m, unsigned f, bool on) { uint8_t *p = m->mem + m->frame + 4; put16(p, on ? get16(p) | f : get16(p) & ~f); }
 
 void say(Machine *m, const char *format, ...);
+int  read_key_port(Machine *m);
 void bios_start(Machine *m);
 void bios_call(Machine *m, int n);
 void bios_putc(Machine *m, int c);

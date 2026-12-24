@@ -9,3 +9,6 @@ nasm -f bin tests/programs/basics.asm -o $T/c/BASICS.COM
 build/host/run -t 20 -d $T/d -p $T/basics.ppm $T/c 'C:\BASICS.COM' || { echo "FAIL basics: check $?"; exit 1; }
 [ "$(cat $T/d/TEST.TXT)" = hello ] || { echo "FAIL the file on D:"; exit 1; }
 echo "PASS basics"
+nasm -f bin tests/programs/keys.asm -o $T/c/KEYS.COM
+build/host/run -t 10 -s 0.5 -k "1E 30 1C" $T/c 'C:\KEYS.COM' || { echo "FAIL keys"; exit 1; }
+echo "PASS keys"

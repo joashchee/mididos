@@ -224,7 +224,7 @@ int bios_key(Machine *m, bool take) {
 }
 static void key_irq(Machine *m) {                           // IRQ 1: set 1 scan codes, the controller translating
     uint8_t *b = m->mem + 0x400;
-    int s = (int)kbd_read_data(m->i8042, 0x60), k = s & 0x7F;
+    int s = read_key_port(m), k = s & 0x7F;
     if (s == 0xE0 || s == 0xE1) { b[0x96] |= 2; return; }
     bool grey = b[0x96] & 2; b[0x96] &= (uint8_t)~2;
     int bit = k == 0x36 && !grey ? 1 : k == 0x2A && !grey ? 2 : k == 0x1D ? 4 : k == 0x38 ? 8 : 0;
@@ -367,5 +367,6 @@ void bios_start(Machine *m) {
     static const struct { int port, v; } pic[] = { {0x20,0x11},{0x21,8},{0x21,4},{0x21,1},{0x21,0xB8},{0xA0,0x11},{0xA1,0x70},{0xA1,2},{0xA1,1},{0xA1,0x9D} };
     for (unsigned i = 0; i < sizeof pic / sizeof *pic; i++) i8259_ioport_write(m->pic, (uint32_t)pic[i].port, (uint32_t)pic[i].v);
     i8254_ioport_write(m->pit, 0x43, 0x36); i8254_ioport_write(m->pit, 0x40, 0); i8254_ioport_write(m->pit, 0x40, 0);
+    ps2_keyboard_set_translation(m->kbd, 1);                 // scan codes of set 1, as every DOS program expects
     set_mode(m, 3);
 }
