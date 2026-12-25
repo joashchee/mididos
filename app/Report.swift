@@ -11,11 +11,12 @@ final class Report {
     private let handle: FileHandle?
     private let began = CACurrentMediaTime()
     private var told: Double, cpu = 0.0, whole = Report.process(), counts = MachineCounts(), sound = SoundCounts(), pictures = 0
-    private var loads: [Int] = []
+    private var loads: [Int] = [], rests: [Int] = []
+    struct Result { let line: String, seconds: Int, load: Int, rested: Int, lost: Int }       // load and rested: the middle ones; lost: blocks late or skipped
 
     static let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Reports")
 
-    init?(program: String, options: Options, midi: String, keyboards: Int) {                            // on the main thread
+    init?(program: String, options: Options, midi: String, keyboards: Int, measured: Measured?, level: Level) {                            // on the main thread
         told = began
         let stamp = DateFormatter(); stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.dateFormat = "yyyy-MM-dd-HHmmss"
         file = Self.folder.appendingPathComponent("\(stamp.string(from: Date()))-\((program as NSString).deletingPathExtension).txt")
@@ -40,6 +41,7 @@ final class Report {
         system=\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)
         cores=\(info.activeProcessorCount) memory_mb=\(info.physicalMemory >> 20) low_power=\(info.isLowPowerModeEnabled ? 1 : 0)
         program=\(program) options=\(options.arguments.isEmpty ? 0 : 1) speed=\(options.speed.rawValue)
+        level=\(level.rawValue)\(measured.map { "\nbench=\($0.version) processor=\(Int($0.processor)) synth=\(Int($0.synth)) heat=\($0.heat)" } ?? "")
         midi_out=\(midi) midi_keyboards=\(keyboards)
         sound_out=\(s.currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")) rate=\(Int(s.sampleRate)) block_ms=\(String(format: "%.1f", s.ioBufferDuration * 1000)) latency_ms=\(String(format: "%.1f", s.outputLatency * 1000))
         # load: the machine's thread, of one core. halted and waited: its rests. sound: the sound thread, of one core. late: blocks that took longer than they last.
@@ -71,13 +73,15 @@ final class Report {
         let first = row.map(String.init).joined(separator: "\t"), longest = String(format: "%.2f", a.longest * 1000)
         row = [a.late - sound.late, a.gaps - sound.gaps, ProcessInfo.processInfo.thermalState.rawValue, battery, app, d.batteryState.rawValue, bright]
         write(first + "\t" + longest + "\t" + row.map(String.init).joined(separator: "\t") + "\n")
+        rests.append(share(c.halted_us, counts.halted_us) + share(c.waited_us, counts.waited_us))
         told = now; cpu = now_cpu; whole = all; counts = c; pictures = p; sound = a; loads.append(load)
         return load
     }
-    func end(code: Int32, stopped: Bool, sound s: SoundCounts) -> String {
+    func end(code: Int32, stopped: Bool, sound s: SoundCounts) -> Result {
         let sorted = loads.dropFirst(3).sorted(), middle = sorted.isEmpty ? 0 : sorted[sorted.count / 2], high = sorted.last ?? 0
         let line = "\(Int(CACurrentMediaTime() - began)) s, load \(middle) % (highest \(high) %), sound late \(s.late), gaps \(s.gaps), " + (stopped ? "stopped" : "exit code \(code)")
         write("end=\(line)\n"); try? handle?.close()
-        return line
+        let r = rests.dropFirst(3).sorted()
+        return Result(line: line, seconds: loads.count, load: middle, rested: r.isEmpty ? 0 : r[r.count / 2], lost: s.late + s.gaps)
     }
 }

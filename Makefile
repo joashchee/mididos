@@ -13,7 +13,7 @@ WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-empty-body
 PART = -O2 -w -I$T -I$T/fast -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST -DFAST_PD
 REST = -include unistd.h -Dusleep=machine_rest
 PARTS = fast/fast fpu i8042 i8254 i8257 i8259 misc pci pcspk sb16 vga vgafont
-OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/midi.o $B/message.o $B/libmidi.a $B/bios.o $B/dos.o
+OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/midi.o $B/message.o $B/bench.o $B/libmidi.a $B/bios.o $B/dos.o
 all: $B/run
 $B/run: $(OBJ) $B/run.o
 	$(CXX) $^ -lpthread -lm -o $@
@@ -36,4 +36,7 @@ $B/fm.o: engine/fm.cpp engine/fm.h
 $B/run.o: host/run.c engine/machine.h
 	@mkdir -p $(@D)
 	$(CC) -O2 $(WARN) -Iengine -c $< -o $@
+$B/again: $(OBJ) tests/again_test.c
+	$(CC) -O2 $(WARN) -Iengine -c tests/again_test.c -o $B/again.o
+	$(CXX) $(OBJ) $B/again.o -lpthread -lm -o $@
 .PHONY: all

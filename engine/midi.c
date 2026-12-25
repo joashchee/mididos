@@ -9,6 +9,7 @@ typedef struct Midi Midi;                                   // synth/src/lib.rs
 Midi *midi_new(uint32_t rate);
 void midi_free(Midi *m);
 bool midi_bank(const Midi *m, const char *path);
+void midi_voices(Midi *m, uint32_t most);
 void midi_take(Midi *m, uint8_t b);
 void midi_render(Midi *m, float *left, float *right, size_t frames);
 
@@ -21,9 +22,10 @@ struct Player {
     float level;
 };
 static void *read_bank(void *o) { Player *p = o; midi_bank(p->midi, p->bank); return NULL; }
-Player *player_new(int rate, const char *bank) {
+Player *player_new(int rate, const char *bank, int voices) {
     Player *p = calloc(1, sizeof *p);
     p->midi = midi_new((uint32_t)rate); p->rate = rate; p->gain = 1;
+    if (voices > 0) midi_voices(p->midi, (uint32_t)voices);
     p->level = bank ? 0.874f : 0.866f;                      // the loudest reference song then peaks just below full scale
     if (bank) { p->bank = strdup(bank); p->reading = !pthread_create(&p->reader, NULL, read_bank, p); }
     return p;

@@ -94,6 +94,13 @@ pub unsafe extern "C" fn midi_bank(m: *const Midi, path: *const c_char) -> bool 
     }
     true
 }
+/// The most voices at once, before the first note.
+/// # Safety
+/// `m` is from `midi_new`.
+#[no_mangle]
+pub unsafe extern "C" fn midi_voices(m: *mut Midi, most: u32) {
+    (*m).synth.set_polyphony(most as usize);
+}
 /// One byte, as a program sends it.
 /// # Safety
 /// `m` is from `midi_new`; the sound thread's.

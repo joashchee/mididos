@@ -15,6 +15,7 @@ typedef struct {
     double mips;                       // the most million instructions a second; 0: no limit
     bool synth;                        // the built-in MIDI synthesizer
     const char *bank;                  // its SoundFont; NULL: its own instruments
+    int voices;                        // the most it plays at once; 0: as many as it has
     void (*midi_out)(void *user, const uint8_t *bytes, int count);     // one whole message; on machine_run's thread
     bool midi_out_off;                 // begin with the synthesizer alone (machine_midi_to)
     void (*text)(void *user, const char *line);   // what a developer may want to read

@@ -1,0 +1,3 @@
+# What devices measured (engine/bench.c, version 1): processor in millions of instructions a second, synthesizer in times real time.
+# Kept by scripts/collect-bench.py from the reports of the app; the app shows them beside its own. No names, no owners: the model only.
+# model	processor	synthesizer	date

@@ -6,13 +6,16 @@ import UniformTypeIdentifiers
     @StateObject private var session = Session()
     @StateObject private var library = Library()
     @StateObject private var midi = MIDIDevices()
-    var body: some Scene { WindowGroup { Root().environmentObject(session).environmentObject(library).environmentObject(midi).onAppear { session.midi = midi }.onOpenURL { library.open($0) }.preferredColorScheme(.dark) } }
+    @StateObject private var device = Device()
+    var body: some Scene { WindowGroup { Root().environmentObject(session).environmentObject(library).environmentObject(midi).environmentObject(device).onAppear { session.midi = midi; session.device = device }.onOpenURL { library.open($0) }.preferredColorScheme(.dark) } }
 }
 
 struct Root: View {
     @EnvironmentObject var session: Session
     @EnvironmentObject var library: Library
     @EnvironmentObject var midi: MIDIDevices
+    @EnvironmentObject var device: Device
+    @State private var about = false
     @State private var devices = false
     @State private var choosing = false
     @State private var notices = false
@@ -22,6 +25,19 @@ struct Root: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if session.running { Playing() } else { chooser }
+            if device.measuring && !about {                     // the first start: two seconds
+                Color.black.opacity(0.6).ignoresSafeArea()
+                VStack(spacing: 12) { ProgressView(); Text("Measuring how fast this device is") }.padding(24).background(Color(white: 0.15)).cornerRadius(12)
+            }
+            if let a = device.advice, !session.running {
+                Color.black.opacity(0.6).ignoresSafeArea()
+                VStack(spacing: 16) {
+                    Text(a.text).multilineTextAlignment(.center)
+                    Button(a.action) { a.act(); device.advice = nil; library.refresh() }.buttonStyle(.borderedProminent)
+                    Button("Leave it as it is") { device.advice = nil }
+                }
+                .padding(24).background(Color(white: 0.15)).cornerRadius(12).padding()
+            }
             if let done = library.working {
                 Color.black.opacity(0.6).ignoresSafeArea()
                 VStack(spacing: 12) { Text("Installing"); ProgressView(value: done).frame(width: 200) }.padding(24).background(Color(white: 0.15)).cornerRadius(12)
@@ -34,6 +50,7 @@ struct Root: View {
         }
         .sheet(isPresented: $notices) { Notices() }
         .sheet(isPresented: $devices) { MIDIView() }
+        .sheet(isPresented: $about) { DeviceView() }
         .sheet(item: $chosen) { p in OptionsView(program: p) { session.start(p) } }
         .confirmationDialog(leaving.map { "Remove \($0.name)?" } ?? "", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { m in
             Button("Remove", role: .destructive) { library.remove(m.id) }
@@ -56,7 +73,9 @@ struct Root: View {
                 if !library.programs.isEmpty { Section("Programs") { ForEach(library.programs) { row($0) } } }
                 if !library.loose.isEmpty { Section("Also on C:") { ForEach(library.loose) { row($0) } } }
                 if !library.opened.isEmpty { Section("In the folder you opened") { ForEach(library.opened) { row($0) } } }
-                Section { Button { devices = true } label: { HStack { Text("MIDI plays on").foregroundStyle(.primary); Spacer(); Text(midi.playing?.name ?? "Built-in synthesizer").foregroundStyle(.secondary).lineLimit(1) } } }
+                Section { Button { devices = true } label: { HStack { Text("MIDI plays on").foregroundStyle(.primary); Spacer(); Text(midi.playing?.name ?? "Built-in synthesizer").foregroundStyle(.secondary).lineLimit(1) } }
+                    Button { about = true } label: { HStack { VStack(alignment: .leading) { Text(device.name).foregroundStyle(.primary); Text(device.verdict).font(.caption).foregroundStyle(.secondary) }; Spacer(); Text(device.level.name).foregroundStyle(.secondary) } }
+                }
                 if let last = session.lastRun { Section("Last run") { Text(last).font(.footnote.monospaced()); if let file = session.lastReport { ShareButton(title: "Share the report", file: file) } } }
                 Section { } footer: { Text("Your drives are in the Files app, under On My \(UIDevice.current.model), MIDIDOS: C: is DOSBOOT, for programs, and D: is DOSDATA, for what you make.") }
             }

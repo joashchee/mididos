@@ -27,6 +27,9 @@ and a drag holds the button, two fingers tapping are the right button).
 It needs iOS or iPadOS 15. It keeps two drives in the Files app: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them. A `.mDOS` file installs a program on
 C: when it is opened (`docs/MDOS.md`; `scripts/make-mdos.py` makes one). A folder can also be opened and its programs run from there.
 
+At its first start the app measures the device, two seconds, and chooses full or light sound by it; "This device" shows the result and the choice.
+`scripts/collect-bench.py` keeps what the reports say of each model in `bench/devices.tsv`.
+
 The button beside a program's name opens its options: what DOS gets after the name, and how fast the processor is.
 
 The app writes a report of each run (Files, On My iPhone, MIDIDOS, Reports): the device's model, load, sound and heat, second by second.

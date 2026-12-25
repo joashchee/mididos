@@ -12,6 +12,7 @@ targets:
       - { path: ../build/parts/ymfm/src, compilerFlags: "-w", excludes: ["*.ipp"] }
       - { path: ../build/LICENCES.txt, buildPhase: resources }
       - { path: ../build/BUILD.txt, buildPhase: resources }
+      - { path: ../bench/devices.tsv, buildPhase: resources }
       - { path: ../build/soundfont/FluidR3_GM.sf2, buildPhase: resources }
       - { path: ../build/Shipped, type: folder, buildPhase: resources }
     info:

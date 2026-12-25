@@ -236,7 +236,7 @@ Machine *machine_new(const MachineSetup *setup) {
     m->speaker = pcspk_init(m->pit);
     m->fm = fm_new();
     m->gus = gus_new(m->dma, m->hdma, 3, gus_irq, m);
-    if (setup->synth) m->player = player_new(MACHINE_RATE, setup->bank);
+    if (setup->synth) m->player = player_new(MACHINE_RATE, setup->bank, setup->voices);
     m->to_synth = m->player != NULL; m->to_out = setup->midi_out && !setup->midi_out_off;
     m->port92 = 2; m->mpu.ack = -1;
     *cb = (CPU_CB){ .pic = m, .pic_read_irq = read_irq, .io = m, .io_read8 = in8, .io_write8 = out8, .io_read16 = in16,

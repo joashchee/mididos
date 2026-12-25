@@ -15,6 +15,8 @@ final class Session: ObservableObject {
     private let gate = NSLock()                 // held for a moment only: the machine's thread takes `waiting` between two slices
     private var waiting: [(OpaquePointer) -> Void] = []
     private var stopping = false
+    var device: Device?                                    // the main thread's
+    private var current: (Program, Options)?, fastest = 60.0       // pictures a second
     var midi: MIDIDevices? { didSet { midi?.changed = { [weak self] in self?.route() } } }     // the main thread's
     /// To the device when it is chosen and here, to the synthesizer when not.
     private func route() { let out = midi?.playing != nil; gate.withLock { if playing { waiting.append { machine_midi_to($0, !out, out) } } } }
@@ -27,10 +29,11 @@ final class Session: ObservableObject {
         guard !running else { return }
         let program = p.name, options = Options.of(p), data = Library.d
         do { try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true) } catch { problem = error.localizedDescription; return }
+        let level = self.device?.level ?? .full; fastest = level == .light ? 30 : 60; current = (p, options)
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
-                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\((midi?.keyboards ?? 0) > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=0"]
-        machine = make(c: p.drive, d: data.path, env: env, mips: options.speed.mips)
+                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\((midi?.keyboards ?? 0) > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=0"] + (level == .light ? ["AH_MIXER=0"] : [])
+        machine = make(c: p.drive, d: data.path, env: env, mips: options.speed.mips, voices: level == .light ? 32 : 0)
         guard let machine, machine_start(machine, p.path, options.arguments) else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
         }
@@ -42,21 +45,21 @@ final class Session: ObservableObject {
             gate.withLock { if self.playing { self.waiting.append { m in bytes.withUnsafeBufferPointer { machine_midi_in(m, $0.baseAddress, Int32($0.count)) } } } }
         }
         size = nil; display.clear(); lastReport = nil
-        report = Report(program: program, options: options, midi: midi?.playing == nil ? "synth" : "device", keyboards: midi?.keyboards ?? 0)
+        report = Report(program: program, options: options, midi: midi?.playing == nil ? "synth" : "device", keyboards: midi?.keyboards ?? 0, measured: self.device?.measured, level: level)
         UIApplication.shared.isIdleTimerDisabled = true
         let thread = Thread { [self] in work(machine) }
         thread.qualityOfService = .userInteractive; thread.name = "mididos machine"; thread.start()
     }
     func stop() { gate.withLock { stopping = true } }
 
-    private func make(c: String, d: String, env: [String], mips: Double) -> OpaquePointer? {
+    private func make(c: String, d: String, env: [String], mips: Double, voices: Int32) -> OpaquePointer? {
         let strings = env.map { strdup($0) }, cc = strdup(c), dd = strdup(d)                    // kept while the app runs: a few hundred bytes a start
         let list = UnsafeMutablePointer<UnsafePointer<CChar>?>.allocate(capacity: strings.count + 1)
         for (i, s) in strings.enumerated() { list[i] = UnsafePointer(s) }
         list[strings.count] = nil
         var setup = MachineSetup()
         setup.drive_c = UnsafePointer(cc); setup.drive_d = UnsafePointer(dd); setup.env = UnsafePointer(list)
-        setup.synth = true; setup.mips = mips
+        setup.synth = true; setup.mips = mips; setup.voices = voices
         let bank = Bundle.main.path(forResource: "FluidR3_GM", ofType: "sf2").flatMap { strdup($0) }; defer { free(bank) }      // the machine keeps its own copy
         setup.bank = UnsafePointer(bank)
         if let wire = midi?.wire {                          // it lives as long as the app
@@ -70,13 +73,13 @@ final class Session: ObservableObject {
         return machine_new(&setup)
     }
     private func work(_ m: OpaquePointer) {
-        let began = CACurrentMediaTime(); var shown = began, told = began, more = true, pictures = 0, stopped = false, drawn = CGSize.zero
+        let began = CACurrentMediaTime(), pause = 1 / fastest; var shown = began, told = began, more = true, pictures = 0, stopped = false, drawn = CGSize.zero
         while more {
             gate.lock(); let todo = waiting; waiting.removeAll(); let end = stopping; gate.unlock()
             todo.forEach { $0(m) }
             more = machine_run(m) && !end; stopped = end
             let now = CACurrentMediaTime()
-            if now - shown >= 1.0 / 60, machine_picture_changed(m) { shown = now; pictures += 1; if let new = display.take(m), new != drawn { drawn = new; DispatchQueue.main.async { self.size = new } } }
+            if now - shown >= pause, machine_picture_changed(m) { shown = now; pictures += 1; if let new = display.take(m), new != drawn { drawn = new; DispatchQueue.main.async { self.size = new } } }
             if now - told >= 1 {
                 told = now
                 let percent = report?.second(cpu: cpu(), counts: machine_counts(m), pictures: pictures, sound: sound) ?? 0
@@ -87,7 +90,8 @@ final class Session: ObservableObject {
         DispatchQueue.main.async { [self] in
             engine?.stop(); engine = nil; midi?.wire.onInput(nil); gate.withLock { playing = false }; machine_free(m); machine = nil; running = false
             UIApplication.shared.isIdleTimerDisabled = false
-lastRun = report?.end(code: code, stopped: stopped, sound: sound.pointee) ?? "No report could be written."
+let r = report?.end(code: code, stopped: stopped, sound: sound.pointee); lastRun = r?.line ?? "No report could be written."
+            if let r, let (p, o) = current { device?.learn(from: r, program: p, options: o) }
             lastReport = report?.file; report = nil
         }
     }
