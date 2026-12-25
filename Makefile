@@ -42,4 +42,6 @@ $B/run.o: host/run.c engine/machine.h
 $B/again: $(OBJ) tests/again_test.c
 	$(CC) -O2 $(WARN) -Iengine -c tests/again_test.c -o $B/again.o
 	$(CXX) $(OBJ) $B/again.o -lpthread -lm -o $@
+$B/sst386: tests/sst386.c engine/cpu.c $B/t/fpu.o $(wildcard $T/fast/*.h) $T/i386.c
+	$(CC) $(PART) $(REST) tests/sst386.c $B/t/fpu.o -lz -lm -o $@
 .PHONY: all

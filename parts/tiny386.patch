@@ -1,6 +1,5 @@
-diff -ru a/fpu.c b/fpu.c
---- a/fpu.c	2026-12-25 13:53:38.339886323 +0800
-+++ b/fpu.c	2026-12-25 13:53:38.405759974 +0800
+--- a/fpu.c
++++ b/fpu.c
 @@ -1,3 +1,4 @@
 +// Changed by MIDIDOS, 2026-12-25 (parts/tiny386.patch): tag words, the limit of FSIN and its like.
  // incomplete x87 emulation, use at your own risk!
@@ -219,9 +218,8 @@ diff -ru a/fpu.c b/fpu.c
  			fppop(fpu);
  			break;
  		case 1: { // FXCH
-diff -ru a/i386.c b/i386.c
---- a/i386.c	2026-12-25 13:53:38.343494801 +0800
-+++ b/i386.c	2026-12-25 13:53:38.404470384 +0800
+--- a/i386.c
++++ b/i386.c
 @@ -1,8 +1,9 @@
 -// Changed by MIDIDOS, 2026-12-25 (scripts/patch-parts.sh): it stops for the trap flag as for an interrupt.
 +// Changed by MIDIDOS, 2026-12-25 (scripts/patch-parts.sh): it stops for the trap flag as for an interrupt; parts/tiny386.patch.
@@ -245,7 +243,173 @@ diff -ru a/i386.c b/i386.c
  }
  
  static uword sext8(u8 a)
-@@ -3659,7 +3659,7 @@
+@@ -1216,7 +1216,10 @@
+ 		INST ## SUFFIX(rm, reg, lreg ## BIT, sreg ## BIT, lreg ## BIT, sreg ## BIT) \
+ 	} else { \
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+-		if (BT) addr += lreg ## BIT(reg) / BIT * (BIT / 8); \
++		if (BT) {  /* the bit number is signed */ \
++			addr += ((s ## BIT) lreg ## BIT(reg) >> (BIT == 16 ? 4 : 5)) * (BIT / 8); \
++			if (adsz16) addr &= 0xffff; \
++		} \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+ 		INST ## SUFFIX(&meml, reg, laddr ## BIT, saddr ## BIT, lreg ## BIT, sreg ## BIT) \
+ 	}
+@@ -1292,7 +1295,6 @@
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+ 		TRY(fetch8(cpu, &imm8)); \
+ 		imm ## BIT = (s ## BIT) ((s8) imm8); \
+-		if (BT) addr += imm ## BIT / BIT * (BIT / 8); \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+ 		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, saddr ## BIT, limm, 0) \
+ 	}
+@@ -2647,6 +2649,14 @@
+ #define xdir16 int dir = (cpu->flags & DF) ? -2 : 2;
+ #define xdir32 int dir = (cpu->flags & DF) ? -4 : 4;
+ 
++/* elements up to where a 16-bit SI or DI goes round its segment, which is no page's end for most segments */
++#define TO_WRAP(BIT, ABIT, r) \
++		if (ABIT == 16) { \
++			uword left = dir > 0 ? (0x10000 - lreg16(r)) / (BIT / 8) : lreg16(r) / (BIT / 8) + 1; \
++			if (left < 1) left = 1; \
++			if (left < count) count = left; \
++		} \
++
+ #define STOS_helper2(BIT, ABIT) \
+ 	OptAddr memld; \
+ 	uword cx = lreg ## ABIT(1); \
+@@ -2666,6 +2676,7 @@
+ 		else countd = 1 + (memld.addr1 & 4095) / (BIT / 8); \
+ 		if (countd < count) \
+ 			count = countd; \
++		TO_WRAP(BIT, ABIT, 7) \
+ 		for (uword i = 0; i <= count - 1; i++) { \
+ 			saddr ## BIT(&memld, ax); \
+ 			memld.addr1 += dir; \
+@@ -2775,6 +2786,8 @@
+ 			count = counts; \
+ 		if (countd < count) \
+ 			count = countd; \
++		TO_WRAP(BIT, ABIT, 6) \
++		TO_WRAP(BIT, ABIT, 7) \
+ 		if (cpu->cb.iomem_write_string && in_iomem(memld.addr1) && \
+ 		    dir > 0  && in_iomem(memld.addr1 + count - 1) && \
+ 		    (memls.addr1 | 4095) <= cpu->phys_mem_last && \
+@@ -2885,6 +2898,7 @@
+ 		else countd = 1 + (memld.addr1 & 4095) / (BIT / 8); \
+ 		if (countd < count) \
+ 			count = countd; \
++		TO_WRAP(BIT, ABIT, 7) \
+ 		if (cpu->cb.io_read_string && dir > 0 && \
+ 		    (memld.addr1 | 4095) <= cpu->phys_mem_last && \
+ 		    !in_iomem(memld.addr1) && !in_iomem(memld.addr1 | 4095)) { \
+@@ -2916,7 +2930,6 @@
+ 	if (rep == 0) { \
+ 		if (adsz16) { indxstdi(BIT, 16) } else { indxstdi(BIT, 32) } \
+ 	} else { \
+-		if (rep != 1) THROW0(EX_UD); \
+ 		if (adsz16) { INS_helper2(BIT, 16) } else { INS_helper2(BIT, 32) } \
+ 	}
+ 
+@@ -2948,6 +2961,7 @@
+ 		else counts = 1 + (memls.addr1 & 4095) / (BIT / 8); \
+ 		if (counts < count) \
+ 			count = counts; \
++		TO_WRAP(BIT, ABIT, 6) \
+ 		if (cpu->cb.io_write_string && dir > 0 && \
+ 		    (memls.addr1 | 4095) <= cpu->phys_mem_last && \
+ 		    !in_iomem(memls.addr1) && !in_iomem(memls.addr1 | 4095)) { \
+@@ -2980,7 +2994,6 @@
+ 	if (rep == 0) { \
+ 		if (adsz16) { ldsioutdx(BIT, 16) } else { ldsioutdx(BIT, 32) } \
+ 	} else { \
+-		if (rep != 1) THROW0(EX_UD); \
+ 		if (adsz16) { \
+ 			OUTS_helper2(BIT, 16) \
+ 		} else { \
+@@ -3169,56 +3182,38 @@
+ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
+ 			 int level, int allocsz)
+ {
++	/* the caller's frame pointers are copied from its frame; SP and BP change last, so that a fault finds them as they were */
++	const int n = opsz16 ? 2 : 4;
++	uword bp = lreg32(5), sp = lreg32(4) - n;
++	const uword frame = (sp & sp_mask) | (lreg32(4) & ~sp_mask);
++	OptAddr from, to;
+ 	assert(level != 0);
+-	uword temp;
+-	OptAddr meml1;
+-
+-	uword sp = lreg32(4);
+-	if (opsz16) {
+-		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask));
+-		set_sp(sp - 2, sp_mask);
+-		saddr16(&meml1, lreg16(5));
+-		temp = lreg16(4);
+-	} else {
+-		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask));
+-		set_sp(sp - 4, sp_mask);
+-		saddr32(&meml1, lreg32(5));
+-		temp = lreg32(4);
+-	}
+ 
+-	for (int i = 0; i < level - 1; i++) {
+-		if (opsz16) {
+-			if (sp_mask == 0xffff) {
+-				sreg16(5, lreg16(5) - 2);
++	for (int i = 0; i <= level; i++, sp -= n) {
++		uword v = i ? frame : lreg32(5);
++		if (i && i < level) {
++			bp -= n;
++			if (opsz16) {
++				TRY(translate16(cpu, &from, 1, SEG_SS, bp & sp_mask));
++				v = laddr16(&from);
+ 			} else {
+-				sreg32(5, lreg32(5) - 2);
++				TRY(translate32(cpu, &from, 1, SEG_SS, bp & sp_mask));
++				v = laddr32(&from);
+ 			}
+-			TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask));
+-			set_sp(sp - 2, sp_mask);
+-			saddr16(&meml1, lreg16(5));
++		}
++		if (opsz16) {
++			TRY(translate16(cpu, &to, 2, SEG_SS, sp & sp_mask));
++			saddr16(&to, v);
+ 		} else {
+-			if (sp_mask == 0xffff) {
+-				sreg16(5, lreg16(5) - 4);
+-			} else {
+-				sreg32(5, lreg32(5) - 4);
+-			}
+-			TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask));
+-			set_sp(sp - 4, sp_mask);
+-			saddr32(&meml1, lreg32(5));
++			TRY(translate32(cpu, &to, 2, SEG_SS, sp & sp_mask));
++			saddr32(&to, v);
+ 		}
+ 	}
+-
+-	if (opsz16) {
+-		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask));
+-		set_sp(sp - 2 - allocsz, sp_mask);
+-		saddr16(&meml1, temp);
+-		sreg16(5, temp);
+-	} else {
+-		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask));
+-		set_sp(sp - 4 - allocsz, sp_mask);
+-		saddr32(&meml1, temp);
+-		sreg32(5, temp);
+-	}
++	set_sp(sp + n - allocsz, sp_mask);
++	if (opsz16)
++		sreg16(5, frame);
++	else
++		sreg32(5, frame);
+ 	return true;
+ }
+ 
+@@ -3659,7 +3654,7 @@
  		}
  	} else {
  		/* code */
@@ -254,9 +418,8 @@ diff -ru a/i386.c b/i386.c
  			*zf = 0;
  			return true;
  		}
-diff -ru a/i386ins.def b/i386ins.def
---- a/i386ins.def	2026-12-25 13:53:38.352427558 +0800
-+++ b/i386ins.def	2026-12-25 13:53:38.404746927 +0800
+--- a/i386ins.def
++++ b/i386ins.def
 @@ -416,7 +416,7 @@
  I2(C(0xc0), EbGb,    3, XADDb)
  I2(C(0xc1), EvGv,    3, XADD)
@@ -266,9 +429,8 @@ diff -ru a/i386ins.def b/i386ins.def
  #endif
  #ifdef IG7
  IG7(C(0x07), Ms,     0, INVLPG)
-diff -ru a/i8259.c b/i8259.c
---- a/i8259.c	2026-12-25 13:53:38.340893662 +0800
-+++ b/i8259.c	2026-12-25 13:53:38.405048262 +0800
+--- a/i8259.c
++++ b/i8259.c
 @@ -21,6 +21,7 @@
   * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
   * THE SOFTWARE.
@@ -286,3 +448,60 @@ diff -ru a/i8259.c b/i8259.c
  }
  
  static void pic_ioport_write(void *opaque, uint32_t addr, uint32_t val)
+--- a/fast/fast.h
++++ b/fast/fast.h
+@@ -1,4 +1,4 @@
+-// Changed by MIDIDOS, 2026-12-25 (scripts/patch-parts.sh): it stops for the trap flag as for an interrupt.
++// Changed by MIDIDOS, 2026-12-25 (scripts/patch-parts.sh): it stops for the trap flag as for an interrupt; parts/tiny386.patch.
+ /*
+  * A fast path for tiny386's CPU (built by fast.c, after i386.c).
+  *
+@@ -481,7 +481,7 @@
+ 	/* stack slot at SP + d */
+ #define STACK_PTR(p, d, size, wr) do { \
+ 		uword _sp = (REGi(4) + (d)) & sp_mask; \
+-		if ((size) > 4 && _sp > sp_mask - ((size) - 1)) goto slow;   /* wraps around: tiny386 */ \
++		if ((size) > 2 && _sp > sp_mask - ((size) - 1)) goto slow;   /* wraps around: tiny386 */ \
+ 		FPTR(p, SEG_SS, _sp, size, wr); \
+ 	} while (0)
+ #define SP_ADD(d) set_sp(REGi(4) + (d), sp_mask)
+--- a/fast/fast_ops.h
++++ b/fast/fast_ops.h
+@@ -1,4 +1,4 @@
+-// Changed by MIDIDOS, 2026-12-25 (scripts/patch-parts.sh): it stops for the trap flag as for an interrupt.
++// Changed by MIDIDOS, 2026-12-25 (scripts/patch-parts.sh): it stops for the trap flag as for an interrupt; parts/tiny386.patch.
+ /*
+  * Instruction handlers, included three times in fast_exec (fast.h): _g reads operand/address sizes from the
+  * prefixes; _32 and _16 have them fixed (a 66/67 prefix there continues in _g). Labels are FL(name).
+@@ -1041,11 +1041,13 @@
+ 		uword off = fast_ea(cpu, &pc, m, adsz16, &seg);
+ 		u8 *p;
+ 		if (opsz16) {
+-			off += lreg16(r) / 16 * 2;
++			off += (uword) (((s16) lreg16(r) >> 4) * 2);   // the bit number is signed
++			if (adsz16) off &= 0xffff;
+ 			FPTR(p, seg, off, 2, b != 0xa3);
+ 			BT_OPS(w, p, r, fm16, fs16, lreg16, sreg16)
+ 		} else {
+-			off += lreg32(r) / 32 * 4;
++			off += (uword) (((s32) lreg32(r) >> 5) * 4);
++			if (adsz16) off &= 0xffff;
+ 			FPTR(p, seg, off, 4, b != 0xa3);
+ 			BT_OPS(d, p, r, fm32, fs32, lreg32, sreg32)
+ 		}
+--- a/fast/fast_pd_ops.h
++++ b/fast/fast_pd_ops.h
+@@ -1,3 +1,4 @@
++// Changed by MIDIDOS, 2026-12-25 (parts/tiny386.patch): two words on the stack go round its end.
+ /*
+  * Uop handlers (fast_pd.h), included in fast_exec. pu: the uop, bh: its block's code, bk: the block.
+  * Each handler runs the next uop; the end, jumps, calls and returns go to the next block (pd_go).
+@@ -38,7 +39,7 @@
+ #define PD_MEM(p, size, wr) PD_EA(_o); u8 *p; PD_PTR(p, pu->sg, _o, size, wr, pd_slow)
+ #define PD_STACK(s, d, size, wr) u8 *s; do { \
+ 		uword _sp = (REGi(4) + (d)) & sp_mask; \
+-		if ((size) > 4 && _sp > sp_mask - ((size) - 1)) goto pd_slow;   /* slots wrapping around: tiny386 */ \
++		if ((size) > 2 && _sp > sp_mask - ((size) - 1)) goto pd_slow;   /* slots wrapping around: tiny386 */ \
+ 		PD_PTR(s, SEG_SS, _sp, size, wr, pd_slow); \
+ 	} while (0)
+ 

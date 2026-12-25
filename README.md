@@ -21,6 +21,7 @@ but no sequencer that needs it has been tried.
     make                         # build/host/run, the test runner
     tests/run.sh                 # needs nasm
     tests/x86val.sh              # the x86 Validation Suite, fetched: 34 groups of processor tests
+    tests/sst386.sh              # a real 386's answers to 1.76 million instructions, fetched: 600 MB, once
     build/host/run -d DATA_FOLDER FOLDER 'C:\PROGRAM.EXE'
     scripts/build-app.sh check   # compiles the app for iPhone and iPad; without `check` it makes the Xcode project (XcodeGen)
 
