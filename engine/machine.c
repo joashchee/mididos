@@ -42,6 +42,8 @@ void machine_look(Machine *m) {
 }
 MachineCounts machine_counts(Machine *m) { m->counts.instructions = cpui386_get_cycle(m->cpu); return m->counts; }
 
+void bigfree(void *p, size_t n) { if (p) munmap(p, n); }
+
 void say(Machine *m, const char *format, ...) {
     char line[300]; va_list a;
     if (!m->setup.text) return;
@@ -68,6 +70,7 @@ static void trap(Machine *m, int n) {
         m->r.seg[DS], m->r.seg[ES], get16(m->mem + m->frame + 2), get16(m->mem + m->frame), m->r.seg[SS], r16(m, SP));
     if (n == 0x10 || n == 0x21 || n == 0x29) m->drawn_on = true;                       // our own BIOS and DOS draw past the callbacks
     if (n == XMS_CALL) xms_call(m);
+    else if (n == 0x67) ems_call(m);
     else if (n >= 0x20 && n <= 0x2F && n != 0x2F) dos_call(m, n); else bios_call(m, n);
     if (trace && n == 0x21 && !m->wait) fprintf(stderr, "    = ax=%04X bx=%04X cx=%04X dx=%04X%s\n", r16(m, AX), r16(m, BX), r16(m, CX), r16(m, DX), get16(m->mem + m->frame + 4) & CF ? " carry" : "");
     if (!m->wait) {
@@ -165,7 +168,7 @@ static uint8_t in8(void *o, int p) {
 static void out8(void *o, int p, uint8_t v) {
     Machine *m = o;
     if (is_gus(p)) { gus_write(m->gus, p, v, micros()); return; }
-    if (p >= 0xE0 && p <= 0xF8) { for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][1] == p) trap(m, TRAPS[i][0]); return; }
+    if (p >= 0xE0 && p <= 0xF9) { for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][1] == p) trap(m, TRAPS[i][0]); return; }
     switch (p) {
     case 0x20: case 0x21: case 0xA0: case 0xA1: i8259_ioport_write(m->pic, (uint32_t)p, v); return;
     case 0x40: case 0x41: case 0x42: case 0x43: i8254_ioport_write(m->pit, (uint32_t)p, v); return;
@@ -270,6 +273,7 @@ Machine *machine_new(const MachineSetup *setup) {
         .iomem_read32 = mem_r32, .iomem_write32 = mem_w32, .iomem_write_string = mem_many };
     cpui386_reset(m->cpu);
     bios_start(m);
+    m->ems = ems_new(m);
     m->dos = dos_new(m);
     return m;
 }
@@ -369,7 +373,7 @@ void machine_where(Machine *m, char *t, int size) {
 void machine_free(Machine *m) {
     if (!m) return;
     machine_midi_to(m, false, false);                                // nothing goes on sounding on a device
-    dos_free(m->dos); player_free(m->player); mpu_free(m->mpu); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
+    ems_free(m->ems); dos_free(m->dos); player_free(m->player); mpu_free(m->mpu); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
     munmap(m->mem, m->mem_size); munmap(m->vram, m->vram_size); munmap(m->picture, MACHINE_W * MACHINE_H * 4);
     free(m);            // tiny386's devices have no way to be freed: a few kilobytes a run
 }

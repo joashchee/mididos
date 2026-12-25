@@ -25,7 +25,7 @@ enum { CF = 1, ZF = 0x40, IF_ = 0x200 };
 // the stubs' OUT: each interrupt we answer has its own port, where no PC device is (tiny386 does not keep IP up to date during one)
 static const uint16_t TRAPS[][2] = { {0x00,0xE0}, {0x06,0xE1}, {0x08,0xE2}, {0x09,0xE3}, {0x10,0xE4}, {0x11,0xE5}, {0x12,0xE6}, {0x13,0xE7}, {0x14,0xE8},
     {0x15,0xE9}, {0x16,0xEA}, {0x17,0xEB}, {0x1A,0xEC}, {0x20,0xED}, {0x21,0xEE}, {0x27,0xEF}, {0x28,0xF2}, {0x29,0xF3}, {0x2F,0xF4}, {0x2E,0xF8}, {0x33,0xF5},
-    {0x74,0xF6}, {0x100,0xF7} };
+    {0x74,0xF6}, {0x100,0xF7}, {0x67,0xF9} };
 enum { TRAP_COUNT = sizeof TRAPS / sizeof *TRAPS };
 #define ROM_SEG 0xF000
 #define STUB(n) ((n) * 32)             // offset of interrupt n's stub in the ROM segment
@@ -36,6 +36,7 @@ enum { TRAP_COUNT = sizeof TRAPS / sizeof *TRAPS };
 #define MOUSE_TARGET 0xFEC0            // where the mouse interrupt's stub finds the program's handler
 
 typedef struct Dos Dos;
+typedef struct Ems Ems;
 
 struct Machine {
     MachineSetup setup;
@@ -67,7 +68,7 @@ struct Machine {
     // the Sound Blaster's MIDI port, in front of tiny386's card: the command being read, its bytes to come, and the UART mode
     struct { int args; bool byte, uart, input, irq, up; uint8_t in[1024]; unsigned head, tail; } dsp;
     struct { uint32_t at, size; int locks; bool used; } xms[64];
-    Dos *dos;
+    Dos *dos; Ems *ems;
 };
 
 static inline uint16_t get16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
@@ -96,6 +97,11 @@ void bios_call(Machine *m, int n);
 void bios_putc(Machine *m, int c);
 int  bios_key(Machine *m, bool take);         // -1: none; else scan << 8 | ascii
 void bios_mouse_moved(Machine *m);
+Ems *ems_new(Machine *m);                        // ems.c
+void ems_free(Ems *e);
+void ems_call(Machine *m);
+void *bigmalloc(size_t n);
+void bigfree(void *p, size_t n);
 Dos *dos_new(Machine *m);
 void dos_free(Dos *d);
 void dos_call(Machine *m, int n);

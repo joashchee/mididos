@@ -17,7 +17,7 @@
 #define FILES 64
 #define SEARCHES 32
 enum { BAD_FUNCTION = 1, NO_FILE, NO_PATH, NO_HANDLES, DENIED, BAD_HANDLE, MCB_GONE, NO_MEMORY, BAD_BLOCK, BAD_FORMAT = 11, BAD_DRIVE = 15, NO_MORE = 18, EXISTS = 80 };
-enum { IN = 1, OUT = 2, NUL = 3 };          // devices; 0 is a file
+enum { IN = 1, OUT = 2, NUL = 3, EMM = 4 };          // devices; 0 is a file
 
 #define SHELL (FIRST_MCB + 1)
 typedef struct { int used, fd, device, owner, mode; char host[1024]; } File;
@@ -89,6 +89,7 @@ static void unlist(Name *l, int n) { for (int i = 0; i < n; i++) free(l[i].host)
 static int device(const char *s) {
     const char *b = s; for (; *s; s++) if (*s == '\\' || *s == '/' || *s == ':') b = s + 1;
     size_t n = strcspn(b, ".: ");
+    if (n == 8 && !strncasecmp(b, "EMMXXXX0", 8)) return EMM;
     if (n == 3 && !strncasecmp(b, "NUL", 3)) return NUL;
     if (n == 3 && !strncasecmp(b, "CON", 3)) return IN | OUT << 4;
     return 0;
@@ -431,9 +432,9 @@ static void read_file(Machine *m) {
         memcpy(m->mem + to, d->line, n); d->line_n = 0; set16(m, AX, n); return;
     }
     if (to + n > m->mem_size) { fail(m, DENIED); return; }
-    if (to + n > 0xA0000 && to < 0x100000) {                 // straight into video memory
+    if (to + n > 0xA0000 && to < 0xC0000) {                  // straight into video memory
         uint8_t *b = malloc(n); ssize_t k = read(f->fd, b, n);
-        for (ssize_t i = 0; i < k; i++) if (to + i >= 0xA0000 && to + i < 0xC0000) vga_mem_write(m->vga, (uint32_t)(to + i - 0xA0000), b[i]); else if (to + i < 0xA0000) m->mem[to + i] = b[i];
+        for (ssize_t i = 0; i < k; i++) if (to + i >= 0xA0000 && to + i < 0xC0000) vga_mem_write(m->vga, (uint32_t)(to + i - 0xA0000), b[i]); else m->mem[to + i] = b[i];
         free(b); if (k < 0) fail(m, DENIED); else set16(m, AX, (unsigned)k); return;
     }
     ssize_t k = read(f->fd, m->mem + to, n);
@@ -530,8 +531,8 @@ static void int21(Machine *m) {
         if (k == 8 || k == 9 || k == 14) { unsigned dr = lo(m, BX) ? lo(m, BX) - 1 : (unsigned)d->drive; if (dr > 25 || !d->root[dr][0]) { fail(m, BAD_DRIVE); break; } if (k == 8) set16(m, AX, 1); else if (k == 9) set16(m, DX, 0); else setlo(m, AX, 0); break; }
         if (k > 7) { fail(m, BAD_FUNCTION); break; }
         if (!(fl = file(m, r16(m, BX)))) { fail(m, BAD_HANDLE); break; }
-        if (k == 0) { set16(m, DX, fl->device == NUL ? 0x80C4 : fl->device ? 0x80D3 : 0x0002); set16(m, AX, r16(m, DX)); } else if (k == 1) break;
-        else if (k == 6) setlo(m, AX, fl->device ? (bios_key(m, false) >= 0 ? 0xFF : 0) : 0xFF); else if (k == 7) setlo(m, AX, 0xFF); else fail(m, BAD_FUNCTION);
+        if (k == 0) { set16(m, DX, fl->device == NUL ? 0x80C4 : fl->device == EMM ? 0xC080 : fl->device ? 0x80D3 : 0x0002); set16(m, AX, r16(m, DX)); } else if (k == 1) break;
+        else if (k == 6) setlo(m, AX, fl->device ? (bios_key(m, false) >= 0 ? 0xFF : 0) : 0xFF); else if (k == 7) setlo(m, AX, 0xFF); else if (k == 2 && fl->device == EMM) set16(m, AX, 0); else fail(m, BAD_FUNCTION);
         break;
     case 0x45: case 0x46: {
         if (!(fl = file(m, r16(m, BX)))) { fail(m, BAD_HANDLE); break; } unsigned to = r16(m, CX);

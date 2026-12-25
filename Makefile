@@ -13,7 +13,7 @@ WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-empty-body
 PART = -O2 -w -I$T -I$T/fast -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST -DFAST_PD
 REST = -include unistd.h -Dusleep=machine_rest
 PARTS = fpu i8042 i8254 i8257 i8259 misc pci pcspk sb16 vga vgafont
-OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/midi.o $B/message.o $B/mpu.o $B/bench.o $B/cpu.o $B/libmidi.a $B/bios.o $B/dos.o
+OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/midi.o $B/message.o $B/mpu.o $B/bench.o $B/cpu.o $B/ems.o $B/libmidi.a $B/bios.o $B/dos.o
 all: $B/run
 $B/run: $(OBJ) $B/run.o
 	$(CXX) $^ -lpthread -lm -o $@

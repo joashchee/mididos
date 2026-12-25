@@ -538,6 +538,7 @@ void bios_start(Machine *m) {
         else s[0] = 0xCF;
         for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][0] == n) {
             if (n == 0x74) { memcpy(s, irq12, sizeof irq12); s[4] = (uint8_t)TRAPS[i][1]; continue; }
+            if (n == 0x67) continue;                        // in its own segment (ems.c)
             if (n == 0) { memcpy(s, divide, sizeof divide); s[1] = (uint8_t)TRAPS[i][1]; continue; }
             if (s[0] == 0xCF) memcpy(s, plain, sizeof plain);
             s[1] = (uint8_t)TRAPS[i][1];
