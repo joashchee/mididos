@@ -18,10 +18,10 @@ struct Root: View {
     @State private var about = false
     @State private var devices = false
     @State private var choosing = false
+    @State private var picked: URL?                     // opened once the browser is gone: a window that comes while another goes is lost
     @State private var allowing = false
     @State private var notices = false
     @State private var chosen: Program?                 // whose options are open
-    @State private var leaving: Manifest?               // to be removed, when the person says so
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
@@ -41,12 +41,12 @@ struct Root: View {
             }
             if let done = library.working {
                 Color.black.opacity(0.6).ignoresSafeArea()
-                VStack(spacing: 12) { Text("Installing"); ProgressView(value: done).frame(width: 200) }.padding(24).background(Color(white: 0.15)).cornerRadius(12)
+                VStack(spacing: 12) { Text("Unpacking"); ProgressView(value: done).frame(width: 200) }.padding(24).background(Color(white: 0.15)).cornerRadius(12)
             }
             if let said = session.problem ?? library.problem { note(said, bad: true) { session.problem = nil; library.problem = nil } }      // over everything until it is acknowledged
             else if let said = library.done { note(said, bad: false) { library.done = nil } }
         }
-        .sheet(isPresented: $choosing) { Browser(types: Browser.programs, start: Library.c) { library.open($0) }.ignoresSafeArea() }
+        .sheet(isPresented: $choosing, onDismiss: { if let u = picked { picked = nil; library.open(u) } }) { Browser(types: Browser.programs, start: Library.c) { picked = $0 }.ignoresSafeArea() }
         .sheet(isPresented: $allowing) { Browser(types: [.folder], start: library.asking?.deletingLastPathComponent()) { library.allow($0) }.ignoresSafeArea() }
         .alert("Allow its folder", isPresented: Binding(get: { library.asking != nil && !allowing }, set: { _ in })) {
             Button("Choose the folder") { allowing = true }
@@ -57,9 +57,17 @@ struct Root: View {
         .sheet(isPresented: $devices) { MIDIView() }
         .sheet(isPresented: $about) { DeviceView() }
         .sheet(item: $chosen) { p in OptionsView(program: p) { session.start(p) } }
-        .confirmationDialog(leaving.map { "Remove \($0.name)?" } ?? "", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { m in
-            Button("Remove", role: .destructive) { library.remove(m.id) }
-        } message: { _ in Text("What you made with it stays, on D: and in its folder on C:.") }
+        .sheet(item: $library.found) { f in FoundView(f) { library.list($0, of: f.unpacked) } }
+        .alert("It unpacks itself", isPresented: Binding(get: { library.either != nil }, set: { if !$0 { library.either = nil } }), presenting: library.either) { u in
+            Button("Unpack it") { library.unpack(u) }
+            Button("Add it as a program") { library.program(u) }
+            Button("Cancel", role: .cancel) { }
+        } message: { u in Text("\(u.lastPathComponent) is an archive and a program in one.") }
+        .alert(library.taken.map { "C:\\\($0.folder) is there already" } ?? "", isPresented: Binding(get: { library.taken != nil }, set: { if !$0 { library.taken = nil } }), presenting: library.taken) { t in
+            Button("Replace its files") { library.unpack(t.url, .replace) }
+            Button("Keep both") { library.unpack(t.url, .beside) }
+            Button("Cancel", role: .cancel) { }
+        } message: { _ in Text("Files of the same name are replaced, settings among them. Everything else in the folder stays.") }
         .onChange(of: session.running) { on in if !on { library.refresh() } }
     }
     private func note(_ said: String, bad: Bool, _ ok: @escaping () -> Void) -> some View {
@@ -73,7 +81,6 @@ struct Root: View {
         Pages {
             List {
                 Section("Programs") {
-                    ForEach(library.programs) { row($0) }
                     ForEach(library.added) { row($0) }
                     Button { choosing = true } label: { Label("Add DOS Program\u{2026}", systemImage: "plus") }
                 }
@@ -104,10 +111,8 @@ struct Root: View {
         }
         .buttonStyle(.borderless)
         .swipeActions {
-            if let m = library.installed.first(where: { $0.id == p.bundle }) { Button("Remove") { leaving = m }.tint(.red) }
-            else { Button("Remove") { library.forget(p) }.tint(.red) }       // from this list only
+            Button("Remove") { library.forget(p) }.tint(.red)                // from this list only
         }
-        .contextMenu { if let m = library.installed.first(where: { $0.id == p.bundle }) { Text("\(m.name) \(m.version)"); Button("Remove", role: .destructive) { leaving = m } } }
     }
 }
 

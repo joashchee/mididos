@@ -28,15 +28,15 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
-        UTExportedTypeDeclarations:
-          - UTTypeIdentifier: com.scorelessmusic.mididos.mdos
-            UTTypeDescription: DOS program for MIDIDOS
-            UTTypeConformsTo: [public.data]
-            UTTypeTagSpecification: { public.filename-extension: [mdos, mDOS] }
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.scorelessmusic.mididos.old-archive
+            UTTypeDescription: Archive from the DOS days
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification: { public.filename-extension: [lzh, lha, arj, arc, zoo] }
         CFBundleDocumentTypes:
-          - CFBundleTypeName: DOS program for MIDIDOS
-            LSItemContentTypes: [com.scorelessmusic.mididos.mdos]
-            LSHandlerRank: Owner
+          - CFBundleTypeName: Archive
+            LSItemContentTypes: [public.zip-archive, com.scorelessmusic.mididos.old-archive]
+            LSHandlerRank: Alternate
             CFBundleTypeRole: Viewer
     dependencies: [{ sdk: CoreMIDI.framework }, { sdk: CoreAudioKit.framework }]
     settings:

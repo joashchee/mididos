@@ -63,6 +63,10 @@ od -An -v -t d2 $T/midi.raw | awk '{for (i=1;i<=NF;i++) {x=$i<0?-$i:$i; if (x>m)
 [ "$(head -9 $T/midi.txt | tr '\n' ',')" = "C0 00,90 3C 64,F8,90 40 64,F8,F0 7E 7F F7,F1 05,E0 00 40,B0 40 00," ] || { echo "FAIL midi: the messages"; cat $T/midi.txt; exit 1; }
 [ "$(tail -1 $T/midi.txt)" = "BF 78 00" ] || { echo "FAIL midi: notes are left sounding"; exit 1; }
 echo "PASS midi"
+make -s build/host/unpack_test; build/host/unpack_test 150 $(ls tests/archives/* | grep -v LOCK) || exit 1
+echo "PASS archives of the DOS days, whole and damaged"
+# MIDIDOS_ARCHIVES: a folder of real ones, only read
+if [ -n "${MIDIDOS_ARCHIVES:-}" ]; then find "$MIDIDOS_ARCHIVES" -type f \( -iname '*.zip' -o -iname '*.lzh' -o -iname '*.arj' -o -iname '*.arc' -o -iname '*.zoo' \) -print0 | xargs -0 build/host/unpack_test 0 || exit 1; fi
 make -s build/host/midi_time_test; build/host/midi_time_test || exit 1
 echo "PASS notes in time, however late the sound is asked for"
 make -s build/host/fm_time_test; build/host/fm_time_test || exit 1
@@ -88,11 +92,11 @@ printf '\061\333\367\363\315\040' > $T/c/OVER.COM          # xor bx,bx; div bx; 
 make -s build/host/again; build/host/again $T/c $T/d 2>/dev/null || exit 1
 echo "PASS 25 machines one after another"
 if command -v swiftc >/dev/null 2>&1; then
-	rm -rf $T/bundles; python3 tests/make_bundles.py $T/bundles
+	rm -rf $T/unpacked; mkdir -p $T/unpacked; python3 tests/make_zips.py $T/unpacked
 	X=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}; S=$X/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc
-	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library app/Zip.swift app/Bundles.swift tests/install_test.swift -o $T/bundles-test
-	$T/bundles-test $T/bundles > $T/bundles.log || { grep FAIL $T/bundles.log; exit 1; }
-	echo "PASS bundles ($(grep -c PASS $T/bundles.log) checks)"
+	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library -import-objc-header engine/unpack.h app/Unpacker.swift tests/install_test.swift build/host/unpack.o -o $T/unpacked-test
+	$T/unpacked-test tests/archives $T/unpacked > $T/unpacked.log || { grep FAIL $T/unpacked.log; exit 1; }
+	echo "PASS archives onto C: ($(grep -c PASS $T/unpacked.log) checks)"
 	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library app/MIDIWire.swift tests/midi_wire_test.swift -o $T/wire-test
 	$T/wire-test || exit 1
 fi

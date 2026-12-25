@@ -13,7 +13,7 @@ WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-empty-body
 PART = -O2 -w -I$T -I$T/fast -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST -DFAST_PD
 REST = -include unistd.h -Dusleep=machine_rest
 PARTS = fpu i8042 i8254 i8257 i8259 misc pci pcspk sb16 vga vgafont
-OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/midi.o $B/message.o $B/mpu.o $B/bench.o $B/cpu.o $B/ems.o $B/speaker.o $B/record.o $B/libmidi.a $B/bios.o $B/dos.o
+OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/midi.o $B/message.o $B/mpu.o $B/bench.o $B/cpu.o $B/ems.o $B/speaker.o $B/record.o $B/unpack.o $B/libmidi.a $B/bios.o $B/dos.o
 all: $B/run
 $B/run: $(OBJ) $B/run.o
 	$(CXX) $^ -lpthread -lm -o $@
@@ -27,7 +27,7 @@ $B/ymfm_%.o: $Y/ymfm_%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -std=c++17 -O2 -w -I$Y -c $< -o $@
 $B/dos.o: engine/shell.h engine/lfn.h engine/fcb.h engine/cp437.h
-$B/%.o: engine/%.c engine/inside.h engine/machine.h engine/fm.h engine/gus.h engine/midi.h engine/message.h engine/mpu.h engine/speaker.h engine/steady.h engine/record.h
+$B/%.o: engine/%.c engine/inside.h engine/machine.h engine/fm.h engine/gus.h engine/midi.h engine/message.h engine/mpu.h engine/speaker.h engine/steady.h engine/record.h engine/unpack.h
 	@mkdir -p $(@D)
 	$(CC) -O2 $(WARN) -Iengine -I$T -c $< -o $@
 $B/libmidi.a: synth/src/lib.rs synth/Cargo.toml $(shell find vendor/neumetik-midi/src -name '*.rs')
@@ -48,6 +48,8 @@ $B/midi_time_test: tests/midi_time_test.c $B/midi.o
 	$(CC) -O2 $(WARN) -Iengine $^ -lpthread -lm -o $@
 $B/fm_time_test: tests/fm_time_test.cpp $B/fm.o $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o
 	$(CXX) -std=c++17 -O2 -Wall -Iengine $^ -lpthread -o $@
+$B/unpack_test: tests/unpack_test.c engine/unpack.c engine/unpack.h engine/cp437.h
+	$(CC) -O1 -g $(WARN) -fsanitize=address,undefined -fno-sanitize-recover=all -Iengine tests/unpack_test.c engine/unpack.c -o $@
 $B/sst386: tests/sst386.c engine/cpu.c $B/t/fpu.o $(wildcard $T/fast/*.h) $T/i386.c
 	$(CC) $(PART) $(REST) tests/sst386.c $B/t/fpu.o -lz -lm -o $@
 .PHONY: all

@@ -61,6 +61,10 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **GNU bash** 4.2.53 (DJGPP) | Works | Mac | A script with loops, arithmetic, arrays and file names: the same as on the Mac | typing into it; starting other programs | needs CWSDPMI.EXE beside it |
 | **GNU file and diff tools** 4.1 and 3.7 (DJGPP) | Works | Mac | ls, cp, mv, rm, mkdir, dd, touch, du, cmp and diff with long file names | links and rights, which DOS has not | SET LFN=Y for long names; needs CWSDPMI.EXE beside them |
 | **NuSound** 1.02 | Works | Mac | Played one of its sounds through the speaker, at five speeds from an XT to a fast 486 | hearing it; an iPhone or iPad; taking the place of the beep; its menu | speed: any limit, for example 386; a sound's name as an option; it measures the computer: at full speed it ends with a divide overflow |
+| **ARJ** 2.41a | Works | Mac | Made archives by all five methods and one with a password, with a folder; each came back byte for byte | its screen for a person; unpacking; an iPhone or iPad | none needed |
+| **LHA** 2.13 | Works | Mac | Made archives by its new and old methods and one that unpacks itself; each came back byte for byte | unpacking; an iPhone or iPad | none needed |
+| **PKPAK** 3.61 | Works | Mac | Made ARC archives; each came back byte for byte | PKUNPAK; an iPhone or iPad | none needed |
+| **ZOO** 2.10 | Works | Mac | Made archives by both methods, with a folder; each came back byte for byte | unpacking; an iPhone or iPad | none needed |
 
 ## A whole archive, each program for six seconds
 

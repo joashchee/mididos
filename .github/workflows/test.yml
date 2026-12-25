@@ -14,24 +14,20 @@ concurrency:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
   HOMEBREW_NO_AUTO_UPDATE: 1
+# two jobs and not four: GitHub gives this project few Macs at a time, and drops a job that has waited 15 minutes for one
 jobs:
-  engine:
+  engine-and-app:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: brew install nasm
       - run: tests/run.sh
-  x86-validation-suite:
+      - if: ${{ !cancelled() }}
+        run: rustup target add aarch64-apple-ios && scripts/build-app.sh check
+  processor:
     runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - run: brew install nasm
-      - run: tests/x86val.sh
-  real-386:
-    runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -39,10 +35,5 @@ jobs:
           path: build/sst386
           key: sst386-${{ hashFiles('tests/sst386.sh') }}
       - run: tests/sst386.sh
-  app:
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup target add aarch64-apple-ios
-      - run: scripts/build-app.sh check
+      - if: ${{ !cancelled() }}
+        run: brew install nasm && tests/x86val.sh

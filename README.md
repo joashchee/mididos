@@ -32,8 +32,10 @@ GitHub runs the three tests and compiles the app at each push (`.github/workflow
 The app has a button for the mouse: Direct Touch (the pointer is under the finger) or Touch Pad (a finger moves it, a tap clicks, a tap
 and a drag holds the button, two fingers tapping are the right button).
 
-It needs iOS or iPadOS 15. It keeps two drives in the Files app: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them. A `.mDOS` file installs a program on
-C: when it is opened (`docs/MDOS.md`; `scripts/make-mdos.py` makes one). A folder can also be opened and its programs run from there.
+It needs iOS or iPadOS 15. It keeps two drives in the Files app: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them.
+Add DOS Program unpacks an archive of the DOS days into a folder of its own on C: and offers the .EXE and .COM files in it for the list: ZIP (stored, shrunk, imploded, deflated), LZH
+(lh0, lh1, lh4 to lh7), ARJ, ARC and ZOO, and programs that unpack themselves and are one of these. Not RAR, not one in several parts or with a password. `engine/unpack.c` is our own;
+`tests/archives` has small ones made by the DOS programs themselves, and `MIDIDOS_ARCHIVES=FOLDER tests/run.sh` tries real ones. A folder can also be opened and its programs run from there.
 
 At its first start the app measures the device, two seconds, and chooses full or light sound by it; "This device" shows the result and the choice.
 `scripts/collect-bench.py` keeps what the reports say of each model in `bench/devices.tsv`.
