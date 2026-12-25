@@ -54,7 +54,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "%s after %.1f s, exit code %d, processor %.1f s, MIDI bytes %ld\n", more ? "stopped" : "ended", now() - start, machine_exit_code(m), (double)u.ru_utime.tv_sec + u.ru_utime.tv_usec / 1e6, midi_bytes);
     if (more && getenv("MACHINE_WHERE")) for (int i = 0, n = atoi(getenv("MACHINE_WHERE")); i < (n > 1 ? n : 4); i++) { char t[300]; machine_where(m, t, sizeof t); fprintf(stderr, "at %s\n", t); if (n > 1) machine_one(m); else machine_run(m); }
     MachineCounts k = machine_counts(m);
-    fprintf(stderr, "%lld M instructions, halted %.1f s, waited %.1f s in %ld rests, %ld interrupts, %ld DOS and BIOS calls, sound thread %.2f s\n", k.instructions / 1000000, k.halted_us / 1e6, k.waited_us / 1e6, k.waits, k.interrupts, k.traps, sound_cpu);
+    fprintf(stderr, "%lld M instructions, halted %.1f s, waited %.1f s in %ld rests, %ld interrupts, %ld DOS and BIOS calls, sound thread %.2f s, %ld rests of the speed limit\n", k.instructions / 1000000, k.halted_us / 1e6, k.waited_us / 1e6, k.waits, k.interrupts, k.traps, sound_cpu, k.paced);
     int code = more ? 124 : machine_exit_code(m);
     machine_free(m);
     return code;

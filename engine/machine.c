@@ -9,12 +9,15 @@ uint32_t get_uticks(void) { return (uint32_t)micros(); }
 void *bigmalloc(size_t n) { void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); return p == MAP_FAILED ? NULL : p; }
 
 // A halted processor rests here (the Makefile and project.yml name it in place of tiny386's usleep(1), which woke a thread tens of thousands of
-// times a second). A quarter of the timer's period at most, so that no tick comes noticeably late, and never over a quarter of a millisecond.
+// times a second). A quarter of the timer's period at most, so that no tick comes noticeably late, and never over half a millisecond.
+static long rest_ns(Machine *m, long most) {
+    long count = m ? pit_get_initial_count(m->pit, 0) : 0, ns = (count ? count : 65536) * 838L / 4;
+    return ns > most ? most : ns < 20000 ? 20000 : ns;
+}
 static _Thread_local Machine *resting;
 int machine_rest(unsigned ignored) {
     (void)ignored;
-    long count = resting ? pit_get_initial_count(resting->pit, 0) : 0, ns = (count ? count : 65536) * 838L / 4;
-    struct timespec t = {0, ns > 250000 ? 250000 : ns < 20000 ? 20000 : ns};
+    struct timespec t = {0, rest_ns(resting, 500000)};
     uint64_t from = micros();
     int e = nanosleep(&t, NULL);
     if (resting) resting->counts.halted_us += (long long)(micros() - from);
@@ -243,12 +246,13 @@ bool machine_run(Machine *m) {
     m->rested = false;
     double mips = m->setup.mips;
     int slice = waiting(m) ? 256 : 10240;
-    if (mips > 0 && slice > mips * 200) slice = mips * 200 < 64 ? 64 : (int)(mips * 200);        // a fifth of a millisecond's
-    if (mips > 0) {                                                  // in debt for what ran ahead of the clock: rest until it is paid
+    if (mips > 0) {                                                  // it may run a rest's length ahead of the clock, and then rests until that is paid
+        double most = rest_ns(m, 1000000) / 1000.0;                  // us; the timer's ticks go before it
         uint64_t now = micros(); long done = cpui386_get_cycle(m->cpu);
+        if (slice > mips * most) slice = mips * most < 64 ? 64 : (int)(mips * most);
         m->owed += (double)(done - m->done) / mips - (double)(now - m->paced); m->done = done; m->paced = now;
-        if (m->owed < -2000) m->owed = -2000;
-        if (m->owed > 200) { struct timespec t = {0, m->owed > 300 ? 300000 : 200000}; nanosleep(&t, NULL); slice = 0; }
+        if (m->owed < -4000) m->owed = -4000;
+        if (m->owed > most / 2) { struct timespec t = {0, (long)((m->owed < most ? m->owed : most) * 1000)}; nanosleep(&t, NULL); m->counts.paced++; slice = 0; }
     }
     if (!m->ended && slice) cpui386_step(m->cpu, slice);
     vga_step(m->vga);

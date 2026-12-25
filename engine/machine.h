@@ -23,7 +23,7 @@ typedef struct {
 enum { MACHINE_W = 720, MACHINE_H = 480, MACHINE_RATE = 44100 };
 
 // since the start, for a report
-typedef struct { long long instructions, halted_us, waited_us; long waits, interrupts, traps; } MachineCounts;
+typedef struct { long long instructions, halted_us, waited_us; long waits, interrupts, traps, paced; } MachineCounts;
 
 Machine *machine_new(const MachineSetup *setup);
 bool machine_start(Machine *m, const char *program, const char *arguments);   // a DOS path, as C:\GAME\GAME.EXE
