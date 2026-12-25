@@ -12,12 +12,14 @@
 #include <unistd.h>
 
 #define FIRST_MCB 0x0100
+#define LOW_END 0x0FF0              // below it nothing is given out: some packed programs unpack wrongly in the first 64 KB (DOS had LOADFIX for them)
 #define TOP_SEG 0x9FC0
 #define FILES 64
 #define SEARCHES 32
 enum { BAD_FUNCTION = 1, NO_FILE, NO_PATH, NO_HANDLES, DENIED, BAD_HANDLE, MCB_GONE, NO_MEMORY, BAD_BLOCK, BAD_FORMAT = 11, BAD_DRIVE = 15, NO_MORE = 18, EXISTS = 80 };
 enum { IN = 1, OUT = 2, NUL = 3 };          // devices; 0 is a file
 
+#define SHELL (FIRST_MCB + 1)
 typedef struct { int used, fd, device, owner, mode; char host[1024]; } File;
 typedef struct { bool used; char folder[1024], pattern[11]; int attr, next, dta; unsigned stamp; } Search;
 struct Dos {
@@ -300,7 +302,7 @@ static int load(Machine *m, const char *name, int kind, uint8_t *block, const ch
         psp = take(m, want, 8, &most); image = base = psp + 16;
         put16(mcb(m, psp - 1) + 1, psp); put16(mcb(m, envseg - 1) + 1, psp);
         const char *b = strrchr(path, '\\') + 1; for (int i = 0; i < 8; i++) mcb(m, psp - 1)[8 + i] = (uint8_t)(*b && *b != '.' ? *b++ : 0);
-        make_psp(m, psp, d->psp ? (unsigned)d->psp : psp, envseg, psp + want);
+        make_psp(m, psp, (unsigned)d->psp, envseg, psp + want);
         uint8_t *p = at(m, psp, 0);
         if (block) { const uint8_t *t = at(m, get16(block + 4), get16(block + 2)); memcpy(p + 0x80, t, 128);
             memcpy(p + 0x5C, at(m, get16(block + 8), get16(block + 6)), 16); memcpy(p + 0x6C, at(m, get16(block + 12), get16(block + 10)), 16); }
@@ -564,8 +566,13 @@ Dos *dos_new(Machine *m) {
     d->file[0] = (File){ .used = 1, .fd = -1, .device = IN };
     d->file[1] = (File){ .used = 1, .fd = -1, .device = OUT };
     uint8_t *b = m->mem + FIRST_MCB * 16;
-    b[0] = 'Z'; put16(b + 1, 0); put16(b + 3, TOP_SEG - FIRST_MCB - 1);
+    // the command interpreter's place: a block that owns itself, as programs that look for their first parent expect
+    b[0] = 'M'; put16(b + 1, SHELL); put16(b + 3, LOW_END - FIRST_MCB - 1); memcpy(b + 8, "COMMAND", 7);
+    b = m->mem + LOW_END * 16;
+    b[0] = 'Z'; put16(b + 1, 0); put16(b + 3, TOP_SEG - LOW_END - 1);
     put16(m->mem + 0x600 + 0x24, FIRST_MCB);                          // just below the list of lists: the first block
+    m->dos = d;
+    make_psp(m, SHELL, SHELL, 0, LOW_END); d->psp = SHELL; d->dta = SHELL * 16 + 0x80;
     return d;
 }
 void dos_free(Dos *d) { if (!d) return; for (int i = 0; i < FILES; i++) if (d->file[i].used && !d->file[i].device) close(d->file[i].fd); free(d); }

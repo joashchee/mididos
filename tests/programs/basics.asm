@@ -8,6 +8,17 @@ org 100h
  int 21h
 %%ok:
 %endmacro
+; loaded above the first 64 KB, where some packed programs unpack wrongly; and free interrupts look free, for DOS extenders
+ mov ax,cs
+ cmp ax,0ff0h
+ jb bad14
+ xor ax,ax
+ mov es,ax
+ mov eax,[es:78h*4]
+ or eax,[es:60h*4]
+ jnz bad15
+ push cs
+ pop es
  mov ah,4ah              ; give back what is not used
  mov bx,1000h
  int 21h
@@ -103,6 +114,10 @@ bad11: mov ax,4c0bh
 bad12: mov ax,4c0ch
  int 21h
 bad13: mov ax,4c0dh
+ int 21h
+bad14: mov ax,4c0eh
+ int 21h
+bad15: mov ax,4c0fh
  int 21h
 name db 'D:\TEST.TXT',0
 wild db 'D:\TE*.*',0

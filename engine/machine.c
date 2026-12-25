@@ -287,6 +287,12 @@ void machine_midi_in(Machine *m, const uint8_t *b, int n) {
     while (n-- && m->mpu.head - m->mpu.tail < sizeof m->mpu.in) m->mpu.in[m->mpu.head++ % sizeof m->mpu.in] = *b++;
     mpu_irq(m);
 }
+void machine_one(Machine *m) { cpui386_step(m->cpu, 1); }
+void machine_where(Machine *m, char *t, int size) {
+    CPUI386_State s; cpui386_get_state(m->cpu, &s);
+    int n = snprintf(t, (size_t)size, "%s %04X:%08X ax=%X bx=%X cx=%X dx=%X si=%X di=%X flags=%X:", s.cr0 & 1 ? "protected" : "real", s.seg[CS], s.ip, s.gpr[AX], s.gpr[BX], s.gpr[CX], s.gpr[DX], s.gpr[SI], s.gpr[DI], s.flags);
+    for (int i = -8; i < 16 && n < size - 4; i++) { uint8_t b = 0; if (!cpu_load8(m->cpu, CS, s.ip + (uint32_t)i, &b)) break; n += snprintf(t + n, (size_t)(size - n), i == 0 ? " [%02X]" : " %02X", b); }
+}
 void machine_free(Machine *m) {
     if (!m) return;
     dos_free(m->dos); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);

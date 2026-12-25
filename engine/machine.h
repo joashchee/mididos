@@ -33,6 +33,8 @@ const uint32_t *machine_picture(Machine *m, int *w, int *h);    // rows are MACH
 void machine_key(Machine *m, int scancode, bool down);          // set 1; 0xE0xx for the grey keys
 void machine_mouse(Machine *m, int x, int y, int buttons);      // 0..65535 across the picture
 void machine_midi_in(Machine *m, const uint8_t *bytes, int count);
+void machine_one(Machine *m);                           // one instruction, for the same
+void machine_where(Machine *m, char *text, int size);   // the place in the program and its bytes, for finding faults
 void machine_free(Machine *m);
 
 #ifdef __cplusplus

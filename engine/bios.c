@@ -523,7 +523,10 @@ void bios_start(Machine *m) {
             if (s[0] == 0xCF) memcpy(s, plain, sizeof plain);
             s[1] = (uint8_t)TRAPS[i][1];
         }
-        put16(m->mem + n * 4, STUB(n)); put16(m->mem + n * 4 + 2, ROM_SEG);
+        // what nobody answers is as on a PC: one bare IRET for all, and nothing at all from 60h to 67h and from 78h up. DOS extenders look
+        // there for interrupts that are free, and know them by their being the same.
+        bool ours = s[0] != 0xCF, none = (n >= 0x60 && n < 0x68) || n >= 0x78;
+        put16(m->mem + n * 4, none ? 0 : ours ? STUB(n) : STUB(0x1C)); put16(m->mem + n * 4 + 2, none ? 0 : ROM_SEG);
     }
     strcpy((char *)rom + 0xFE00, "MIDIDOS");
     static const uint8_t bank[] = { 0x50, 0xB8, 0x05, 0x4F, 0xCD, 0x10, 0x58, 0xCB };     // the window function, called far
