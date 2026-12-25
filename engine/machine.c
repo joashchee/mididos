@@ -306,6 +306,7 @@ Machine *machine_new(const MachineSetup *setup) {
 bool machine_start(Machine *m, const char *program, const char *arguments) { m->ended = false; return dos_start(m, program, arguments); }
 static bool run(Machine *m);
 bool machine_crashed(const Machine *m) { return m->crashed; }
+bool machine_divided(const Machine *m) { return m->divided; }
 bool machine_run(Machine *m) {
     jmp_buf here;
     if (m->crashed) return false;

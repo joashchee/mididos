@@ -518,9 +518,9 @@ void bios_call(Machine *m, int n) {
         if (i[0] == 0xF7 && i[1] == 0xF1 && r16(m, CX) == 55 && r16(m, DX) >= 55) { set16(m, AX, 0xFFFF); set16(m, DX, 0); put16(f, get16(f) + 2u); break; }
         if (get32(at(m, ROM_SEG, DIVIDE_TARGET))) { m->wait = true; break; }                 // carry: the stub goes to the program's handler
         }
-        say(m, "the program divided by zero"); m->exit_code = 255; m->ended = true; break;
+        say(m, "the program divided by zero"); m->divided = true; m->exit_code = 255; m->ended = true; break;
     case 0x06: say(m, "an instruction this processor does not know, at %04X:%04X (%02X %02X %02X %02X)", get16(m->mem + m->frame + 2), get16(m->mem + m->frame),
-        at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame))[0], at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame) + 1u)[0], at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame) + 2u)[0], at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame) + 3u)[0]); m->exit_code = 255; m->ended = true; break;
+        at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame))[0], at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame) + 1u)[0], at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame) + 2u)[0], at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame) + 3u)[0]); m->crashed = true; m->exit_code = 255; m->ended = true; break;
     }
 }
 

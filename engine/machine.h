@@ -33,6 +33,7 @@ bool machine_start(Machine *m, const char *program, const char *arguments);   //
 bool machine_letters(const char *text);             // DOS has all its letters (code page 437)
 bool machine_run(Machine *m);                       // a short slice; false when the program has ended
 bool machine_crashed(const Machine *m);             // it ended by a fault no computer could go on from
+bool machine_divided(const Machine *m);             // it ended by dividing by zero, or by a result too large, and had no answer to that
 int  machine_exit_code(const Machine *m);
 MachineCounts machine_counts(Machine *m);           // the same thread as machine_run
 void machine_audio(Machine *m, int16_t *stereo, int frames);    // any one thread; adds up to 512 frames a call

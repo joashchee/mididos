@@ -35,6 +35,7 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Nut Chords** 1.3 | Works | Mac | Its screen; moving the bass changed the chord shown | the mouse | none needed |
 | **PLAYMUS** 1.0 | Works | Mac | Played the song it holds by the FM chip | hearing it; an iPhone or iPad | none needed |
 | **Analogic** 1.1 | Fails | Mac | Read its presets, then stopped with ERROR while it set up the Sound Blaster | the UltraSound | cause not known |
+| **ProMod** 1.1 | Works | Mac | Played a small MOD made for the test, in stereo, with its screen: title, instruments, tracks and volumes | hearing it; an iPhone or iPad; albums; its volume keys | the song's name as an option; /E for English; without a song it only says that it cannot read the file; it never rests, so a slower speed saves battery |
 
 ## Games
 
@@ -59,15 +60,16 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **GNU bc and dc** 1.07.1 (DJGPP) | Works | Mac | Pi, roots and logarithms to 60 digits and the factorial of 200: the same as on the Mac | typing into it | needs CWSDPMI.EXE beside it |
 | **GNU bash** 4.2.53 (DJGPP) | Works | Mac | A script with loops, arithmetic, arrays and file names: the same as on the Mac | typing into it; starting other programs | needs CWSDPMI.EXE beside it |
 | **GNU file and diff tools** 4.1 and 3.7 (DJGPP) | Works | Mac | ls, cp, mv, rm, mkdir, dd, touch, du, cmp and diff with long file names | links and rights, which DOS has not | SET LFN=Y for long names; needs CWSDPMI.EXE beside them |
+| **NuSound** 1.02 | Works | Mac | Played one of its sounds through the speaker, at five speeds from an XT to a fast 486 | hearing it; an iPhone or iPad; taking the place of the beep; its menu | speed: any limit, for example 386; a sound's name as an option; it measures the computer: at full speed it ends with a divide overflow |
 
 ## A whole archive, each program for six seconds
 
 The main program of 449 packages from Simtel's MS-DOS archive (music, sound, mouse, VGA, memory, system information, multimedia) was started on a computer with two keys
-pressed: **384 showed a screen or a message, 33 were heard, 20 showed nothing** (some are not meant to) **and 12 were stopped by an error.** Many were not used further, so a name here says only that much.
+pressed: **390 showed a screen or a message, 34 were heard, 16 showed nothing** (some are not meant to) **and 9 were stopped by an error.** Many were not used further, so a name here says only that much.
 
-- **Heard:** ADDMEM.EXE (addmem25), BACH.EXE (classic), BACH.EXE (jsbach), BACHBEET.EXE (musicdos), BECAUSE.EXE (because), BEEP.EXE (beep12), BMASTER.EXE (bmstr62), CARD.EXE (ccard98), CHACONNE.COM (chaconne), CMINOR.COM (cminor), DOUSOUND.COM (dousound), FEDITOR.EXE (vgafed30), INFORMER.EXE (informer), INSTALL.EXE (wm10_1), INT_MUS.EXE (int_mus), INVENTN4.COM (inventn4), IRISHB.COM (pmmuz), KARAOKE.EXE (karaok25), LMUS.EXE (lmuse07b), MAPLLEAF.COM (maplleaf), MEMDOC.EXE (memblk39), MIXTEST.EXE (smix130), MIXTEST.EXE (smixc130), PAKLBEL.COM (paklbel), PLAYBWC.EXE (playbwc), PLAYMUS1.EXE (sngply10), PPIANO.EXE (ppiano), SBPLAY.EXE (sbply257), SOUND.EXE (soundfx4), SYSCHK.EXE (syschk45), SYSID.EXE (sysid602), TURKISH.COM (turkish), VATDEMO.EXE (vat061)
-- **Nothing seen:** 28STD.COM (fontpack), A20ON.COM (a20off), AB.EXE (ab111), BALLS1.EXE (vballs11), BITFONT.EXE (bitfont2), CE.EXE (2l8ce115), D10CTL.EXE (d10ctl11), FAKEVGA.COM (fakevga), HWINFO.EXE (hwinf470), IFS.EXE (ifs15), JINGLE.EXE (jingle), MENUMOUS.COM (menumous), PROMOD.EXE (promod11), SPRAY.COM (spray), STICKS.EXE (vgakit52), TSTDRV.COM (horndrv1), TSTDRV.COM (horndrv2), VGREET.EXE (vgreet), VM.EXE (vm110), WMTMC.COM (wmtmc105)
-- **Stopped by an error:** ASTRA.EXE (astra), COMPTEST.EXE (ctest260), CPUTEST.EXE (cputest), DEMM.EXE (demm), FMPLAY.EXE (fmplay), NUSOUND.COM (nusnd102), QV.EXE (qvpro248), QV.EXE (qvpro249), QV.EXE (qvpro250), QV.EXE (qvpro253), VCPIMAP.EXE (vcpimap), VE.COM (ve33)
+- **Heard:** ADDMEM.EXE (addmem25), BACH.EXE (classic), BACH.EXE (jsbach), BACHBEET.EXE (musicdos), BECAUSE.EXE (because), BEEP.EXE (beep12), BMASTER.EXE (bmstr62), CARD.EXE (ccard98), CHACONNE.COM (chaconne), CMINOR.COM (cminor), DOUSOUND.COM (dousound), FEDITOR.EXE (vgafed30), INFORMER.EXE (informer), INSTALL.EXE (wm10_1), INT_MUS.EXE (int_mus), INVENTN4.COM (inventn4), IRISHB.COM (pmmuz), KARAOKE.EXE (karaok25), LMUS.EXE (lmuse07b), MAPLLEAF.COM (maplleaf), MEMDOC.EXE (memblk39), MIXTEST.EXE (smix130), MIXTEST.EXE (smixc130), PAKLBEL.COM (paklbel), PLAYBWC.EXE (playbwc), PLAYMUS1.EXE (sngply10), PPIANO.EXE (ppiano), SBPLAY.EXE (sbply257), SOUND.EXE (soundfx4), SYSCHK.EXE (syschk45), SYSID.EXE (sysid602), TURKISH.COM (turkish), VATDEMO.EXE (vat061), VGREET.EXE (vgreet)
+- **Nothing seen:** 28STD.COM (fontpack), A20ON.COM (a20off), AB.EXE (ab111), BALLS1.EXE (vballs11), BITFONT.EXE (bitfont2), CE.EXE (2l8ce115), D10CTL.EXE (d10ctl11), FAKEVGA.COM (fakevga), HWINFO.EXE (hwinf470), IFS.EXE (ifs15), MENUMOUS.COM (menumous), SPRAY.COM (spray), STICKS.EXE (vgakit52), TSTDRV.COM (horndrv1), TSTDRV.COM (horndrv2), WMTMC.COM (wmtmc105)
+- **Stopped by an error:** ASTRA.EXE (astra), CPUTEST.EXE (cputest), DEMM.EXE (demm), FMPLAY.EXE (fmplay), NUSOUND.COM (nusnd102), QV.EXE (qvpro248), QV.EXE (qvpro249), QV.EXE (qvpro250), VE.COM (ve33)
 - The rest is in `compat/survey.tsv`.
 
 ## Not tried yet

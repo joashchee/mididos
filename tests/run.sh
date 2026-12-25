@@ -80,8 +80,9 @@ echo "PASS recording"
 nasm -f bin tests/programs/bench.asm -o $T/BENCH.COM; python3 scripts/bench-com.py $T/BENCH.COM | cmp -s - engine/bench_com.h || { echo "FAIL bench: engine/bench_com.h is not tests/programs/bench.asm's"; exit 1; }
 build/host/run bench $T > $T/bench.txt 2>/dev/null || { echo "FAIL bench"; exit 1; }
 echo "PASS bench ($(cat $T/bench.txt))"
+printf '\061\333\367\363\315\040' > $T/c/OVER.COM          # xor bx,bx; div bx; int 20h
 make -s build/host/again; build/host/again $T/c $T/d 2>/dev/null || exit 1
-echo "PASS 24 machines one after another"
+echo "PASS 25 machines one after another"
 if command -v swiftc >/dev/null 2>&1; then
 	rm -rf $T/bundles; python3 tests/make_bundles.py $T/bundles
 	X=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}; S=$X/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc

@@ -73,7 +73,8 @@ int main(int argc, char **argv) {
         }
     }
     running = false; pthread_join(t, NULL);
-    if (picture) { int w, h; const uint32_t *p = machine_picture(m, &w, &h); FILE *f = fopen(picture, "wb"); fprintf(f, "P6\n%d %d\n255\n", w, h);
+    if (picture) { int w, h; machine_picture(m, &w, &h); usleep(140000);       // blinking letters come with the second one
+        const uint32_t *p = machine_picture(m, &w, &h); FILE *f = fopen(picture, "wb"); fprintf(f, "P6\n%d %d\n255\n", w, h);
         for (int y = 0; y < h; y++, p += MACHINE_W) for (int i = 0; i < w; i++) { fputc((int)(p[i] >> 16 & 255), f); fputc((int)(p[i] >> 8 & 255), f); fputc((int)(p[i] & 255), f); } fclose(f); }
     if (sound) fclose(sound);
     struct rusage u; getrusage(RUSAGE_SELF, &u);

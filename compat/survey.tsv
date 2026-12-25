@@ -26,7 +26,7 @@ music	gsplay1	GSPLAY.EXE	screen
 music	guessong	GUESSONG.EXE	screen
 music	int_mus	INT_MUS.EXE	sound
 music	inventn4	INVENTN4.COM	sound
-music	jingle	JINGLE.EXE	nothing seen
+music	jingle	JINGLE.EXE	screen
 music	jsbach	BACH.EXE	sound
 music	kardp17	KARA.EXE	screen
 music	krecord1	KRECORD1.COM	screen
@@ -139,7 +139,7 @@ sound	playbwc	PLAYBWC.EXE	sound
 sound	playmac2	PLAYMAC.EXE	screen
 sound	pmpla220	PMP.EXE	screen
 sound	pp13	PP.EXE	screen
-sound	promod11	PROMOD.EXE	nothing seen
+sound	promod11	PROMOD.EXE	screen
 sound	pwgus113	PATCHWRK.EXE	screen
 sound	qseq-13b	QSQ.EXE	screen
 sound	ra2wa15	RAWTOWAV.EXE	screen
@@ -185,8 +185,8 @@ sound	tumodu36	MODDIR.EXE	screen
 sound	unreal	UNREAL.EXE	screen
 sound	vat061	VATDEMO.EXE	sound
 sound	vdigit	VDFE.EXE	screen
-sound	vgreet	VGREET.EXE	nothing seen
-sound	vm110	VM.EXE	nothing seen
+sound	vgreet	VGREET.EXE	sound
+sound	vm110	VM.EXE	screen
 sound	voc2snd	VOC2SND.COM	screen
 sound	vocpak20	VP.EXE	screen
 sound	wavtool	WAVTOEXE.EXE	screen
@@ -356,7 +356,7 @@ sysinfo	cpuinfo	CPUINFO.EXE	screen
 sysinfo	cpusp215	CPUSP215.EXE	screen
 sysinfo	cputest	CPUTEST.EXE	stopped by an error
 sysinfo	cputyp13	CPU586P6.EXE	screen
-sysinfo	ctest260	COMPTEST.EXE	stopped by an error
+sysinfo	ctest260	COMPTEST.EXE	screen
 sysinfo	diag	DIAG.EXE	screen
 sysinfo	diagdemo	AMIDIAG.EXE	screen
 sysinfo	dmafnd10	DMAFIND.EXE	screen
@@ -417,7 +417,7 @@ sysinfo	tsdd215a	TOOLSTAR.EXE	screen
 sysinfo	tsde215a	TOOLSTAR.EXE	screen
 sysinfo	tsrmem	TSRMEM.COM	screen
 sysinfo	v20timer	V20TIMER.COM	screen
-sysinfo	vcpimap	VCPIMAP.EXE	stopped by an error
+sysinfo	vcpimap	VCPIMAP.EXE	screen
 sysinfo	vision	VISION.EXE	screen
 sysinfo	wcpu050	WHICHCPU.EXE	screen
 sysinfo	what	WHAT.EXE	screen
@@ -441,7 +441,7 @@ mmedia	qvpro249	QV.EXE	stopped by an error
 mmedia	qvpro250	QV.EXE	stopped by an error
 mmedia	qvpro251	QV.EXE	screen
 mmedia	qvpro252	QV.EXE	screen
-mmedia	qvpro253	QV.EXE	stopped by an error
+mmedia	qvpro253	QV.EXE	screen
 mmedia	sassi10	SASSI.COM	screen
 mmedia	scoped32	SCOPE.EXE	screen
 mmedia	scrnsl10	SCREENL.EXE	screen
