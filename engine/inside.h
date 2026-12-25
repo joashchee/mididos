@@ -29,6 +29,7 @@ enum { TRAP_COUNT = sizeof TRAPS / sizeof *TRAPS };
 #define LFB 0xE0000000u
 #define XMS_CALL 0x100                 // not an interrupt: the entry point INT 2Fh AX=4310h gives, at ROM_SEG:XMS_ENTRY
 #define XMS_ENTRY 0xFE80
+#define DIVIDE_TARGET 0xFEC8           // and the divide error's the program's
 #define MOUSE_TARGET 0xFEC0            // where the mouse interrupt's stub finds the program's handler
 
 typedef struct Dos Dos;

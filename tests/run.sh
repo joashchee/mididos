@@ -12,3 +12,6 @@ echo "PASS basics"
 nasm -f bin tests/programs/keys.asm -o $T/c/KEYS.COM
 build/host/run -t 10 -s 0.5 -k "1E 30 1C" $T/c 'C:\KEYS.COM' || { echo "FAIL keys"; exit 1; }
 echo "PASS keys"
+nasm -f bin tests/programs/divide.asm -o $T/c/DIVIDE.COM
+build/host/run -t 10 $T/c 'C:\DIVIDE.COM' || { echo "FAIL divide"; exit 1; }
+echo "PASS divide"

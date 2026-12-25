@@ -497,7 +497,14 @@ void bios_call(Machine *m, int n) {
         set16(m, AX, (unsigned)k); set16(m, BX, (unsigned)m->mouse.buttons); set16(m, CX, (unsigned)m->mouse.mx); set16(m, DX, (unsigned)m->mouse.my); set16(m, SI, (unsigned)m->mouse.mx * 8 & 0xFFFF); set16(m, DI, (unsigned)m->mouse.my * 8 & 0xFFFF);
         break;
     case 0x33: if (r16(m, AX) == 3) machine_look(m); mouse(m); break;
-    case 0x00: say(m, "the program divided by zero"); m->exit_code = 255; m->ended = true; break;
+    case 0x00: {
+        // Programs made with Turbo Pascal's Crt count how far they get in a clock tick and divide by 55; on any quick processor the answer does
+        // not fit and they stop with error 200. They get the largest that does: their delays are then shorter than meant, no more.
+        uint8_t *f = m->mem + m->frame, *i = at(m, get16(f + 2), get16(f));
+        if (i[0] == 0xF7 && i[1] == 0xF1 && r16(m, CX) == 55 && r16(m, DX) >= 55) { set16(m, AX, 0xFFFF); set16(m, DX, 0); put16(f, get16(f) + 2u); break; }
+        if (get32(at(m, ROM_SEG, DIVIDE_TARGET))) { m->wait = true; break; }                 // carry: the stub goes to the program's handler
+        }
+        say(m, "the program divided by zero"); m->exit_code = 255; m->ended = true; break;
     case 0x06: say(m, "an instruction this processor does not know, at %04X:%04X", get16(m->mem + m->frame + 2), get16(m->mem + m->frame)); m->exit_code = 255; m->ended = true; break;
     }
 }
@@ -509,6 +516,7 @@ void bios_start(Machine *m) {
     static const uint8_t irq2[] = { 0x50, 0xB0, 0x20, 0xE6, 0xA0, 0xE6, 0x20, 0x58, 0xCF };
     // pusha, the segments, out; no call on carry; call far [cs:MOUSE_TARGET]; back, both controllers told
     static const uint8_t irq12[] = { 0x60, 0x1E, 0x06, 0xE6, 0, 0x72, 0x05, 0x2E, 0xFF, 0x1E, MOUSE_TARGET & 255, MOUSE_TARGET >> 8, 0xB0, 0x20, 0xE6, 0xA0, 0xE6, 0x20, 0x07, 0x1F, 0x61, 0xCF };
+    static const uint8_t divide[] = { 0xE6, 0, 0x72, 0x01, 0xCF, 0x2E, 0xFF, 0x2E, DIVIDE_TARGET & 255, DIVIDE_TARGET >> 8 };       // out; jc on; iret; on: jmp far [cs:]
     static const uint8_t xms[] = { 0xEB, 0x03, 0x90, 0x90, 0x90, 0xE6, 0xF7, 0xCB };      // as every driver's begins, so that others can hook it
     uint8_t *rom = m->mem + ROM_SEG * 16;
     memcpy(rom + XMS_ENTRY, xms, sizeof xms);
@@ -520,6 +528,7 @@ void bios_start(Machine *m) {
         else s[0] = 0xCF;
         for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][0] == n) {
             if (n == 0x74) { memcpy(s, irq12, sizeof irq12); s[4] = (uint8_t)TRAPS[i][1]; continue; }
+            if (n == 0) { memcpy(s, divide, sizeof divide); s[1] = (uint8_t)TRAPS[i][1]; continue; }
             if (s[0] == 0xCF) memcpy(s, plain, sizeof plain);
             s[1] = (uint8_t)TRAPS[i][1];
         }

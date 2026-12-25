@@ -453,7 +453,10 @@ static void int21(Machine *m) {
     case 0x0E: if (lo(m, DX) < 26 && d->root[lo(m, DX)][0]) d->drive = (int)lo(m, DX); setlo(m, AX, 26); break;
     case 0x19: setlo(m, AX, (unsigned)d->drive); break;
     case 0x1A: d->dta = m->r.seg[DS] * 16 + r16(m, DX); break;
-    case 0x25: put16(m->mem + lo(m, AX) * 4, r16(m, DX)); put16(m->mem + lo(m, AX) * 4 + 2, m->r.seg[DS]); break;
+    case 0x25:
+        if (!lo(m, AX) && (m->r.seg[DS] & 0xFFFF) != ROM_SEG) { put16(at(m, ROM_SEG, DIVIDE_TARGET), r16(m, DX)); put16(at(m, ROM_SEG, DIVIDE_TARGET + 2), m->r.seg[DS]); break; }    // ours looks first (bios.c)
+        if (!lo(m, AX)) put32(at(m, ROM_SEG, DIVIDE_TARGET), 0);
+        put16(m->mem + lo(m, AX) * 4, r16(m, DX)); put16(m->mem + lo(m, AX) * 4 + 2, m->r.seg[DS]); break;
     case 0x26: memcpy(at(m, r16(m, DX), 0), at(m, (unsigned)d->psp, 0), 256); break;
     case 0x29: {                                                      // a name into a file control block
         const char *s = name_at(m, DS, SI), *from = s; uint8_t *b = at(m, m->r.seg[ES], r16(m, DI)); unsigned how = lo(m, AX), wild = 0; char n[11];
@@ -475,7 +478,9 @@ static void int21(Machine *m) {
     case 0x31: leave(m, (int)lo(m, AX), 3, r16(m, DX)); break;
     case 0x33: k = (int)lo(m, AX); if (k == 0 || k == 1) setlo(m, DX, 0); else if (k == 5) setlo(m, DX, 3); else if (k == 6) { set16(m, BX, 0x0005); set16(m, DX, 0); } break;
     case 0x34: m->r.seg[ES] = 0x0060; set16(m, BX, 0x01); break;
-    case 0x35: set16(m, BX, get16(m->mem + lo(m, AX) * 4)); m->r.seg[ES] = get16(m->mem + lo(m, AX) * 4 + 2); break;
+    case 0x35:
+        if (!lo(m, AX) && get32(at(m, ROM_SEG, DIVIDE_TARGET))) { set16(m, BX, get16(at(m, ROM_SEG, DIVIDE_TARGET))); m->r.seg[ES] = get16(at(m, ROM_SEG, DIVIDE_TARGET + 2)); break; }
+        set16(m, BX, get16(m->mem + lo(m, AX) * 4)); m->r.seg[ES] = get16(m->mem + lo(m, AX) * 4 + 2); break;
     case 0x36: { struct statvfs v; k = lo(m, DX) ? (int)lo(m, DX) - 1 : d->drive;
         if (k > 25 || !d->root[k][0] || statvfs(d->root[k], &v)) { set16(m, AX, 0xFFFF); break; }
         unsigned long long left = (unsigned long long)v.f_bavail * v.f_frsize / 32768; set16(m, AX, 64); set16(m, CX, 512); set16(m, DX, 0xFFFE); set16(m, BX, left > 0xFFFE ? 0xFFFE : (unsigned)left); break; }
