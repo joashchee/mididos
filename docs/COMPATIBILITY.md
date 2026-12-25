@@ -65,6 +65,7 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **LHA** 2.13 | Works | Mac | Made archives by its new and old methods and one that unpacks itself; each came back byte for byte | unpacking; an iPhone or iPad | none needed |
 | **PKPAK** 3.61 | Works | Mac | Made ARC archives; each came back byte for byte | PKUNPAK; an iPhone or iPad | none needed |
 | **ZOO** 2.10 | Works | Mac | Made archives by both methods, with a folder; each came back byte for byte | unpacking; an iPhone or iPad | none needed |
+| **DOSmusic** 0.10.0 | Works | Mac | Its own test: the tune by FM, Sound Blaster, UltraSound, PC speaker and MIDI out, in tune and in time; notes from a MIDI keyboard; a sound recorded, kept on D: and played in tune | an iPhone or iPad; being played by a person | comes with the app |
 
 ## A whole archive, each program for six seconds
 

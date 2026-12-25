@@ -9,4 +9,6 @@ Fetched at build time at the commits and hashes in parts/PIN; parts/FILES lists 
 In this branch: Neumetik MIDI 0.3.0 (vendor/neumetik-midi, MIT, ansiapps), the MIDI synthesizer, a copy that is never changed here.
 Fetched at build time and shipped in the app: Fluid (R3) GM (soundfont/PIN, MIT, Frank Wen and others), its sound bank.
 The BIOS, the DOS, the UltraSound and the MIDI port (engine/) are our own, written from documented interfaces.
-No DOS programs, games or ROMs are included.
+No DOS programs, games or ROMs are in this branch. One DOS program comes with the app, put in when it is built: DOSmusic (shipped/PIN; (c) 2026 ANSI Apps,
+free of charge, may be passed on unchanged). It is a work of its own that runs on other DOS machines too; its notices are in its folder and on the app's
+Licences screen.

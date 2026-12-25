@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; python3 -I scripts/compat-list.py --check; make -s -j4
-sh scripts/licences.sh > build/LICENCES.txt; [ "$(grep -c '^====' build/LICENCES.txt)" -ge 10 ]
+sh scripts/take-shipped.sh; sh scripts/licences.sh > build/LICENCES.txt; [ "$(grep -c '^====' build/LICENCES.txt)" -ge 10 ]
 T=build/test; rm -rf $T; mkdir -p $T/c $T/d "$T/c/A long folder name"
 nasm -f bin tests/programs/basics.asm -o $T/c/BASICS.COM
 build/host/run -t 20 -d $T/d -p $T/basics.ppm $T/c 'C:\BASICS.COM' || { echo "FAIL basics: check $?"; exit 1; }
@@ -95,7 +95,8 @@ if command -v swiftc >/dev/null 2>&1; then
 	rm -rf $T/unpacked; mkdir -p $T/unpacked; python3 tests/make_zips.py $T/unpacked
 	X=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}; S=$X/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc
 	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library -import-objc-header engine/unpack.h app/Unpacker.swift tests/install_test.swift build/host/unpack.o -o $T/unpacked-test
-	$T/unpacked-test tests/archives $T/unpacked > $T/unpacked.log || { grep FAIL $T/unpacked.log; exit 1; }
+	set --; for z in build/Shipped/*.zip; do [ ! -f "$z" ] || set -- "$@" "$z"; done
+	$T/unpacked-test tests/archives $T/unpacked "$@" > $T/unpacked.log || { grep FAIL $T/unpacked.log; exit 1; }
 	echo "PASS archives onto C: ($(grep -c PASS $T/unpacked.log) checks)"
 	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library app/MIDIWire.swift tests/midi_wire_test.swift -o $T/wire-test
 	$T/wire-test || exit 1

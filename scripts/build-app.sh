@@ -1,10 +1,11 @@
 #!/bin/bash
 # The iPhone and iPad app. Makes build/ios/mididos-ios.xcodeproj (needs XcodeGen): open it, choose a team, pick the device, press Run.
+# MIDIDOS_SHIPPED=FOLDER puts the DOS programs of shipped/PIN into it.
 #   scripts/build-app.sh check      instead, compiles and links everything for a device, unsigned
 set -eu
 cd "$(dirname "$0")/.."
 sh scripts/build-synth.sh aarch64-apple-ios build/libmidi-ios.a; mv build/libmidi-ios.a build/rust/
-sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; sh scripts/licences.sh > build/LICENCES.txt
+sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; sh scripts/take-shipped.sh; sh scripts/licences.sh > build/LICENCES.txt
 # which sources a device's report speaks of
 echo "$(git rev-parse --short ios 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || echo none)+$(cat engine/* app/*.swift parts/PIN | shasum -a 256 | cut -c1-8)" > build/BUILD.txt
 if [ "${1:-}" = check ]; then
@@ -22,8 +23,6 @@ if [ "${1:-}" = check ]; then
 	echo "compiled and linked for iPhone and iPad: $O/mididos"; exit 0
 fi
 mkdir -p build/ios
-# the zip archives of DOS programs that come with the app: those in MIDIDOS_SHIPPED; none are kept here
-rm -rf build/Shipped; mkdir -p build/Shipped; [ -z "${MIDIDOS_SHIPPED:-}" ] || for f in "$MIDIDOS_SHIPPED"/*.zip; do cp "$f" build/Shipped/; echo "with $(basename "$f")"; done
 echo "The sound bank, 148 MB: fetched once"; sh scripts/fetch-soundfont.sh
 # the team chosen in Xcode is kept when the project is made again
 P=build/ios/mididos-ios.xcodeproj/project.pbxproj

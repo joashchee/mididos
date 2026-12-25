@@ -1,4 +1,4 @@
-// Unpacking onto C:, as the app does it. Arguments: tests/archives, and an empty folder.
+// Unpacking onto C:, as the app does it. Arguments: tests/archives, an empty folder, and the archives that come with the app, if any.
 import Foundation
 @main struct Tests {
     static func main() throws {
@@ -36,6 +36,13 @@ import Foundation
         check("a link is not followed", !said { _ = try s.unpack(data("ZOO1.ZOO"), name: "ZOO1.ZOO", taken: .replace) }.isEmpty && !f.fileExists(atPath: home.appendingPathComponent("work/PLAY.COM").path))
         for n in ["LH5.LZH", "ARJ1.ARJ", "PAK.ARC"] { var d = Data("MZ".utf8) + Data(count: 1500); d.append(data(n)); check("\(n) behind a program", Unpacker.unpacksItself(d) && !Unpacker.unpacksItself(data(n))) }
         check("a plain program is none", !Unpacker.unpacksItself(Data("MZ".utf8) + Data((0..<60000).map { UInt8(truncatingIfNeeded: $0 &* 2654435761 >> 13) })))
+        for n in CommandLine.arguments.dropFirst(3) {
+            let file = URL(fileURLWithPath: n), name = file.lastPathComponent, own = String(name.dropLast(4)), d = try Data(contentsOf: file)
+            let u = try s.unpack(d, name: name, taken: .beside)
+            check("\(name) comes with the app: C:\\\(u.folder), \(u.files) files, \(Unpacker.likely(u).sorted()) in the list", u.folder == own && Unpacker.likely(u) == [own + ".EXE"] && text(own + "/LICENCES.TXT") != nil)
+            try "mine".write(to: s.c.appendingPathComponent(own + "/MY.SAV"), atomically: false, encoding: .utf8)
+            check("and an update keeps what is the person's", try s.unpack(d, name: name, taken: .replace).folder == own && text(own + "/MY.SAV") == "mine")
+        }
         exit(failed == 0 ? 0 : 1)
     }
 }

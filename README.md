@@ -25,6 +25,8 @@ but no sequencer that needs it has been tried.
     build/host/run -d DATA_FOLDER FOLDER 'C:\PROGRAM.EXE'
     scripts/build-app.sh check   # compiles the app for iPhone and iPad; without `check` it makes the Xcode project (XcodeGen)
 
+    MIDIDOS_SHIPPED=FOLDER scripts/build-app.sh    # with the DOS programs of shipped/PIN, from that folder: DOSmusic, unpacked to C:\DOSMUSIC at the first start
+
     scripts/pull-reports.sh      # copies the app's reports from a connected device to build/reports
 
 GitHub runs the three tests and compiles the app at each push (`.github/workflows/test.yml`). `DEVELOPER_DIR` names another Xcode than `/Applications/Xcode.app`.
