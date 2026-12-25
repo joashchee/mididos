@@ -18,6 +18,10 @@ echo "PASS divide"
 nasm -f bin tests/programs/parent.asm -o $T/c/PARENT.COM
 build/host/run -t 10 $T/c 'C:\PARENT.COM' || { echo "FAIL parent"; exit 1; }
 echo "PASS parent"
+nasm -f bin tests/programs/debugger.asm -o $T/c/DEBUGGER.COM; printf 'DEBUGGER\r\nif errorlevel 1 md BAD1\r\nDEBUGGER\r\nif errorlevel 1 md BAD2\r\nmd DONE\r\n' > $T/c/G.BAT
+build/host/run -t 10 $T/c 'C:\G.BAT' > /dev/null 2>&1 || true
+[ -d $T/c/DONE ] && [ ! -e $T/c/BAD1 ] && [ ! -e $T/c/BAD2 ] || { echo "FAIL debugger"; ls $T/c; exit 1; }
+echo "PASS debugger"
 nasm -f bin tests/programs/lfn.asm -o $T/c/LFN.COM; rm -rf "$T/c/A new folder"
 build/host/run -t 10 $T/c 'C:\LFN.COM' || { echo "FAIL long names: check $?"; exit 1; }
 echo "PASS long file names"
@@ -48,6 +52,9 @@ echo "PASS files by control block"
 mkdir -p $T/bat; cp tests/batch/*.BAT $T/bat/; printf '\270\007\114\315\041' > $T/bat/CODE.COM          # ends with 7
 build/host/run -t 10 $T/bat 'C:\T.BAT' "one two" >/dev/null 2>&1 || true
 tr -d '\r' < $T/bat/OUT.TXT | cmp -s - tests/batch/EXPECTED.TXT || { echo "FAIL batch"; cat $T/bat/OUT.TXT; exit 1; }
+nasm -f bin tests/programs/read.asm -o $T/bat/READ.COM; cp $T/bat/READ.COM $T/bat/MKDIR.COM
+build/host/run -t 10 $T/bat 'C:\MORE.BAT' "one" >/dev/null 2>&1 || true
+tr -d '\r' < $T/bat/OUT2.TXT | cmp -s - tests/batch/EXPECT2.TXT && [ ! -e $T/bat/NEVER.TXT ] || { echo "FAIL batch: pipes, input files, FOR"; cat $T/bat/OUT2.TXT; exit 1; }
 echo "PASS batch files and COMMAND.COM"
 nasm -f bin tests/programs/midi.asm -o $T/c/MIDI.COM
 build/host/run -t 10 -m own -o $T/midi.txt -w $T/midi.raw $T/c 'C:\MIDI.COM' || { echo "FAIL midi"; exit 1; }

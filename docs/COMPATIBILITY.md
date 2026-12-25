@@ -51,6 +51,14 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **DEBUG** MS-DOS 2.0 | Works | Mac | Showed memory and registers | assembling; stepping through a program | none needed |
 | **Info-ZIP UnZip** 5.40 | Works | Mac | The self-extracting package unpacked itself | unpacking other files | none needed |
 | **JINGLE** 1986 | Partly | Mac | At a limited speed it showed its first scenes in 12 s, with music from the speaker | hearing it; an iPhone or iPad; to its end | speed: a limit of 12 or 1 million instructions a second; it measures the computer: at full speed it ends with "Division by zero", and at 4 million with "Overflow" |
+| **FreeCOM** 0.86 | Works | Mac | Ran a batch file: DIR, SET, FOR, COPY of two files into one, REN, IF EXIST | working in it by hand | none needed |
+| **DEBUG and DEBUGX** FreeDOS | Works | Mac | Assembled a program, stepped through it, ran it to an address, filled and showed memory | loading and writing files; programs with 32 bits | none needed |
+| **SORT, FIND, FC, MORE, CHOICE, MEM, EDLIN** FreeDOS | Works | Mac | Each did its work on small files; MEM shows the memory as it is | EDLIN by hand; FIND in many files | none needed |
+| **XCOPY, MOVE, DELTREE** FreeDOS | Works | Mac | Copied folders in folders, moved a file and a folder, deleted a folder | many options | DELTREE asks again for what is in the root of a drive, also with /Y: it is made so |
+| **ATTRIB** FreeDOS | Partly | Mac | Listed files in folders | hidden and system files | a file cannot be made read-only here: +R does nothing |
+| **GNU bc and dc** 1.07.1 (DJGPP) | Works | Mac | Pi, roots and logarithms to 60 digits and the factorial of 200: the same as on the Mac | typing into it | needs CWSDPMI.EXE beside it |
+| **GNU bash** 4.2.53 (DJGPP) | Works | Mac | A script with loops, arithmetic, arrays and file names: the same as on the Mac | typing into it; starting other programs | needs CWSDPMI.EXE beside it |
+| **GNU file and diff tools** 4.1 and 3.7 (DJGPP) | Works | Mac | ls, cp, mv, rm, mkdir, dd, touch, du, cmp and diff with long file names | links and rights, which DOS has not | SET LFN=Y for long names; needs CWSDPMI.EXE beside them |
 
 ## A whole archive, each program for six seconds
 

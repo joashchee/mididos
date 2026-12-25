@@ -35,6 +35,7 @@ struct Dos {
     uint32_t dta;                           // linear
     File file[FILES]; Search search[SEARCHES]; Block block[BLOCKS]; unsigned stamp;
     struct { uint32_t gpr[8], seg[8]; int psp; uint32_t dta; } parent[16]; int depth;
+    int running[17];                        // the program started at each depth; a debugger makes others under it
     int extended;                           // the second half of a grey key, still to be read
     char last[256], line[256]; int line_n;             // buffered input being typed
 };
@@ -403,6 +404,8 @@ static int load(Machine *m, const char *name, int kind, uint8_t *block, const ch
         m->r.seg[SS] = ss; m->r.seg[DS] = m->r.seg[ES] = psp;
         m->frame = ss * 16 + ((sp - 6) & 0xFFFF);
     }
+    if (kind == 1) memcpy(at(m, psp, 0x0A), m->mem + m->frame, 4);         // it ends where it was asked for, unless the debugger says otherwise
+    else d->running[d->depth] = (int)psp;
     d->psp = (int)psp; d->dta = psp * 16 + 0x80;
     return 0;
 }
@@ -415,6 +418,13 @@ static void leave(Machine *m, int code, int kind, unsigned keep) {
     } else cut(m, psp - 1, keep);
     memcpy(m->mem + 0x22 * 4, p + 0x0A, 12);
     d->code = code; d->code_kind = kind;
+    unsigned under = get16(p + 0x16);
+    if ((int)psp != d->running[d->depth] && (int)under == d->running[d->depth]) {      // a debugger's program: back to the debugger at the address it gave, on the stack of its last call
+        const uint8_t *q = at(m, under, 0); unsigned ss = get16(q + 0x30), sp = get16(q + 0x2E); uint8_t *f = at(m, ss, sp);
+        memcpy(f, m->mem + 0x22 * 4, 4); put16(f + 4, 0x0202);
+        d->psp = (int)under; m->r.seg[SS] = ss; set16(m, SP, sp); m->r.seg[DS] = m->r.seg[ES] = under; m->frame = ss * 16 + sp;
+        return;
+    }
     if (!d->depth) { m->exit_code = code; m->ended = true; m->wait = true; return; }
     d->depth--;
     memcpy(m->r.gpr, d->parent[d->depth].gpr, sizeof m->r.gpr); memcpy(m->r.seg, d->parent[d->depth].seg, sizeof m->r.seg);
@@ -439,7 +449,7 @@ bool dos_start(Machine *m, const char *program, const char *arguments) {
     CPUI386_State was = m->r;
     int e = load(m, program, 0, NULL, m->setup.env, tail);
     if (e) { say(m, "%s cannot be started (DOS error %d)", program, e); return false; }
-    d->depth = 0;
+    d->depth = 0; d->running[0] = d->psp;
     for (int i = 0; i < 8; i++) if (m->r.gpr[i] != was.gpr[i]) cpui386_set_gpr(m->cpu, i, m->r.gpr[i]);
     for (int i = 0; i < 6; i++) if (i != CS) cpui386_load_seg(m->cpu, i, (int)m->r.seg[i]);
     memcpy(m->mem + 0xFFFF0, "\xCF", 1);                     // the processor's first instruction: IRET into the program
@@ -474,6 +484,16 @@ static void put_out(Machine *m, unsigned h, int c) {
     File *f = file(m, h);
     if (f && !f->device) { uint8_t b = (uint8_t)c; if (write(f->fd, &b, 1) != 1) return; }
     else if (f && f->device != NUL) bios_putc(m, c);
+}
+// What programs read by the key and line calls comes from handle 0, which COMMAND.COM may have put on a file (<, a pipe). At its end: Ctrl-Z.
+static File *typed(Machine *m) { File *f = file(m, 0); return f && (!f->device || f->device == NUL) ? f : NULL; }
+static bool typed_left(File *f) { struct stat st; return !f->device && !fstat(f->fd, &st) && lseek(f->fd, 0, SEEK_CUR) < st.st_size; }
+static int key_in(Machine *m) { File *f = typed(m); uint8_t b; return !f ? key(m) : !f->device && read(f->fd, &b, 1) == 1 ? b : 26; }
+static bool line_in(Machine *m, int most) {
+    Dos *d = m->dos; File *f = typed(m); uint8_t b;
+    if (!f) return read_line(m, most);
+    for (d->line_n = 0; !f->device && read(f->fd, &b, 1) == 1 && b != 13;) if (b != 10 && d->line_n < most && d->line_n < 254) { d->line[d->line_n++] = (char)b; put_out(m, 1, b); }
+    return true;
 }
 static void to_memory(Machine *m, uint32_t to, const uint8_t *b, size_t n) {
     for (size_t i = 0; i < n; i++) if (to + i >= 0xA0000 && to + i < 0xC0000) vga_mem_write(m->vga, (uint32_t)(to + i - 0xA0000), b[i]); else m->mem[to + i] = b[i];
@@ -519,19 +539,20 @@ static void directory(Machine *m, int what) {
 static void int21(Machine *m) {
     Dos *d = m->dos; unsigned f = hi(m, AX), most; int k; char h[1200], h2[1200]; bool there; struct stat st; File *fl;
     if (f >= 0x2F) flag(m, CF, false);
+    if (f != 0x50 && f != 0x51 && f != 0x62) { uint8_t *p = at(m, (unsigned)d->psp, 0); put16(p + 0x2E, r16(m, SP)); put16(p + 0x30, m->r.seg[SS]); }     // DOS keeps them there too
     switch (f) {
     case 0x00: leave(m, 0, 0, 0); break;
-    case 0x01: case 0x07: case 0x08: if ((k = key(m)) < 0) { m->wait = true; break; } setlo(m, AX, (unsigned)k); if (f == 1) bios_putc(m, k); break;
+    case 0x01: case 0x07: case 0x08: if ((k = key_in(m)) < 0) { m->wait = true; break; } setlo(m, AX, (unsigned)k); if (f == 1) put_out(m, 1, k); break;
     case 0x02: put_out(m, 1, (int)lo(m, DX)); setlo(m, AX, lo(m, DX)); break;
     case 0x05: break;
     case 0x06:
         if (lo(m, DX) != 0xFF) { put_out(m, 1, (int)lo(m, DX)); setlo(m, AX, lo(m, DX)); break; }
-        k = key(m); flag(m, ZF, k < 0); setlo(m, AX, k < 0 ? 0 : (unsigned)k); break;
+        k = typed(m) && !typed_left(typed(m)) ? -1 : key_in(m); flag(m, ZF, k < 0); setlo(m, AX, k < 0 ? 0 : (unsigned)k); break;
     case 0x09: for (const char *s = name_at(m, DS, DX); *s != '$'; s++) put_out(m, 1, (uint8_t)*s); setlo(m, AX, '$'); break;
-    case 0x0A: { uint8_t *b = at(m, m->r.seg[DS], r16(m, DX)); if (!read_line(m, b[0] - 1)) { m->wait = true; break; }
-        b[1] = (uint8_t)d->line_n; memcpy(b + 2, d->line, (size_t)d->line_n); b[2 + d->line_n] = 13; d->line_n = 0; bios_putc(m, 13); break; }
-    case 0x0B: setlo(m, AX, d->extended || bios_key(m, false) >= 0 ? 0xFF : 0); break;
-    case 0x0C: while (bios_key(m, true) >= 0) ; d->extended = 0; k = (int)lo(m, AX);
+    case 0x0A: { uint8_t *b = at(m, m->r.seg[DS], r16(m, DX)); if (!line_in(m, b[0] - 1)) { m->wait = true; break; }
+        b[1] = (uint8_t)d->line_n; memcpy(b + 2, d->line, (size_t)d->line_n); b[2 + d->line_n] = 13; d->line_n = 0; put_out(m, 1, 13); break; }
+    case 0x0B: setlo(m, AX, typed(m) ? (typed_left(typed(m)) ? 0xFF : 0) : d->extended || bios_key(m, false) >= 0 ? 0xFF : 0); break;
+    case 0x0C: while (!typed(m) && bios_key(m, true) >= 0) ; d->extended = 0; k = (int)lo(m, AX);
         if (k == 1 || k == 6 || k == 7 || k == 8 || k == 10) { sethi(m, AX, (unsigned)k); int21(m); } else setlo(m, AX, 0); break;
     case 0x0D: break;
     case 0x0E: if (lo(m, DX) < 26 && d->root[lo(m, DX)][0]) d->drive = (int)lo(m, DX); setlo(m, AX, 26); break;
@@ -605,10 +626,13 @@ static void int21(Machine *m) {
     case 0x51: case 0x62: set16(m, BX, (unsigned)d->psp); break;
     case 0x52: m->r.seg[ES] = 0x0060; set16(m, BX, 0x26); break;
     case 0x54: setlo(m, AX, 0); break;
+    case 0x55: { unsigned n = r16(m, DX); make_psp(m, n, (unsigned)d->psp, get16(at(m, (unsigned)d->psp, 0x2C)), r16(m, SI)); d->psp = (int)n; break; }
     case 0x56: { bool t2; if ((k = host(m, name_at(m, DS, DX), h, sizeof h, &there)) || (k = host(m, name_at(m, ES, DI), h2, sizeof h2, &t2))) { fail(m, k); break; }
         if (!there) fail(m, NO_FILE); else if (t2 && strcmp(h, h2)) fail(m, DENIED); else if (!moved(d, h, h2)) fail(m, from_errno()); break; }
-    case 0x57: if (!(fl = file(m, r16(m, BX)))) { fail(m, BAD_HANDLE); break; } if (!lo(m, AX)) { time_t t = time(NULL); if (!fl->device && !fstat(fl->fd, &st)) t = st.st_mtime; set16(m, CX, dos_time(t)); set16(m, DX, dos_date(t)); }
-        else if (!fl->device) { struct tm x = { .tm_sec = (int)(r16(m, CX) & 31) * 2, .tm_min = (int)(r16(m, CX) >> 5 & 63), .tm_hour = (int)(r16(m, CX) >> 11), .tm_mday = (int)(r16(m, DX) & 31), .tm_mon = (int)(r16(m, DX) >> 5 & 15) - 1, .tm_year = (int)(r16(m, DX) >> 9) + 80, .tm_isdst = -1 };
+    case 0x57: if (!(fl = file(m, r16(m, BX)))) { fail(m, BAD_HANDLE); break; } k = (int)lo(m, AX);        // 4 to 7, Windows 95's: the last use and the making, which are given and not set
+        if (k > 7 || k == 2 || k == 3) { fail(m, BAD_FUNCTION); break; }
+        if (!(k & 1)) { time_t t = time(NULL); if (!fl->device && !fstat(fl->fd, &st)) t = st.st_mtime; set16(m, CX, dos_time(t)); set16(m, DX, dos_date(t)); }
+        else if (k == 1 && !fl->device) { struct tm x = { .tm_sec = (int)(r16(m, CX) & 31) * 2, .tm_min = (int)(r16(m, CX) >> 5 & 63), .tm_hour = (int)(r16(m, CX) >> 11), .tm_mday = (int)(r16(m, DX) & 31), .tm_mon = (int)(r16(m, DX) >> 5 & 15) - 1, .tm_year = (int)(r16(m, DX) >> 9) + 80, .tm_isdst = -1 };
             struct timespec w[2]; w[0].tv_sec = w[1].tv_sec = mktime(&x); w[0].tv_nsec = w[1].tv_nsec = 0; futimens(fl->fd, w); } break;
     case 0x58: if (lo(m, AX) == 0) set16(m, AX, (unsigned)d->strategy); else if (lo(m, AX) == 1) d->strategy = (int)r16(m, BX); else if (lo(m, AX) == 2) setlo(m, AX, 0); else fail(m, BAD_FUNCTION); break;
     case 0x59: set16(m, AX, (unsigned)d->error); set16(m, BX, 0x0101); sethi(m, CX, 1); break;

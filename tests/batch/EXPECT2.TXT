@@ -1,0 +1,15 @@
+[L1.TXT]
+[L2.TXT]
+[end]
+two one
+50% "a | b"<>
+pear<fig>
+<>
+kiwi<<>>
+pear
+fig
+kiwi
+folder
+no folder
+
+kiwi<>
