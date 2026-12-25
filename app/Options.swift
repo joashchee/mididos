@@ -1,4 +1,4 @@
-// What a program is started with: its options as typed after its name in DOS, and how fast its processor is. Kept for each program.
+// What a program is called in the list, and what it is started with: its options as typed after its name in DOS, and how fast its processor is. Kept for each program.
 import SwiftUI
 
 struct DosFile: Hashable, Identifiable {
@@ -38,15 +38,22 @@ struct Options: Codable, Equatable {
 struct OptionsView: View {
     let program: Program, files: [DosFile], start: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var library: Library
     @State private var options: Options
+    @State private var name: String
     private static let most = 120                       // DOS takes 126 after a program's name
     init(program: Program, start: @escaping () -> Void) {
         self.program = program; files = program.others; self.start = start
-        _options = State(initialValue: Options.of(program))
+        _options = State(initialValue: Options.of(program)); _name = State(initialValue: program.title == program.plain ? "" : program.title)
     }
+    private func save() { options.keep(for: program); library.rename(program, to: name); dismiss() }
     var body: some View {
         Pages {
             Form {
+                Section { TextField(program.plain, text: $name).autocorrectionDisabled().textInputAutocapitalization(.words).submitLabel(.done)
+                        .onChange(of: name) { new in if new.count > AddedProgram.longest { name = String(new.prefix(AddedProgram.longest)) } }
+                    if !name.isEmpty { Button("Clear", role: .destructive) { name = "" } }
+                } header: { Text("Program name (optional)") } footer: { Text("Shown in the Programs list in place of \(program.plain). The program is \(program.path).") }
                 Section { TextField("For example /H or SONG.MID", text: $options.arguments).font(.body.monospaced()).autocorrectionDisabled().textInputAutocapitalization(.characters)
                         .onChange(of: options.arguments) { new in
                             let good = String(new.filter { $0 >= " " && machine_letters(String($0)) }.prefix(Self.most)); if good != new { options.arguments = good }
@@ -65,12 +72,12 @@ struct OptionsView: View {
                     }
                 }
             }
-            .navigationTitle(program.name).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(program.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Save") { options.keep(for: program); dismiss() }
-                    Button { options.keep(for: program); dismiss(); start() } label: { Text("Run").bold() }
+                    Button("Save") { save() }
+                    Button { save(); start() } label: { Text("Run").bold() }
                 }
             }
         }

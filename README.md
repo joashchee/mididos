@@ -42,7 +42,7 @@ Add DOS Program unpacks an archive of the DOS days into a folder of its own on C
 At its first start the app measures the device, two seconds, and chooses full or light sound by it; "This device" shows the result and the choice.
 `scripts/collect-bench.py` keeps what the reports say of each model in `bench/devices.tsv`.
 
-The button beside a program's name opens its options: what DOS gets after the name, and how fast the processor is.
+The button beside a program's name opens its options: a name of the person's own for the list (else the file's, without folder and extension), what DOS gets after the name, and how fast the processor is.
 
 The app writes a report of each run (Files, On My iPhone, MIDIDOS, Reports): the device's model, load, sound and heat, second by second.
 

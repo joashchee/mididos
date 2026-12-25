@@ -4,7 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct Program: Identifiable, Hashable {
-    let title: String                                   // shown
+    let title: String                                   // shown: the person's name for it, or the file's
+    var plain = ""                                      // the file's, without folder and extension
     let path: String                                    // in DOS: C:\\PLAYER\\PLAY.EXE
     let drive: String                                   // the host's folder that is C:
     let folder: String                                  // and the one the program is in
@@ -49,7 +50,9 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { u
         added = kept.compactMap { a in
             guard let root = root(of: a) else { return nil }
             let inside = a.path.dropFirst(3).split(separator: "\\").dropLast().joined(separator: "/")
-            return Program(title: a.title, path: a.path, drive: root.path, folder: inside.isEmpty ? root.path : Self.host(root, String(inside)))
+            let folder = inside.isEmpty ? root.path : Self.host(root, String(inside)), last = a.path.split(separator: "\\").last.map(String.init)
+            let file = DosFile.list(folder).first { $0.dos == last }?.host
+            return Program(title: a.title(file: file), plain: AddedProgram(path: a.path, bookmark: nil).title(file: file), path: a.path, drive: root.path, folder: folder)
         }
     }
     private func root(of a: AddedProgram) -> URL? {
@@ -71,8 +74,13 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { u
         for part in b.dropFirst(a.count) { guard let f = DosFile.list(at).first(where: { $0.host == part }) else { return nil }; out += "\\" + f.dos; at += "/" + part }
         return out
     }
+    /// The person's own name for a program; an empty one gives the file's back.
+    func rename(_ p: Program, to typed: String) {
+        guard let i = kept.firstIndex(where: { $0.path == p.path && root(of: $0)?.path == p.drive }), kept[i].name != AddedProgram.tidy(typed) else { return }
+        kept[i].name = AddedProgram.tidy(typed); refresh()
+    }
     func forget(_ p: Program) { kept.removeAll { $0.path == p.path && root(of: $0)?.path == p.drive }; refresh() }
-    private func add(_ a: AddedProgram) { if !kept.contains(a) { kept.append(a) }; refresh() }
+    private func add(_ a: AddedProgram) { if !kept.contains(where: a.sameProgram) { kept.append(a) }; refresh() }
     /// The folder the person allowed for `asking`.
     func allow(_ folder: URL) {
         guard let file = asking else { return }
@@ -80,7 +88,7 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { u
         guard folder.startAccessingSecurityScopedResource() else { problem = "This folder cannot be opened."; return }
         guard let path = Self.dos(file, below: folder), let b = try? folder.bookmarkData() else { folder.stopAccessingSecurityScopedResource(); problem = "\(file.lastPathComponent) is not in that folder."; return }
         folders[b] = folder
-        add(AddedProgram(title: file.lastPathComponent.uppercased(), path: path, bookmark: b))
+        add(AddedProgram(path: path, bookmark: b))
     }
     /// A file from the browser, or one opened with the app: a program, or an archive.
     func open(_ url: URL) {
@@ -93,9 +101,8 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { u
         }
     }
     func program(_ url: URL) {
-        if let path = Self.dos(url, below: Self.c) { add(AddedProgram(title: Self.title(path), path: path, bookmark: nil)) } else { asking = url }
+        if let path = Self.dos(url, below: Self.c) { add(AddedProgram(path: path, bookmark: nil)) } else { asking = url }
     }
-    private static func title(_ path: String) -> String { path.split(separator: "\\").suffix(2).joined(separator: "\\").replacingOccurrences(of: "C:\\", with: "") }
     var prompt: Program { Program(title: "DOS prompt", path: "C:\\COMMAND.COM", drive: Self.c.path, folder: Self.c.path) }
     nonisolated private static func read(_ url: URL) throws -> Data {
         let scoped = url.startAccessingSecurityScopedResource(); defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -114,7 +121,7 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { u
     func list(_ programs: Set<String>, of u: Unpacker.Unpacked) {
         let home = Self.c.appendingPathComponent(u.folder)
         for p in u.programs where programs.contains(p) {
-            if let path = Self.dos(home.appendingPathComponent(p), below: Self.c) { add(AddedProgram(title: Self.title(path), path: path, bookmark: nil)) }
+            if let path = Self.dos(home.appendingPathComponent(p), below: Self.c) { add(AddedProgram(path: path, bookmark: nil)) }
         }
     }
     /// What comes with the app: unpacked once, and again when an update brings another; not when the person took it away.

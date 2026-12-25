@@ -36,6 +36,14 @@ import Foundation
         check("a link is not followed", !said { _ = try s.unpack(data("ZOO1.ZOO"), name: "ZOO1.ZOO", taken: .replace) }.isEmpty && !f.fileExists(atPath: home.appendingPathComponent("work/PLAY.COM").path))
         for n in ["LH5.LZH", "ARJ1.ARJ", "PAK.ARC"] { var d = Data("MZ".utf8) + Data(count: 1500); d.append(data(n)); check("\(n) behind a program", Unpacker.unpacksItself(d) && !Unpacker.unpacksItself(data(n))) }
         check("a plain program is none", !Unpacker.unpacksItself(Data("MZ".utf8) + Data((0..<60000).map { UInt8(truncatingIfNeeded: $0 &* 2654435761 >> 13) })))
+        // the list's names, and a list kept by the app before it had them
+        let old = try JSONDecoder().decode([AddedProgram].self, from: Data(#"[{"title":"DOSMUSIC\\DOSMUSIC.EXE","path":"C:\\DOSMUSIC\\DOSMUSIC.EXE"},{"title":"A.B.COM","path":"C:\\AB~1.COM","bookmark":"AAEC"}]"#.utf8))
+        check("an older list is read", old.count == 2 && old[0].path == "C:\\DOSMUSIC\\DOSMUSIC.EXE" && old[1].bookmark == Data([0, 1, 2]) && old[0].name == nil)
+        check("the file's name alone", old[0].title(file: "DOSMUSIC.EXE") == "DOSMUSIC" && old[0].title(file: nil) == "DOSMUSIC" && old[1].title(file: "My player v1.2.com") == "MY PLAYER V1.2" && AddedProgram(path: "C:\\X", bookmark: nil).title(file: nil) == "X")
+        var mine = old[0]; mine.name = AddedProgram.tidy("  My tune ")
+        let again = try JSONDecoder().decode(AddedProgram.self, from: JSONEncoder().encode(mine))
+        check("the person's own name, kept; the program is the same one", again.title(file: "DOSMUSIC.EXE") == "My tune" && again.sameProgram(as: old[0]) && !old[0].sameProgram(as: old[1]))
+        check("nothing typed gives the file's name back", AddedProgram.tidy(" \n") == nil && AddedProgram.tidy(String(repeating: "x", count: 99))?.count == AddedProgram.longest)
         for n in CommandLine.arguments.dropFirst(3) {
             let file = URL(fileURLWithPath: n), name = file.lastPathComponent, own = String(name.dropLast(4)), d = try Data(contentsOf: file)
             let u = try s.unpack(d, name: name, taken: .beside)

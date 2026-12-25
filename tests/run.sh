@@ -94,7 +94,7 @@ echo "PASS 25 machines one after another"
 if command -v swiftc >/dev/null 2>&1; then
 	rm -rf $T/unpacked; mkdir -p $T/unpacked; python3 tests/make_zips.py $T/unpacked
 	X=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}; S=$X/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc
-	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library -import-objc-header engine/unpack.h app/Unpacker.swift tests/install_test.swift build/host/unpack.o -o $T/unpacked-test
+	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library -import-objc-header engine/unpack.h app/Unpacker.swift app/Added.swift tests/install_test.swift build/host/unpack.o -o $T/unpacked-test
 	set --; for z in build/Shipped/*.zip; do [ ! -f "$z" ] || set -- "$@" "$z"; done
 	$T/unpacked-test tests/archives $T/unpacked "$@" > $T/unpacked.log || { grep FAIL $T/unpacked.log; exit 1; }
 	echo "PASS archives onto C: ($(grep -c PASS $T/unpacked.log) checks)"

@@ -3,8 +3,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct AddedProgram: Codable, Equatable { var title: String, path: String, bookmark: Data? }       // path in DOS; bookmark: of the folder outside that is C:
-
 struct Browser: UIViewControllerRepresentable {
     let types: [UTType], start: URL?, chosen: (URL) -> Void
     func makeCoordinator() -> Coordinator { Coordinator(chosen) }
