@@ -52,6 +52,9 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var arrived = fals
         refresh()
         try? FileManager.default.removeItem(at: Self.unpacker.work)               // what an ended app left half done
         ship()
+        #if MIDIDOS_TESTING
+        putTrials()
+        #endif
     }
     func refresh() {
         added = kept.compactMap { a in
@@ -166,6 +169,9 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var arrived = fals
     }
     /// What is known of a program in the list.
     func tip(_ p: Program) -> String? {
+        #if MIDIDOS_TESTING
+        if let t = Trial.all.first(where: { "C:\\\($0.folder)\\\($0.program)" == p.path }) { return "To try: " + t.check }
+        #endif
         let m = Known.find(Self.known, in: DosFile.list(p.folder).filter { !$0.isFolder }.map(\.dos))
         return m.flatMap { $0.program == p.name && !$0.known.tip.isEmpty ? $0.known.tip : nil } ?? (Guess.installs(p.name) || Guess.helper(p.plain) ? Self.cards : nil)
     }
@@ -205,6 +211,26 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var arrived = fals
             }
         }
     }
+    #if MIDIDOS_TESTING
+    /// The testing build's programs: each unpacked once, and put in the list with its options.
+    private func putTrials() {
+        guard let home = Trial.home else { return }
+        for t in Trial.all {
+            work { [weak self] in
+                let d = try Data(contentsOf: home.appendingPathComponent(t.folder + ".zip")), key = "trial." + t.folder, hash = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
+                if UserDefaults.standard.string(forKey: key) == hash { return }
+                let u = try Self.unpacker.unpack(d, name: t.folder + ".zip", taken: .replace) { p in DispatchQueue.main.async { if self?.working != nil { self?.working = p } } }
+                UserDefaults.standard.set(hash, forKey: key)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.list([t.program], of: u)
+                    guard let p = self.added.first(where: { $0.path == "C:\\\(u.folder)\\\(t.program)" && $0.drive == Self.c.path }) else { self.problem = "\(t.folder): \(t.program) is not there."; return }
+                    self.rename(p, to: t.title); Options(arguments: t.arguments, speed: Speed(rawValue: t.speed) ?? .full).keep(for: p)
+                }
+            }
+        }
+    }
+    #endif
     nonisolated private func work(_ job: @escaping () throws -> Void) {
         DispatchQueue.main.async { self.jobs.append(job); self.next() }
     }

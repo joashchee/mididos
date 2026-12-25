@@ -1,0 +1,13 @@
+# The testing build (MIDIDOS_TESTING=FOLDER scripts/build-app.sh): the app of project.yml under another name and identifier, with programs to try in it.
+name: mididos-testing
+include: [project.yml]
+targets:
+  mididos:
+    sources:
+      - { path: ../build/ios-testing/Testing, type: folder, buildPhase: resources }
+    info:
+      path: ../build/ios-testing/Info.plist
+      properties: { CFBundleDisplayName: MIDIDOS Test }
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.scorelessmusic.mididos.testing
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: MIDIDOS_TESTING

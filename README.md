@@ -26,6 +26,7 @@ but no sequencer that needs it has been tried.
     scripts/build-app.sh check   # compiles the app for iPhone and iPad; without `check` it makes the Xcode project (XcodeGen)
 
     MIDIDOS_SHIPPED=FOLDER scripts/build-app.sh    # with the DOS programs of shipped/PIN, from that folder: DOSmusic, unpacked to C:\DOSMUSIC at the first start
+    MIDIDOS_TESTING=FOLDER scripts/build-app.sh    # MIDIDOS Test, a second app beside the real one, with programs of your own to try (FOLDER/TESTS.tsv); never for release
 
     scripts/draw-icon.py         # the app's icon, drawn anew after a change to it
 

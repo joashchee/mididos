@@ -17,6 +17,8 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **MIDI Data Filer (MDF)** 3.1 | Works | Mac | Sent and received a dump of 468 bytes, the same byte for byte | a real synthesizer; long dumps | none needed |
 | **GetIt!** 3.0 | Works | Mac | Sent and received a dump of 468 bytes, the same byte for byte, by the MPU-401's intelligent mode | a real synthesizer; its recorder | options: r to receive, t FILE to send |
 | **Cakewalk for DOS** 5.00 | Works | Mac | Played its demo (MIDI start, clock and 189 notes in 24 s); recorded three notes from MIDI in as a new track | hearing it; an iPhone or iPad; its installer; saving | none: its MPU-401 driver as shipped; commercial: bring your own |
+| **Midget II** 2.03 | Works | Mac | Installed itself; its first screen played music by the MPU-401; its main screen | hearing it; an iPhone or iPad; opening, writing and saving a song | choose GM and port 330 in its settings; it never rests |
+| **LMUSe** 0.7b | Fails | Mac | Its screen of 640x480 came up as stripes | anything more | cause not known |
 
 ## Trackers and other music programs
 
@@ -44,6 +46,10 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Doom** 1.9 shareware | Works | Mac | Its demos ran with pictures, effects and music, by the Sound Blaster and by General MIDI | hearing it; an iPhone or iPad; being played by a person | run SETUP.EXE first: Sound Blaster at 220, IRQ 7, DMA 1; General MIDI at 330; takes most of a fast processor |
 | **Heretic** 1.2 shareware | Works | Mac | Its demos ran with pictures and effects | hearing it; an iPhone or iPad; being played by a person | as Doom |
 | **Hexen** demo | Works | Mac | Its demos ran | hearing it; an iPhone or iPad; sound; being played by a person | as Doom |
+| **Wolfenstein 3-D** 1.4 shareware | Works | Mac | Installed itself; its pictures, music and effects | hearing it; an iPhone or iPad; being played by a person | none needed |
+| **Commander Keen 4** 1.4 shareware | Works | Mac | Installed itself; went from its title to the map, with music | hearing it; an iPhone or iPad; being played by a person | none needed |
+| **Duke Nukem 3D** 1.3D shareware | Works | Mac | Its demo ran with pictures, 16-bit effects and General MIDI music | hearing it; an iPhone or iPad; being played by a person | run SETUP.EXE first: Sound Blaster at 220, IRQ 7, DMA 1 and 5; General MIDI at 330; takes most of a fast processor |
+| **Quake** 1.06 shareware | Works | Mac | Its speed test at 320x200: 53 pictures a second on a Mac, with effects | hearing it; an iPhone or iPad; being played by a person | option: -nocdaudio; its sound often reaches full scale; music is on a CD, which is not there; needs a very fast processor |
 
 ## Tools
 
@@ -102,8 +108,6 @@ What many people will want, and what each needs. Nobody has run these here: repo
 | Texture, early Cakewalk (to 3.0) | MIDI sequencer | the MPU-401's intelligent mode |
 | Band-in-a-Box | accompaniment | General MIDI |
 | Ballade, Musicator | MIDI notation | the MPU-401 |
-| Wolfenstein 3-D, Commander Keen | games | VGA and EGA with smooth scrolling, FM and speaker sound |
-| Duke Nukem 3D, Quake | games | a DOS extender, VESA, a quick processor |
 | Monkey Island, Day of the Tentacle | games | 320x200, FM and MIDI music, mouse |
 | King's Quest, Space Quest (Sierra) | games | EGA and VGA, FM and MIDI music |
 | Prince of Persia, Lemmings | games | VGA, the speaker or FM |
