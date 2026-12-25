@@ -1,0 +1,96 @@
+# DOS programs tried with MIDIDOS for iPhone and iPad
+
+**This is not a promise:** it says what was tried, where, and what was not. "Mac" means the same engine in a test runner on a computer, where nobody listened.
+Programs are not provided; bring your own copy. This list is for the iPhone and iPad edition only: the other editions have another engine and a list of their own.
+
+*Works*: everything that was tried did. *Opens*: its screen came up and no more was tried.
+
+## MIDI and sequencers
+
+| Program | Result | Where | What was tried | Not tried | Settings and notes |
+|---|---|---|---|---|---|
+| **GSPLAY** 1.0 | Works | iPhone 15 | Played a whole song of 4 minutes through the built-in synthesizer: no sound lost, and it sounded right to the person listening | other interfaces than the MPU-401; MIDI in | speed: 386, as it never rests; the song's name as an option |
+| **BeatMaster** 2.1 | Works | Mac | Loaded a song of 15 tracks and played it (562 notes in 24 s); recorded from MIDI in on an empty track; its 50-line screen is right | hearing it; an iPhone or iPad; saving | none needed |
+| **Composer's Work Bench** 1.35 | Works | Mac | Read its sample, took the answers to its questions and played it: MIDI start and 355 notes in about 30 s | hearing it; an iPhone or iPad; writing and recording music | the song's name as an option; it uses COMMAND.COM to clear the screen |
+| **QSEQ** 1.3b | Works | Mac | Played its demo song (427 notes in 25 s) by the Sound Blaster's MIDI port; recorded from MIDI in and asked whether to keep the track | hearing it; an iPhone or iPad; SysEx | none needed |
+| **KaraDos** 1.7 | Works | Mac | Played a song with its words on the screen, by the MPU-401 and by the Sound Blaster's MIDI port | hearing it; an iPhone or iPad; words and music keeping together | options: SONG.MID -po=m -hd=MPU401 (or -hd=SB) |
+| **MIDI Data Filer (MDF)** 3.1 | Works | Mac | Sent and received a dump of 468 bytes, the same byte for byte | a real synthesizer; long dumps | none needed |
+| **GetIt!** 3.0 | Works | Mac | Sent and received a dump of 468 bytes, the same byte for byte, by the MPU-401's intelligent mode | a real synthesizer; its recorder | options: r to receive, t FILE to send |
+| **Cakewalk for DOS** 5.00 | Works | Mac | Played its demo (MIDI start, clock and 189 notes in 24 s); recorded three notes from MIDI in as a new track | hearing it; an iPhone or iPad; its installer; saving | none: its MPU-401 driver as shipped; commercial: bring your own |
+
+## Trackers and other music programs
+
+| Program | Result | Where | What was tried | Not tried | Settings and notes |
+|---|---|---|---|---|---|
+| **Impulse Tracker** 2.14 patch 3 | Works | Mac | Loaded and played its demo song by the Sound Blaster 16 (9 channels sounding), with its meters and pattern moving | hearing it; an iPhone or iPad; editing; other sound cards | uses expanded memory |
+| **FastTracker 2** 2.09 | Works | Mac | Loaded an S3M named as an option and played it; pattern, scopes and mouse pointer right | hearing it; an iPhone or iPad; editing; recording | none needed |
+| **Scream Tracker 3** 3.21 | Works | Mac | Loaded and played an S3M on the UltraSound | hearing it; an iPhone or iPad; editing; the Sound Blaster | decodes itself by single steps when it starts |
+| **Real Tracker 2** 2.01 demo | Opens | iPhone 15 | Its windows and mouse, with the app's Touch Pad | playing and editing | keep DOS4GW.EXE beside it |
+| **Dual Module Player/32** 2.89 | Works | Mac | Played an S3M named as an option, with its meters moving | hearing it; an iPhone or iPad | the song as an option |
+| **Reality Adlib Tracker** 2.0a | Opens | Mac | Its screens | playing | none needed |
+| **EdLib** 1.05a | Opens | Mac | Its tracker screen | playing | none needed |
+| **HSC-Tracker** 1.5 | Opens | Mac | Its 50-line screen | playing | none needed |
+| **Velvet Studio** 1.1 | Opens | Mac | Its installer, with pictures and music | installing; the tracker | none needed |
+| **Player Piano II** public domain, 1986 | Works | Mac | Notes played on the keyboard are heard and written on its roll | hearing it; an iPhone or iPad; its songs | none needed |
+| **Nut Chords** 1.3 | Works | Mac | Its screen; moving the bass changed the chord shown | the mouse | none needed |
+| **PLAYMUS** 1.0 | Works | Mac | Played the song it holds by the FM chip | hearing it; an iPhone or iPad | none needed |
+| **Analogic** 1.1 | Fails | Mac | Read its presets, then stopped with ERROR while it set up the Sound Blaster | the UltraSound | cause not known |
+
+## Games
+
+| Program | Result | Where | What was tried | Not tried | Settings and notes |
+|---|---|---|---|---|---|
+| **Doom** 1.9 shareware | Works | Mac | Its demos ran with pictures, effects and music, by the Sound Blaster and by General MIDI | hearing it; an iPhone or iPad; being played by a person | run SETUP.EXE first: Sound Blaster at 220, IRQ 7, DMA 1; General MIDI at 330; takes most of a fast processor |
+| **Heretic** 1.2 shareware | Works | Mac | Its demos ran with pictures and effects | hearing it; an iPhone or iPad; being played by a person | as Doom |
+| **Hexen** demo | Works | Mac | Its demos ran | hearing it; an iPhone or iPad; sound; being played by a person | as Doom |
+
+## Tools
+
+| Program | Result | Where | What was tried | Not tried | Settings and notes |
+|---|---|---|---|---|---|
+| **DEBUG** MS-DOS 2.0 | Works | Mac | Showed memory and registers | assembling; stepping through a program | none needed |
+| **Info-ZIP UnZip** 5.40 | Works | Mac | The self-extracting package unpacked itself | unpacking other files | none needed |
+
+## A whole archive, each program for six seconds
+
+The main program of 449 packages from Simtel's MS-DOS archive (music, sound, mouse, VGA, memory, system information, multimedia) was started on a computer with two keys
+pressed: **384 showed a screen or a message, 33 were heard, 20 showed nothing** (some are not meant to) **and 12 were stopped by an error.** Many were not used further, so a name here says only that much.
+
+- **Heard:** ADDMEM.EXE (addmem25), BACH.EXE (classic), BACH.EXE (jsbach), BACHBEET.EXE (musicdos), BECAUSE.EXE (because), BEEP.EXE (beep12), BMASTER.EXE (bmstr62), CARD.EXE (ccard98), CHACONNE.COM (chaconne), CMINOR.COM (cminor), DOUSOUND.COM (dousound), FEDITOR.EXE (vgafed30), INFORMER.EXE (informer), INSTALL.EXE (wm10_1), INT_MUS.EXE (int_mus), INVENTN4.COM (inventn4), IRISHB.COM (pmmuz), KARAOKE.EXE (karaok25), LMUS.EXE (lmuse07b), MAPLLEAF.COM (maplleaf), MEMDOC.EXE (memblk39), MIXTEST.EXE (smix130), MIXTEST.EXE (smixc130), PAKLBEL.COM (paklbel), PLAYBWC.EXE (playbwc), PLAYMUS1.EXE (sngply10), PPIANO.EXE (ppiano), SBPLAY.EXE (sbply257), SOUND.EXE (soundfx4), SYSCHK.EXE (syschk45), SYSID.EXE (sysid602), TURKISH.COM (turkish), VATDEMO.EXE (vat061)
+- **Nothing seen:** 28STD.COM (fontpack), A20ON.COM (a20off), AB.EXE (ab111), BALLS1.EXE (vballs11), BITFONT.EXE (bitfont2), CE.EXE (2l8ce115), D10CTL.EXE (d10ctl11), FAKEVGA.COM (fakevga), HWINFO.EXE (hwinf470), IFS.EXE (ifs15), JINGLE.EXE (jingle), MENUMOUS.COM (menumous), PROMOD.EXE (promod11), SPRAY.COM (spray), STICKS.EXE (vgakit52), TSTDRV.COM (horndrv1), TSTDRV.COM (horndrv2), VGREET.EXE (vgreet), VM.EXE (vm110), WMTMC.COM (wmtmc105)
+- **Stopped by an error:** ASTRA.EXE (astra), COMPTEST.EXE (ctest260), CPUTEST.EXE (cputest), DEMM.EXE (demm), FMPLAY.EXE (fmplay), NUSOUND.COM (nusnd102), QV.EXE (qvpro248), QV.EXE (qvpro249), QV.EXE (qvpro250), QV.EXE (qvpro253), VCPIMAP.EXE (vcpimap), VE.COM (ve33)
+- The rest is in `compat/survey.tsv`.
+
+## Not tried yet
+
+What many people will want, and what each needs. Nobody has run these here: reports are welcome.
+
+| Programs | Kind | Needs |
+|---|---|---|
+| WordPerfect 5.1 | word processor | text screens, its own printer files |
+| WordStar 4 to 7 | word processor | text screens |
+| Microsoft Word 5.5 | word processor | text screens, mouse |
+| Lotus 1-2-3 2.x and 3.x | spreadsheet | text and picture screens, expanded memory; 3.x its own DOS extender |
+| Quattro Pro | spreadsheet | text and picture screens, expanded memory |
+| dBase III Plus, dBase IV | database | text screens |
+| FoxPro 2, Clipper programs | database | text screens, expanded memory or a DOS extender |
+| Norton Commander 5, Volkov Commander | file manager | text screens, starting other programs |
+| XTree Gold | file manager | text screens |
+| PKZIP 2.04g, ARJ, LHA | archivers | nothing special |
+| QBasic, GW-BASIC | programming | text and picture screens, the speaker |
+| Turbo Pascal 5.5 to 7, Turbo C | programming | text screens; its timing fault on quick processors is dealt with |
+| Deluxe Paint II Enhanced | drawing | VGA picture modes, mouse |
+| Autodesk Animator | drawing | 320x200 in 256 colours, mouse |
+| AutoCAD R10 to R12 | drawing | a maths processor, a DOS extender |
+| Sequencer Plus (Voyetra) | MIDI sequencer | the MPU-401 |
+| Texture, early Cakewalk (to 3.0) | MIDI sequencer | the MPU-401's intelligent mode |
+| Band-in-a-Box | accompaniment | General MIDI |
+| Ballade, Musicator | MIDI notation | the MPU-401 |
+| Wolfenstein 3-D, Commander Keen | games | VGA and EGA with smooth scrolling, FM and speaker sound |
+| Duke Nukem 3D, Quake | games | a DOS extender, VESA, a quick processor |
+| Monkey Island, Day of the Tentacle | games | 320x200, FM and MIDI music, mouse |
+| King's Quest, Space Quest (Sierra) | games | EGA and VGA, FM and MIDI music |
+| Prince of Persia, Lemmings | games | VGA, the speaker or FM |
+| SimCity 2000, Civilization, X-COM | games | a DOS extender or expanded memory, mouse |
+| Warcraft II, Command & Conquer | games | a DOS extender, 640x480, a CD (not there yet) |
+| Windows 3.1 | system | not expected to start: it wants a real DOS below it |

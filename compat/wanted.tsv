@@ -1,0 +1,28 @@
+programs	kind	needs
+WordPerfect 5.1	word processor	text screens, its own printer files
+WordStar 4 to 7	word processor	text screens
+Microsoft Word 5.5	word processor	text screens, mouse
+Lotus 1-2-3 2.x and 3.x	spreadsheet	text and picture screens, expanded memory; 3.x its own DOS extender
+Quattro Pro	spreadsheet	text and picture screens, expanded memory
+dBase III Plus, dBase IV	database	text screens
+FoxPro 2, Clipper programs	database	text screens, expanded memory or a DOS extender
+Norton Commander 5, Volkov Commander	file manager	text screens, starting other programs
+XTree Gold	file manager	text screens
+PKZIP 2.04g, ARJ, LHA	archivers	nothing special
+QBasic, GW-BASIC	programming	text and picture screens, the speaker
+Turbo Pascal 5.5 to 7, Turbo C	programming	text screens; its timing fault on quick processors is dealt with
+Deluxe Paint II Enhanced	drawing	VGA picture modes, mouse
+Autodesk Animator	drawing	320x200 in 256 colours, mouse
+AutoCAD R10 to R12	drawing	a maths processor, a DOS extender
+Sequencer Plus (Voyetra)	MIDI sequencer	the MPU-401
+Texture, early Cakewalk (to 3.0)	MIDI sequencer	the MPU-401's intelligent mode
+Band-in-a-Box	accompaniment	General MIDI
+Ballade, Musicator	MIDI notation	the MPU-401
+Wolfenstein 3-D, Commander Keen	games	VGA and EGA with smooth scrolling, FM and speaker sound
+Duke Nukem 3D, Quake	games	a DOS extender, VESA, a quick processor
+Monkey Island, Day of the Tentacle	games	320x200, FM and MIDI music, mouse
+King's Quest, Space Quest (Sierra)	games	EGA and VGA, FM and MIDI music
+Prince of Persia, Lemmings	games	VGA, the speaker or FM
+SimCity 2000, Civilization, X-COM	games	a DOS extender or expanded memory, mouse
+Warcraft II, Command & Conquer	games	a DOS extender, 640x480, a CD (not there yet)
+Windows 3.1	system	not expected to start: it wants a real DOS below it

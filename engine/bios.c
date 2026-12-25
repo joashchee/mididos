@@ -75,6 +75,8 @@ static void palette(Machine *m, bool bytes, bool lines200) {
     }
     for (; n < 256; n++) dac(m, n, 0, 0, 0);
 }
+#define FONT8 0x9000                       // in the ROM segment, made at the start from the 16 lines
+#define FONT14 0x9800
 static uint8_t glyph(int c, int y, int tall) {
     const uint8_t *f = vgafont16 + (c & 255) * 16;
     return tall == 8 ? f[y * 2] | f[y * 2 + 1] : tall == 14 ? f[y + 1] : f[y];
@@ -114,6 +116,7 @@ static bool set_mode(Machine *m, int mode) {
     memset(b + 0x50, 0, 16); put16(b + 0x60, 0x0D0E); b[0x62] = 0; put16(b + 0x63, 0x3D4);
     b[0x84] = (uint8_t)(m->rows - 1); put16(b + 0x85, (unsigned)m->tall); b[0x87] = 0x60; b[0x88] = 9; b[0x89] = 0x11;
     if (letters) cursor(m);
+    put16(m->mem + 0x43 * 4, m->tall == 8 ? FONT8 : m->tall == 14 ? FONT14 : 0x8000); put16(m->mem + 0x43 * 4 + 2, ROM_SEG);
     m->mouse.minx = m->mouse.miny = 0; m->mouse.maxx = 639; m->mouse.maxy = m->high - 1;
     return true;
 }
@@ -286,7 +289,11 @@ static void video(Machine *m) {
         }
         break;
     case 0x11:
-        if (lo(m, AX) == 0x30) { m->r.seg[ES] = ROM_SEG; set16(m, BP, 0x8000); set16(m, CX, (unsigned)m->tall); setlo(m, DX, (unsigned)m->rows - 1); break; }
+        if (lo(m, AX) == 0x30) {                            // where the letters are: what INT 1Fh and 43h name, or the ROM's of 14, 8 and 16 lines
+            unsigned which = hi(m, BX), v = which == 0 ? 0x1F : 0x43;
+            if (which < 2) { set16(m, BP, get16(m->mem + v * 4)); m->r.seg[ES] = get16(m->mem + v * 4 + 2); }
+            else { m->r.seg[ES] = ROM_SEG; set16(m, BP, which == 2 || which == 5 ? FONT14 : which == 3 ? FONT8 : which == 4 ? FONT8 + 1024 : 0x8000); }
+            set16(m, CX, (unsigned)m->tall); setlo(m, DX, (unsigned)m->rows - 1); break; }
         if (!in_text(m)) break;
         {
             int tall = (lo(m, AX) & 15) == 2 ? 8 : (lo(m, AX) & 15) == 1 ? 14 : 16;
@@ -552,8 +559,9 @@ void bios_start(Machine *m) {
     static const uint8_t bank[] = { 0x50, 0xB8, 0x05, 0x4F, 0xCD, 0x10, 0x58, 0xCB };     // the window function, called far
     memcpy(rom + 0xFE40, bank, sizeof bank);
     memcpy(rom + 0x8000, vgafont16, 4096);
+    for (int c = 0; c < 256; c++) { for (int y = 0; y < 8; y++) rom[FONT8 + c * 8 + y] = glyph(c, y, 8); for (int y = 0; y < 14; y++) rom[FONT14 + c * 14 + y] = glyph(c, y, 14); }
+    put16(m->mem + 0x1F * 4, FONT8 + 1024); put16(m->mem + 0x1F * 4 + 2, ROM_SEG);
     memcpy(rom + 0xFFF5, "12/25/26", 8); rom[0xFFFE] = 0xFC;
-    put16(m->mem + 0x43 * 4, 0x8000); put16(m->mem + 0x43 * 4 + 2, ROM_SEG);
     uint8_t *b = m->mem + 0x400;
     put16(b + 0x08, 0x378); put16(b + 0x10, 0x0022); put16(b + 0x13, 639);
     put16(b + 0x1A, 0x1E); put16(b + 0x1C, 0x1E); put16(b + 0x80, 0x1E); put16(b + 0x82, 0x3E); b[0x96] = 0x10;

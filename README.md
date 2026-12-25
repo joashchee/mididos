@@ -5,13 +5,16 @@ A DOS machine for sound and MIDI. This branch shares no code and no history with
 **Early.** The app has run one music program cleanly on a real device; the rest was tried in the test runner on a Mac.
 
 - A 486 with 16 MB, the VGA's text and picture modes and the CGA's and EGA's before them, VESA 640x400 and 640x480; Sound Blaster 16 (220h, IRQ 7,
-  DMA 1 and 5), OPL3, UltraSound with 1 MB (240h, IRQ 5, DMA 3), PC speaker, MPU-401 in UART mode (330h, IRQ 9) with a
+  DMA 1 and 5), OPL3, UltraSound with 1 MB (240h, IRQ 5, DMA 3), PC speaker, MPU-401 (330h, IRQ 9; UART mode, and
+  the intelligent mode) and the Sound Blaster's own MIDI port, with a
   General MIDI synthesizer behind it (Fluid (R3) GM); in the app, MIDI can go to a connected
   device instead, and connected keyboards play into the program.
-- Its own BIOS, mouse driver, XMS and DOS 5: C: and D: are folders. Nothing outside them can be reached.
+- Its own BIOS, mouse driver, XMS, EMS (8 MB) and DOS 5 with long file names, COMMAND.COM and batch files: C: and D: are folders. Nothing outside them can be reached.
 
-Not there yet: long file names, EMS, files by control block (DOS 1), a command interpreter, recording sound, the MPU-401's intelligent mode,
-the Sound Blaster's own MIDI port.
+Not there yet: files by control block (DOS 1), recording sound, CDs. The MPU-401's intelligent mode has recording,
+but no sequencer that needs it has been tried.
+
+`docs/COMPATIBILITY.md` says which DOS programs were tried, where, and what was not tried (`compat/README.md` has the rules).
 
     scripts/fetch-parts.sh       # the parts, at the hashes in parts/PIN
     make                         # build/host/run, the test runner

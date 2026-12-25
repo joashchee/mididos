@@ -171,9 +171,11 @@ static void out8(void *o, int p, uint8_t v) {
     if (p >= 0xE0 && p <= 0xF9) { for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][1] == p) trap(m, TRAPS[i][0]); return; }
     switch (p) {
     case 0x20: case 0x21: case 0xA0: case 0xA1: i8259_ioport_write(m->pic, (uint32_t)p, v); return;
-    case 0x40: case 0x41: case 0x42: case 0x43: i8254_ioport_write(m->pit, (uint32_t)p, v); return;
+    case 0x42: case 0x43: speaker_timer(m->cone, p, v, micros());        // and on
+        __attribute__((fallthrough));
+    case 0x40: case 0x41: i8254_ioport_write(m->pit, (uint32_t)p, v); return;
     case 0x60: kbd_write_data(m->i8042, (uint32_t)p, v); return;
-    case 0x61: pcspk_ioport_write(m->speaker, v); return;
+    case 0x61: speaker_port(m->cone, v, micros()); pcspk_ioport_write(m->speaker, v); return;
     case 0x64: kbd_write_command(m->i8042, (uint32_t)p, v); return;
     case 0x70: case 0x71: cmos_ioport_write(m->cmos, p, v); return;
     case 0x92: m->port92 = v; return;
@@ -261,6 +263,7 @@ Machine *machine_new(const MachineSetup *setup) {
     m->hdma = i8257_new((char *)m->mem, m->mem_size, 0xC0, 0x88, 0x488, 1);
     m->sb16 = sb16_new(0x220, 7, m->dma, m->hdma, m->pic, set_irq);
     m->speaker = pcspk_init(m->pit);
+    m->cone = speaker_new(MACHINE_RATE);
     m->fm = fm_new();
     m->gus = gus_new(m->dma, m->hdma, 3, gus_irq, m);
     if (setup->synth) m->player = player_new(MACHINE_RATE, setup->bank, setup->voices);
@@ -334,15 +337,7 @@ void machine_audio(Machine *m, int16_t *out, int frames) {
     sb16_audio_callback(m->sb16, (uint8_t *)out, frames * 4);
     fm_add(m->fm, out, frames, MACHINE_RATE);
     gus_add(m->gus, out, frames, micros());
-    if (pcspk_get_active_out(m->speaker) && frames <= 1024) {
-        uint8_t beep[1024];
-        memset(beep, 0x80, sizeof beep);
-        pcspk_callback(m->speaker, beep, frames);
-        for (int i = 0; i < frames * 2; i++) {
-            int v = out[i] + ((beep[i / 2] - 0x80) << 5);
-            out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
-        }
-    }
+    speaker_add(m->cone, out, frames, micros());
     if (m->player) player_add(m->player, out, frames, micros());
 }
 void machine_key(Machine *m, int scancode, bool down) { ps2_put_keycode(m->kbd, down, scancode); }
@@ -373,7 +368,7 @@ void machine_where(Machine *m, char *t, int size) {
 void machine_free(Machine *m) {
     if (!m) return;
     machine_midi_to(m, false, false);                                // nothing goes on sounding on a device
-    ems_free(m->ems); dos_free(m->dos); player_free(m->player); mpu_free(m->mpu); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
+    ems_free(m->ems); dos_free(m->dos); player_free(m->player); mpu_free(m->mpu); speaker_free(m->cone); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
     munmap(m->mem, m->mem_size); munmap(m->vram, m->vram_size); munmap(m->picture, MACHINE_W * MACHINE_H * 4);
     free(m);            // tiny386's devices have no way to be freed: a few kilobytes a run
 }

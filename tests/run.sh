@@ -2,7 +2,7 @@
 # Builds the engine and runs our own DOS test programs in it. Needs nasm.
 set -eu
 cd "$(dirname "$0")/.."
-sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; make -s -j4
+sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; python3 -I scripts/compat-list.py --check; make -s -j4
 sh scripts/licences.sh > build/LICENCES.txt; [ "$(grep -c '^====' build/LICENCES.txt)" -ge 10 ]
 T=build/test; rm -rf $T; mkdir -p $T/c $T/d "$T/c/A long folder name"
 nasm -f bin tests/programs/basics.asm -o $T/c/BASICS.COM
@@ -35,6 +35,9 @@ od -An -v -t d2 $T/midi.raw | awk '{for (i=1;i<=NF;i++) {x=$i<0?-$i:$i; if (x>m)
 [ "$(head -9 $T/midi.txt | tr '\n' ',')" = "C0 00,90 3C 64,F8,90 40 64,F8,F0 7E 7F F7,F1 05,E0 00 40,B0 40 00," ] || { echo "FAIL midi: the messages"; cat $T/midi.txt; exit 1; }
 [ "$(tail -1 $T/midi.txt)" = "BF 78 00" ] || { echo "FAIL midi: notes are left sounding"; exit 1; }
 echo "PASS midi"
+nasm -f bin tests/programs/speaker.asm -o $T/c/SPEAKER.COM; build/host/run -t 10 -w $T/speaker.raw $T/c 'C:\SPEAKER.COM' || { echo "FAIL speaker"; exit 1; }
+python3 -I tests/speaker.py $T/speaker.raw || exit 1
+echo "PASS speaker"
 nasm -f bin tests/programs/midi2.asm -o $T/c/MIDI2.COM
 build/host/run -t 10 -o $T/midi2.txt -i "1.5 F0 7E 01 F7 90 3C 64" -i "3 F0 7E 01 F7 90 3C 64" $T/c 'C:\MIDI2.COM' || { echo "FAIL midi2: check $?"; exit 1; }
 [ "$(grep -v '^B' $T/midi2.txt | tr '\n' ',')" = "C1 05,FA,91 3C 64,91 3C 00,91 40 5A,91 40 00,90 3C 64,C5 07,95 40 41," ] || { echo "FAIL midi2: the messages"; cat $T/midi2.txt; exit 1; }
