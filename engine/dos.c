@@ -25,7 +25,10 @@ typedef struct { int used, fd, device, owner, mode; char host[1024]; } File;
 typedef struct { bool used; char folder[1024], pattern[11], wanted[260], past[260]; int attr, next; unsigned stamp; } Search;      // past: the last one found, by the host's name: files may go meanwhile
 typedef struct { bool used; int fd, device; unsigned stamp; } Block;
 typedef struct Shell Shell;
+typedef struct { char *host; char dos[13]; } Name;
+typedef struct Folder { struct Folder *next; char *path; Name *name; int n; } Folder;      // the 8.3 names given in a folder, sorted by the host's
 struct Dos {
+    Folder *folders;                        // a file keeps its 8.3 name as long as the machine runs
     Shell *shell;                           // our COMMAND.COMs, the running one first (shell.h)
     char root[26][1024]; char cwd[26][128];
     int drive, psp, error, code, code_kind, strategy;
@@ -40,7 +43,8 @@ static unsigned upper(unsigned c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
 static void fail(Machine *m, int e) { m->dos->error = e; set16(m, AX, (unsigned)e); flag(m, CF, true); }
 static int from_errno(void) { return errno == ENOENT ? NO_FILE : errno == ENOTDIR ? NO_PATH : errno == EEXIST ? EXISTS : errno == EMFILE ? NO_HANDLES : DENIED; }
 
-// ---- names. A host name that is not 8.3 gets one, NAME~1, by its place among those like it in its folder.
+// ---- names. A host name that is not 8.3 gets one, NAME~1, by its place among those like it in its folder,
+// and keeps it while the machine runs: another file's going must not hand its name on to the next.
 static bool plain83(const char *s) {
     int n = 0, e = -1;
     if (*s == '.') return false;
@@ -52,17 +56,39 @@ static bool plain83(const char *s) {
     return n > 0;
 }
 static int by_name(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
-typedef struct { char *host; char dos[13]; } Name;
-static int list(const char *folder, Name **out) {           // "." files are left out
+static void unlist(Name *l, int n) { for (int i = 0; i < n; i++) free(l[i].host); free(l); }
+static void remember(Dos *d, Folder *f, const char *folder, const Name *l, int n) {
+    Name *k = NULL; int c = 0;
+    for (int i = 0; i < n; i++) if (l[i].dos[0] && !plain83(l[i].host)) { k = realloc(k, sizeof *k * (size_t)(c + 1)); k[c] = l[i]; k[c++].host = strdup(l[i].host); }
+    if (!f) { if (!c) return; f = calloc(1, sizeof *f); f->path = strdup(folder); f->next = d->folders; d->folders = f; }
+    unlist(f->name, f->n); f->name = k; f->n = c;
+}
+static bool moved(Dos *d, const char *from, const char *to) {      // renames; a folder's files keep their names
+    if (rename(from, to)) return false;
+    size_t n = strlen(from);
+    for (Folder *f = d->folders; f; f = f->next) if (!strncmp(f->path, from, n) && (!f->path[n] || f->path[n] == '/')) {
+        size_t all = strlen(to) + strlen(f->path + n) + 1; char *p = malloc(all); snprintf(p, all, "%s%s", to, f->path + n); free(f->path); f->path = p;
+    }
+    return true;
+}
+static int list(Dos *dos, const char *folder, Name **out) {       // "." files are left out; without a DOS nothing is remembered
     DIR *d = opendir(folder); struct dirent *e; char **v = NULL; int n = 0;
     if (!d) return -1;
     while ((e = readdir(d))) if (e->d_name[0] != '.') { v = realloc(v, sizeof *v * (size_t)(n + 1)); v[n++] = strdup(e->d_name); }
     closedir(d);
     if (n) qsort(v, (size_t)n, sizeof *v, by_name);
     Name *l = calloc((size_t)n + 1, sizeof *l);
+    Folder *was = dos ? dos->folders : NULL; while (was && strcmp(was->path, folder)) was = was->next;
+    for (int i = 0; i < n; i++) { l[i].host = v[i]; if (plain83(v[i])) for (int k = 0; v[i][k]; k++) l[i].dos[k] = (char)upper((unsigned char)v[i][k]); }
+    for (int i = 0, k = 0; was && i < n; i++) {             // both are sorted
+        int c = -1; while (k < was->n && (c = strcmp(was->name[k].host, v[i])) < 0) k++;
+        if (k == was->n) break;
+        if (c || l[i].dos[0]) continue;
+        bool taken = false; for (int j = 0; j < n && !taken; j++) taken = !strcmp(l[j].dos, was->name[k].dos);
+        if (!taken) strcpy(l[i].dos, was->name[k].dos);
+    }
     for (int i = 0; i < n; i++) {
-        l[i].host = v[i];
-        if (plain83(v[i])) { for (int k = 0; v[i][k]; k++) l[i].dos[k] = (char)upper((unsigned char)v[i][k]); continue; }
+        if (l[i].dos[0]) continue;
         char stem[7] = "", ext[4] = ""; int s = 0, x = 0;
         const char *dot = strrchr(v[i], '.');
         for (const char *p = v[i]; *p && p != dot && s < 6; p++) if (isalnum((unsigned char)*p) || *p == '_' || *p == '-') stem[s++] = (char)upper((unsigned char)*p);
@@ -71,21 +97,20 @@ static int list(const char *folder, Name **out) {           // "." files are lef
         for (int k = 1; k < 1000; k++) {
             char t[13]; bool taken = false;
             snprintf(t, sizeof t, "%.*s~%d%s%s", k > 99 ? 4 : k > 9 ? 5 : 6, stem, k, x ? "." : "", ext);
-            for (int j = 0; j < n && !taken; j++) taken = (j < i && !strcmp(l[j].dos, t)) || (j != i && !strcasecmp(v[j], t));
+            for (int j = 0; j < n && !taken; j++) taken = !strcmp(l[j].dos, t);
             if (!taken) { strcpy(l[i].dos, t); break; }
         }
     }
+    if (dos) remember(dos, was, folder, l, n);
     free(v); *out = l;
     return n;
 }
-static void unlist(Name *l, int n);
 void machine_names(const char *folder, void (*each)(void *, const char *, const char *), void *user) {
-    Name *l; int n = list(folder, &l);
+    Name *l; int n = list(NULL, folder, &l);
     if (n < 0) return;
     for (int i = 0; i < n; i++) if (l[i].dos[0]) each(user, l[i].host, l[i].dos);
     unlist(l, n);
 }
-static void unlist(Name *l, int n) { for (int i = 0; i < n; i++) free(l[i].host); free(l); }
 
 // A DOS path as a full one without the drive ("GAME\FILE.TXT"), then as the host's. The last part need not be there.
 static int device(const char *s) {
@@ -128,7 +153,7 @@ static int host(Machine *m, const char *dos, char *out, size_t size, bool *there
     while (*s) {
         char *end = strchr(s, '\\'); Name *l; int n, i;
         if (end) *end = 0;
-        if (!*there || (n = list(out, &l)) < 0) return NO_PATH;
+        if (!*there || (n = list(m->dos, out, &l)) < 0) return NO_PATH;
         for (i = 0; i < n && strcmp(l[i].dos, s); i++) ;
         size_t at_ = strlen(out);
         snprintf(out + at_, size - at_, "/%s", i < n ? l[i].host : s);
@@ -233,7 +258,7 @@ static int first_left(Search *s, const Name *l, int n) {      // where the searc
 }
 static void went_past(Search *s, const Name *l, int i) { s->next = i + 1; if (i >= 2) snprintf(s->past, sizeof s->past, "%s", l[i - 2].host); }
 static int match(Machine *m, Search *s, char *found, struct stat *st) {      // the next one's attributes; -1: no more, -2: the folder is gone
-    Name *l; int n = list(s->folder, &l), i;
+    Name *l; int n = list(m->dos, s->folder, &l), i;
     if (n < 0) { s->used = false; return -2; }
     int drive_root = 0; for (int d = 0; d < 26; d++) drive_root |= !strcmp(s->folder, m->dos->root[d]);
     for (i = first_left(s, l, n); i < n + 2; i++) {         // "." and ".." first, but in a drive's root
@@ -477,6 +502,7 @@ static void directory(Machine *m, int what) {
     if (what == 0x3A) { if (rmdir(h)) fail(m, DENIED); return; }
     int drive; char p[160]; full(m, s, &drive, p, sizeof p); snprintf(m->dos->cwd[drive], sizeof m->dos->cwd[0], "%s", p);
 }
+#include "cp437.h"
 #include "lfn.h"
 #include "fcb.h"
 static void int21(Machine *m) {
@@ -569,7 +595,7 @@ static void int21(Machine *m) {
     case 0x52: m->r.seg[ES] = 0x0060; set16(m, BX, 0x26); break;
     case 0x54: setlo(m, AX, 0); break;
     case 0x56: { bool t2; if ((k = host(m, name_at(m, DS, DX), h, sizeof h, &there)) || (k = host(m, name_at(m, ES, DI), h2, sizeof h2, &t2))) { fail(m, k); break; }
-        if (!there) fail(m, NO_FILE); else if (t2 && strcmp(h, h2)) fail(m, DENIED); else if (rename(h, h2)) fail(m, from_errno()); break; }
+        if (!there) fail(m, NO_FILE); else if (t2 && strcmp(h, h2)) fail(m, DENIED); else if (!moved(d, h, h2)) fail(m, from_errno()); break; }
     case 0x57: if (!(fl = file(m, r16(m, BX)))) { fail(m, BAD_HANDLE); break; } if (!lo(m, AX)) { time_t t = time(NULL); if (!fl->device && !fstat(fl->fd, &st)) t = st.st_mtime; set16(m, CX, dos_time(t)); set16(m, DX, dos_date(t)); }
         else if (!fl->device) { struct tm x = { .tm_sec = (int)(r16(m, CX) & 31) * 2, .tm_min = (int)(r16(m, CX) >> 5 & 63), .tm_hour = (int)(r16(m, CX) >> 11), .tm_mday = (int)(r16(m, DX) & 31), .tm_mon = (int)(r16(m, DX) >> 5 & 15) - 1, .tm_year = (int)(r16(m, DX) >> 9) + 80, .tm_isdst = -1 };
             struct timespec w[2]; w[0].tv_sec = w[1].tv_sec = mktime(&x); w[0].tv_nsec = w[1].tv_nsec = 0; futimens(fl->fd, w); } break;
@@ -620,6 +646,8 @@ Dos *dos_new(Machine *m) {
     make_psp(m, SHELL, SHELL, 0, LOW_END); d->psp = SHELL; d->dta = SHELL * 16 + 0x80;
     return d;
 }
-void dos_free(Dos *d) { if (!d) return; shells_free(d); for (int i = 0; i < FILES; i++) if (d->file[i].used && !d->file[i].device) close(d->file[i].fd);
+void dos_free(Dos *d) { if (!d) return; shells_free(d);
+    while (d->folders) { Folder *f = d->folders; d->folders = f->next; unlist(f->name, f->n); free(f->path); free(f); }
+    for (int i = 0; i < FILES; i++) if (d->file[i].used && !d->file[i].device) close(d->file[i].fd);
     for (int i = 0; i < BLOCKS; i++) if (d->block[i].used && !d->block[i].device) close(d->block[i].fd);
     free(d); }

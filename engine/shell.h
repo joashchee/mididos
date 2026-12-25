@@ -71,7 +71,7 @@ static bool each_file(Machine *m, const char *pattern, bool folders, void (*f)(M
     for (const char *q = pattern; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') b = q + 1;
     snprintf(dir, sizeof dir, "%.*s.", (int)(b - pattern), pattern);
     if (host(m, dir, h, sizeof h, &there) || !there) return false;
-    to11(*b ? b : "*.*", p); int n = list(h, &l); if (n < 0) return false;
+    to11(*b ? b : "*.*", p); int n = list(m->dos, h, &l); if (n < 0) return false;
     for (int i = 0; i < n; i++) { if (!l[i].dos[0] || !fits(p, l[i].dos)) continue; snprintf(full_, sizeof full_, "%s/%s", h, l[i].host); if (!stat(full_, &st) && (S_ISREG(st.st_mode) || (folders && S_ISDIR(st.st_mode)))) f(m, full_, l[i].dos, &st, o); }
     unlist(l, n);
     return true;
@@ -172,7 +172,7 @@ static bool run_line(Machine *m, Shell *s, char *line) {
     if (IS("TYPE")) { FILE *f; int b; if (host(m, rest, h, sizeof h, &there) || !there || !(f = fopen(h, "rb"))) { out_line(m, "File not found"); return false; } for (int i = 0; i < 1 << 20 && (b = fgetc(f)) != EOF && b != 26; i++) put_out(m, 1, b); fclose(f); return false; }
     if (IS("DEL") || IS("ERASE")) { char *w = word(&rest); each_file(m, w, false, del_one, &n); if (!n) out_line(m, "File not found"); return false; }
     if (IS("REN") || IS("RENAME")) { char *a = word(&rest), *b = word(&rest), h2[1200]; bool t2; const char *q = a; for (const char *z = a; *z; z++) if (*z == '\\' || *z == ':') q = z + 1; snprintf(t, sizeof t, "%.*s%s", (int)(q - a), a, b);
-        if (!*b || host(m, a, h, sizeof h, &there) || !there || host(m, t, h2, sizeof h2, &t2) || t2 || rename(h, h2)) out_line(m, "Duplicate file name or file not found"); return false; }
+        if (!*b || host(m, a, h, sizeof h, &there) || !there || host(m, t, h2, sizeof h2, &t2) || t2 || !moved(m->dos, h, h2)) out_line(m, "Duplicate file name or file not found"); return false; }
     if (IS("COPY")) { char *a, *b = (char *)"."; do a = word(&rest); while (*a == '/'); char *w; while (*(w = word(&rest))) if (*w != '/') { b = w; break; } Copy cp = {b, 0}; each_file(m, a, false, copy_one, &cp); snprintf(t, sizeof t, "%9d file(s) copied", cp.n); out_line(m, t); return false; }
 #undef IS
     // a program, or a batch file, which takes this one's place

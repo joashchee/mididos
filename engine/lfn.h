@@ -1,6 +1,8 @@
 // The long file name calls, INT 21h AX=71xxh, as Windows 95 has them: a part of dos.c. Written from the documented calls (Ralf Brown's list).
-// The host's own names are the long ones; an 8.3 name is good everywhere too. A name DOS cannot show (not ASCII) has its 8.3 name only.
-static bool long_ok(const char *s) { for (; *s; s++) if ((uint8_t)*s < ' ' || (uint8_t)*s >= 127 || strchr("\"*/:<>?\\|", *s)) return false; return true; }
+// The host's own names are the long ones; an 8.3 name is good everywhere too. They are given and taken in code page 437;
+// a name with a letter that is not in it has its 8.3 name only.
+static bool long_ok(const char *s) { for (; *s; s++) if ((uint8_t)*s < ' ' || *s == 127 || strchr("\"*/:<>?\\|", *s)) return false; return true; }
+static const char *long_name(const Name *n, char o[260]) { if (!to437(n->host, o, 260) || !long_ok(o)) strcpy(o, n->dos); return o; }
 // a path as given, part by part, to the host's; `there`: the last part is; `dos`, `lng`: the full path in short and in long names, or NULL
 static int lfn_host(Machine *m, const char *s, char *out, size_t size, bool *there, char *dos, char *lng) {
     Dos *d = m->dos; int drive = d->drive; char all[600] = ""; size_t n = 0;
@@ -22,15 +24,15 @@ static int lfn_host(Machine *m, const char *s, char *out, size_t size, bool *the
         if (!strcmp(part, "..")) { if (!*there) return NO_PATH; if (depth) { depth--; out[marks[depth][0]] = 0; if (dos) dos[marks[depth][1]] = 0; if (lng) lng[marks[depth][2]] = 0; } continue; }
         while (k > 1 && part[k - 1] == '.') part[--k] = 0;
         if (!*there || depth == 64) return NO_PATH;
-        Name *l; int c = list(out, &l), i = -1; if (c < 0) return NO_PATH;
-        for (int j = 0; j < c && i < 0; j++) if (!strcasecmp(l[j].host, part)) i = j;
+        Name *l; int c = list(d, out, &l), i = -1; char ln[260], fresh[800]; if (c < 0) return NO_PATH;
+        for (int j = 0; j < c && i < 0; j++) if (same437(long_name(&l[j], ln), part)) i = j;
         for (int j = 0; j < c && i < 0; j++) if (!strcasecmp(l[j].dos, part)) i = j;
         if (i < 0 && (!long_ok(part) || part[0] == '.')) { unlist(l, c); return NO_PATH; }
         marks[depth][0] = strlen(out); marks[depth][1] = dos ? strlen(dos) : 0; marks[depth][2] = lng ? strlen(lng) : 0; depth++;
-        size_t at_ = strlen(out); if (at_ + k + 300 > size) { unlist(l, c); return NO_PATH; }
-        snprintf(out + at_, size - at_, "/%s", i >= 0 ? l[i].host : part);
+        size_t at_ = strlen(out); from437(part, fresh, sizeof fresh); if (at_ + strlen(fresh) + 300 > size) { unlist(l, c); return NO_PATH; }
+        snprintf(out + at_, size - at_, "/%s", i >= 0 ? l[i].host : fresh);
         if (dos) { if (strlen(dos) > 200) { unlist(l, c); return NO_PATH; } sprintf(dos + strlen(dos), "\\%s", i >= 0 ? l[i].dos : ""); }
-        if (lng) { if (strlen(lng) + k > 255) { unlist(l, c); return NO_PATH; } sprintf(lng + strlen(lng), "\\%s", i >= 0 ? (long_ok(l[i].host) ? l[i].host : l[i].dos) : part); }
+        if (lng) { const char *t = i >= 0 ? long_name(&l[i], ln) : part; if (strlen(lng) + strlen(t) > 255) { unlist(l, c); return NO_PATH; } sprintf(lng + strlen(lng), "\\%s", t); }
         *there = i >= 0; unlist(l, c);
     }
     if (dos && !dos[2]) strcat(dos, "\\");
@@ -44,7 +46,7 @@ static bool like(const char *p, const char *s) {            // * and ? in a long
     for (; *p; p++, s++) {
         if (*p == '*') { while (*p == '*') p++; if (!*p) return true; for (; *s; s++) if (like(p, s)) return true; return like(p, s); }
         if (!*s) { while (*p == '*') p++; return !*p || !strcmp(p, ".*"); }
-        if (*p != '?' && upper((unsigned char)*p) != upper((unsigned char)*s)) return false;
+        if (*p != '?' && upper437((uint8_t)*p) != upper437((uint8_t)*s)) return false;
     }
     return !*s;
 }
@@ -52,9 +54,9 @@ static void put_time(uint8_t *p, time_t t, bool dos_kind) {
     if (dos_kind) { put32(p, dos_time(t) | dos_date(t) << 16); put32(p + 4, 0); return; }
     uint64_t v = ((uint64_t)t + 11644473600ull) * 10000000ull; put32(p, (uint32_t)v); put32(p + 4, (uint32_t)(v >> 32));
 }
-static bool long_match(const char *pattern, const Name *n) { return !strcmp(pattern, "*.*") || like(pattern, n->host) || like(pattern, n->dos); }
+static bool long_match(const char *pattern, const Name *n) { char ln[260]; return !strcmp(pattern, "*.*") || like(pattern, long_name(n, ln)) || like(pattern, n->dos); }
 static void long_next(Machine *m, int slot, int none) {
-    Search *s = &m->dos->search[slot]; Name *l; int n = list(s->folder, &l), i; uint8_t *o = m->mem + (m->r.seg[ES] & 0xFFFF) * 16 + r16(m, DI);
+    Search *s = &m->dos->search[slot]; Name *l; int n = list(m->dos, s->folder, &l), i; uint8_t *o = m->mem + (m->r.seg[ES] & 0xFFFF) * 16 + r16(m, DI);
     if (n < 0) { s->used = false; fail(m, NO_PATH); return; }
     bool top = false; for (int d = 0; d < 26; d++) top |= !strcmp(s->folder, m->dos->root[d]);
     for (i = first_left(s, l, n); i < n + 2; i++) {
@@ -67,7 +69,7 @@ static void long_next(Machine *m, int slot, int none) {
         memset(o, 0, 318); put32(o, (uint32_t)attr); bool k = r16(m, SI) == 1;
         put_time(o + 4, st.st_birthtime, k); put_time(o + 12, st.st_atime, k); put_time(o + 20, st.st_mtime, k);
         if (attr != 0x10) { put32(o + 28, (uint32_t)((uint64_t)st.st_size >> 32)); put32(o + 32, (uint32_t)st.st_size); }
-        const char *name = long_ok(f->host) ? f->host : f->dos; snprintf((char *)o + 44, 260, "%s", name);
+        char ln[260]; const char *name = long_name(f, ln); snprintf((char *)o + 44, 260, "%s", name);
         if (strcmp(name, f->dos)) snprintf((char *)o + 304, 14, "%s", f->dos);
         went_past(s, l, i); unlist(l, n); set16(m, CX, 0); return;
     }
@@ -86,7 +88,7 @@ static void lfn_call(Machine *m) {
         if (r16(m, SI) == 1) {
             const char *last = name; for (const char *q = name; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') last = q + 1;
             char dir[300]; snprintf(dir, sizeof dir, "%.*s.", (int)(last - name > 250 ? 250 : last - name), name); Name *l; int n, gone = 0;
-            if ((e = lfn_host(m, dir, h, sizeof h, &there, NULL, NULL)) || !there || (n = list(h, &l)) < 0) { fail(m, NO_PATH); break; }
+            if ((e = lfn_host(m, dir, h, sizeof h, &there, NULL, NULL)) || !there || (n = list(d, h, &l)) < 0) { fail(m, NO_PATH); break; }
             for (int i = 0; i < n; i++) if (l[i].dos[0] && long_match(last, &l[i])) { snprintf(h2, sizeof h2, "%s/%s", h, l[i].host); if (!stat(h2, &st) && S_ISREG(st.st_mode) && !unlink(h2)) gone++; }
             unlist(l, n); if (!gone) fail(m, NO_FILE); break;
         }
@@ -113,7 +115,7 @@ static void lfn_call(Machine *m) {
     case 0x4F: { unsigned s = r16(m, BX) - 0x100; if (s >= SEARCHES || !d->search[s].used) { fail(m, BAD_HANDLE); break; } long_next(m, (int)s, NO_MORE); break; }
     case 0xA1: { unsigned s = r16(m, BX) - 0x100; if (s >= SEARCHES || !d->search[s].used) fail(m, BAD_HANDLE); else d->search[s].used = false; break; }
     case 0x56: if ((e = lfn_host(m, name, h, sizeof h, &there, NULL, NULL)) || (e = lfn_host(m, name_at(m, ES, DI), h2, sizeof h2, &t2, NULL, NULL))) fail(m, e);
-        else if (!there) fail(m, NO_FILE); else if (t2 && strcasecmp(h, h2)) fail(m, DENIED); else if (rename(h, h2)) fail(m, from_errno()); break;
+        else if (!there) fail(m, NO_FILE); else if (t2 && strcasecmp(h, h2)) fail(m, DENIED); else if (!moved(d, h, h2)) fail(m, from_errno()); break;
     case 0x60: if ((e = lfn_host(m, name_at(m, DS, SI), h, sizeof h, &there, a, b))) { fail(m, e); break; }
         if (lo(m, CX) == 1 && !there) { fail(m, NO_FILE); break; } snprintf((char *)at(m, m->r.seg[ES], r16(m, DI)), 261, "%s", lo(m, CX) == 1 ? a : b); break;
     case 0x6C: {

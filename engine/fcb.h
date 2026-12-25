@@ -102,7 +102,7 @@ static void fcb_call(Machine *m, unsigned f) {
             snprintf(h, sizeof h, "%s/%s", s.folder, s.past);
             if (f == 0x13) { if (unlink(h)) bad = true; else some = true; continue; }
             char old[11], new_[11]; to11(name, old); for (int i = 0; i < 11; i++) new_[i] = (char)(b[17 + i] == '?' ? old[i] : (char)upper(b[17 + i]));
-            if (fcb_host(m, b, new_, h2, sizeof h2, &there, NULL) || there || rename(h, h2)) bad = true; else some = true;
+            if (fcb_host(m, b, new_, h2, sizeof h2, &there, NULL) || there || !moved(d, h, h2)) bad = true; else some = true;
         }
         setlo(m, AX, some && !bad ? 0 : 0xFF); break; }
     case 0x14: case 0x15: rec = fcb_place(b); said = fcb_move(m, b, f == 0x15, rec, &n); if (n) fcb_go(b, rec + 1); setlo(m, AX, said); break;
