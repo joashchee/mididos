@@ -24,6 +24,9 @@ echo "PASS long file names"
 nasm -f bin tests/programs/ems.asm -o $T/c/EMS.COM
 build/host/run -t 10 $T/c 'C:\EMS.COM' || { echo "FAIL expanded memory: check $?"; exit 1; }
 echo "PASS expanded memory"
+nasm -f bin tests/programs/crash.asm -o $T/c/CRASH.COM; code=0
+build/host/run -t 10 $T/c 'C:\CRASH.COM' || code=$?; [ $code = 255 ] || { echo "FAIL crash: $code, not 255"; exit 1; }
+echo "PASS a fault ends the machine and not the app"
 mkdir -p $T/fcb/FOLDER; for i in 1 2 3 4 5; do echo $i > $T/fcb/N$i.TMP; done; nasm -f bin tests/programs/fcb.asm -o $T/fcb/FCB.COM
 build/host/run -t 10 -d $T/d $T/fcb 'C:\FCB.COM' 'one.txt d:*.dat' || { echo "FAIL control blocks: check $?"; exit 1; }
 printf 'aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbcccccccc' | cmp -s - $T/fcb/ONE.TXT && [ "$(ls $T/fcb | tr '\n' ' ')" = "FCB.COM FOLDER ONE.TXT " ] || { echo "FAIL control blocks: the files"; ls $T/fcb; exit 1; }

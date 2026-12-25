@@ -1,0 +1,288 @@
+diff -ru a/fpu.c b/fpu.c
+--- a/fpu.c	2026-12-25 13:53:38.339886323 +0800
++++ b/fpu.c	2026-12-25 13:53:38.405759974 +0800
+@@ -1,3 +1,4 @@
++// Changed by MIDIDOS, 2026-12-25 (parts/tiny386.patch): tag words, the limit of FSIN and its like.
+ // incomplete x87 emulation, use at your own risk!
+ // no exception, no tag word, no float80
+ #if defined(USE_AMD64)
+@@ -9,6 +10,7 @@
+ #include <string.h>
+ #include <stdlib.h>
+ #include <assert.h>
++#include "../../../engine/fault.h"
+ 
+ typedef struct {
+ 	uint32_t mant0;
+@@ -149,6 +151,7 @@
+ 
+ 	double st[8];
+ 	F80 rawst[8];
++	u8 full; // registers that hold something, for the tag word
+ 	u8 rawtagr;
+ 	u8 rawtagw;
+ 
+@@ -203,6 +206,7 @@
+ 	unsigned int mask = 1 << idx;
+ 	fpu->st[idx] = val;
+ 	fpu->rawtagw |= mask;
++	fpu->full |= mask;
+ }
+ 
+ static void fppush(FPU *fpu, double val)
+@@ -228,6 +232,7 @@
+ 	}
+ 	fpu->top = (fpu->top - 1) & 7;
+ 	fpu->rawst[fpu->top] = r;
++	fpu->full |= 1 << fpu->top;
+ 	fpu->rawtagr &= ~(1 << fpu->top);
+ 	fpu->rawtagw &= ~(1 << fpu->top);
+ }
+@@ -277,10 +282,34 @@
+ 	fpu->st[jj] = f64;
+ 	fpu->rawtagr = swapbits(fpu->rawtagr, ii, jj);
+ 	fpu->rawtagw = swapbits(fpu->rawtagw, ii, jj);
++	fpu->full = swapbits(fpu->full, ii, jj);
++}
++
++static u16 gettw(FPU *fpu)
++{
++	u16 tw = 0;
++	for (int i = 0; i < 8; i++) {
++		int tag = 3;
++		if (fpu->full & (1 << i)) {
++			double v = (fpu->rawtagr | fpu->rawtagw) & (1 << i) ? fpu->st[i] : fromf80(fpu->rawst[i]);
++			tag = v == 0 ? 1 : isnormal(v) ? 0 : 2;
++		}
++		tw |= tag << (i * 2);
++	}
++	return tw;
++}
++
++static void settw(FPU *fpu, u16 tw)
++{
++	fpu->full = 0;
++	for (int i = 0; i < 8; i++)
++		if ((tw >> (i * 2) & 3) != 3)
++			fpu->full |= 1 << i;
+ }
+ 
+ static void fppop(FPU *fpu)
+ {
++	fpu->full &= ~(1 << fpu->top);
+ 	fpu->top = (fpu->top + 1) & 7;
+ 	// set tw
+ }
+@@ -594,16 +623,20 @@
+ 				if(!cpu_load16(cpu, seg, addr, &(fpu->cw)))
+ 					return false;
+ 				u16 sw;
+-				if(!cpu_load16(cpu, seg, addr + 2, &sw))
++				u16 tw;
++				if(!cpu_load16(cpu, seg, addr + 2, &sw) || !cpu_load16(cpu, seg, addr + 4, &tw))
+ 					return false;
+ 				setsw(fpu, sw);
++				settw(fpu, tw);
+ 			} else {
+ 				if(!cpu_load16(cpu, seg, addr, &(fpu->cw)))
+ 					return false;
+ 				u16 sw;
+-				if(!cpu_load16(cpu, seg, addr + 4, &sw))
++				u16 tw;
++				if(!cpu_load16(cpu, seg, addr + 4, &sw) || !cpu_load16(cpu, seg, addr + 8, &tw))
+ 					return false;
+ 				setsw(fpu, sw);
++				settw(fpu, tw);
+ 			}
+ 			break;
+ 		case 5: // FLDCW
+@@ -617,7 +650,7 @@
+ 				u16 sw = getsw(fpu);
+ 				if(!cpu_store16(cpu, seg, addr + 2, sw))
+ 					return false;
+-				if(!cpu_store16(cpu, seg, addr + 4, 0 /* tw */))
++				if(!cpu_store16(cpu, seg, addr + 4, gettw(fpu)))
+ 					return false;
+ 			} else {
+ 				if(!cpu_store32(cpu, seg, addr, fpu->cw))
+@@ -625,7 +658,7 @@
+ 				u16 sw = getsw(fpu);
+ 				if(!cpu_store32(cpu, seg, addr + 4, sw))
+ 					return false;
+-				if(!cpu_store32(cpu, seg, addr + 8, 0 /* tw */))
++				if(!cpu_store32(cpu, seg, addr + 8, 0xffff0000 | gettw(fpu)))
+ 					return false;
+ 			}
+ 			break;
+@@ -740,17 +773,21 @@
+ 				if (!cpu_load16(cpu, seg, addr, &(fpu->cw)))
+ 					return false;
+ 				u16 sw;
+-				if (!cpu_load16(cpu, seg, addr + 2, &sw))
++				u16 tw;
++				if (!cpu_load16(cpu, seg, addr + 2, &sw) || !cpu_load16(cpu, seg, addr + 4, &tw))
+ 					return false;
+ 				setsw(fpu, sw);
++				settw(fpu, tw);
+ 				start += 14;
+ 			} else {
+ 				if (!cpu_load16(cpu, seg, addr, &(fpu->cw)))
+ 					return false;
+ 				u16 sw;
+-				if (!cpu_load16(cpu, seg, addr + 4, &sw))
++				u16 tw;
++				if (!cpu_load16(cpu, seg, addr + 4, &sw) || !cpu_load16(cpu, seg, addr + 8, &tw))
+ 					return false;
+ 				setsw(fpu, sw);
++				settw(fpu, tw);
+ 				start += 28;
+ 			}
+ 			for (int j = 0; j < 8; j++) {
+@@ -780,7 +817,7 @@
+ 				u16 sw = getsw(fpu);
+ 				if(!cpu_store16(cpu, seg, addr + 2, sw))
+ 					return false;
+-				if(!cpu_store16(cpu, seg, addr + 4, 0 /* tw */))
++				if(!cpu_store16(cpu, seg, addr + 4, gettw(fpu)))
+ 					return false;
+ 				start += 14;
+ 			} else {
+@@ -789,7 +826,7 @@
+ 				u16 sw = getsw(fpu);
+ 				if(!cpu_store32(cpu, seg, addr + 4, sw))
+ 					return false;
+-				if(!cpu_store32(cpu, seg, addr + 8, 0 /* tw */))
++				if(!cpu_store32(cpu, seg, addr + 8, 0xffff0000 | gettw(fpu)))
+ 					return false;
+ 				start += 28;
+ 			}
+@@ -811,6 +848,7 @@
+ 			}
+ 			fpu->sw = 0;
+ 			fpu->top = 0;
++			fpu->full = 0;
+ 			fpu->cw = 0x37f;
+ 			break;
+ 		}
+@@ -1050,6 +1088,7 @@
+ 				fppop(fpu);
+ 				break;
+ 			case 2: // FPTAN
++				if (fabs(temp) >= 0x1p63) { fpu->sw |= C2; break; }
+ 				fpset(fpu, 0, tan(temp));
+ 				fppush(fpu, 1.0);
+ 				fpu->sw &= ~C2;
+@@ -1109,6 +1148,7 @@
+ 				break;
+ 			case 3: { // FSINCOS
+ 				double s, c;
++				if (fabs(temp) >= 0x1p63) { fpu->sw |= C2; break; }
+ #ifdef _GNU_SOURCE
+ 				sincos(temp, &s, &c);
+ #else
+@@ -1130,10 +1170,12 @@
+ 				      temp * pow(2.0, trunc(fpget(fpu, 1))));
+ 				break;
+ 			case 6: // FSIN
++				if (fabs(temp) >= 0x1p63) { fpu->sw |= C2; break; }
+ 				fpset(fpu, 0, sin(temp));
+ 				fpu->sw &= ~C2;
+ 				break;
+ 			case 7: // FCOS
++				if (fabs(temp) >= 0x1p63) { fpu->sw |= C2; break; }
+ 				fpset(fpu, 0, cos(temp));
+ 				fpu->sw &= ~C2;
+ 				break;
+@@ -1190,6 +1232,7 @@
+ 			case 3: // FNINIT
+ 				fpu->sw = 0;
+ 				fpu->top = 0;
++				fpu->full = 0;
+ 				fpu->cw = 0x37f;
+ 				break;
+ 			case 6:
+@@ -1221,7 +1264,7 @@
+ 		double temp;
+ 		switch (group) {
+ 		case 0: // FFREE
+-			// tw
++			fpu->full &= ~(1 << ((fpu->top + i) & 7));
+ 			break;
+ 		case 1: // FXCH
+ 			fpxch(fpu, i, 0);
+@@ -1272,7 +1315,7 @@
+ 	case 7:
+ 		switch (group) {
+ 		case 0: // FFREEP
+-			// tw
++			fpu->full &= ~(1 << ((fpu->top + i) & 7));
+ 			fppop(fpu);
+ 			break;
+ 		case 1: { // FXCH
+diff -ru a/i386.c b/i386.c
+--- a/i386.c	2026-12-25 13:53:38.343494801 +0800
++++ b/i386.c	2026-12-25 13:53:38.404470384 +0800
+@@ -1,8 +1,9 @@
+-// Changed by MIDIDOS, 2026-12-25 (scripts/patch-parts.sh): it stops for the trap flag as for an interrupt.
++// Changed by MIDIDOS, 2026-12-25 (scripts/patch-parts.sh): it stops for the trap flag as for an interrupt; parts/tiny386.patch.
+ #include "i386.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <assert.h>
++#include "../../../engine/fault.h"
+ #include <unistd.h>
+ #include <string.h>
+ 
+@@ -208,9 +209,8 @@
+ 
+ void cpu_abort(CPUI386 *cpu, int code)
+ {
+-	dolog("abort: %d %x cycle %ld\n", code, code, cpu->cycle);
+-	cpu_debug(cpu);
+-	abort();
++	(void) cpu;
++	machine_fault(code);
+ }
+ 
+ static uword sext8(u8 a)
+@@ -3659,7 +3659,7 @@
+ 		}
+ 	} else {
+ 		/* code */
+-		if (!wr && ((w2 >> 9) & 0x1) == 0) {
++		if (wr || ((w2 >> 9) & 0x1) == 0) {
+ 			*zf = 0;
+ 			return true;
+ 		}
+diff -ru a/i386ins.def b/i386ins.def
+--- a/i386ins.def	2026-12-25 13:53:38.352427558 +0800
++++ b/i386ins.def	2026-12-25 13:53:38.404746927 +0800
+@@ -416,7 +416,7 @@
+ I2(C(0xc0), EbGb,    3, XADDb)
+ I2(C(0xc1), EvGv,    3, XADD)
+ I2(C(0xc8, 0xc9, 0xca, 0xcb, 0xcc, 0xcd, 0xce, 0xcf), PlusRegv, _, BSWAP)
+-I2(C(0x09), _,       0, WBINVD)
++I2(C(0x08, 0x09), _, 0, WBINVD) // and INVD
+ #endif
+ #ifdef IG7
+ IG7(C(0x07), Ms,     0, INVLPG)
+diff -ru a/i8259.c b/i8259.c
+--- a/i8259.c	2026-12-25 13:53:38.340893662 +0800
++++ b/i8259.c	2026-12-25 13:53:38.405048262 +0800
+@@ -21,6 +21,7 @@
+  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+  * THE SOFTWARE.
+  */
++#include "../../../engine/fault.h"
+ #include <stdio.h>
+ #include <stdint.h>
+ #include <stdlib.h>
+@@ -194,7 +195,7 @@
+ 
+ static void hw_error(const char *msg)
+ {
+-	abort();
++	machine_fault(8259);
+ }
+ 
+ static void pic_ioport_write(void *opaque, uint32_t addr, uint32_t val)

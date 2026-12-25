@@ -1,5 +1,6 @@
 #include "inside.h"
 #include <stdarg.h>
+#include <setjmp.h>
 #include <sys/mman.h>
 #include <time.h>
 
@@ -50,6 +51,10 @@ void say(Machine *m, const char *format, ...) {
     va_start(a, format); vsnprintf(line, sizeof line, format, a); va_end(a);
     m->setup.text(m->setup.user, line);
 }
+
+// tiny386 gave up (fault.h): out of it, back to machine_run, and the program is over. Nothing there holds a lock or memory by then.
+static _Thread_local jmp_buf *way_out; static _Thread_local int gave_up;
+_Noreturn void machine_fault(int code) { gave_up = code; if (way_out) longjmp(*way_out, 1); fprintf(stderr, "machine_fault %d\n", code); abort(); }
 
 static void raise_irq(void *cpu, PicState2 *pic) { (void)pic; cpui386_raise_irq(cpu); }
 static int read_irq(void *o) { Machine *m = o; int n = i8259_read_irq(m->pic); m->counts.interrupts++; if (n == 9) m->key_held = false; return n; }
@@ -299,7 +304,16 @@ Machine *machine_new(const MachineSetup *setup) {
     return m;
 }
 bool machine_start(Machine *m, const char *program, const char *arguments) { m->ended = false; return dos_start(m, program, arguments); }
+static bool run(Machine *m);
+bool machine_crashed(const Machine *m) { return m->crashed; }
 bool machine_run(Machine *m) {
+    jmp_buf here;
+    if (m->crashed) return false;
+    if (setjmp(here)) { way_out = NULL; m->ended = m->crashed = true; m->exit_code = 255; say(m, "the processor could not go on (%d)", gave_up); return false; }
+    way_out = &here; bool on = run(m); way_out = NULL;
+    return on;
+}
+static bool run(Machine *m) {
     resting = m;
     i8254_update_irq(m->pit);
     cmos_update_irq(m->cmos);

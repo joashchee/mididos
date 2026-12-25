@@ -19,6 +19,7 @@ but no sequencer that needs it has been tried.
     scripts/fetch-parts.sh       # the parts, at the hashes in parts/PIN
     make                         # build/host/run, the test runner
     tests/run.sh                 # needs nasm
+    tests/x86val.sh              # the x86 Validation Suite, fetched: 34 groups of processor tests
     build/host/run -d DATA_FOLDER FOLDER 'C:\PROGRAM.EXE'
     scripts/build-app.sh check   # compiles the app for iPhone and iPad; without `check` it makes the Xcode project (XcodeGen)
 

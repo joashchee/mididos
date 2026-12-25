@@ -31,6 +31,7 @@ typedef struct { long long instructions, halted_us, waited_us; long waits, inter
 Machine *machine_new(const MachineSetup *setup);
 bool machine_start(Machine *m, const char *program, const char *arguments);   // a DOS path, as C:\GAME\GAME.EXE
 bool machine_run(Machine *m);                       // a short slice; false when the program has ended
+bool machine_crashed(const Machine *m);             // it ended by a fault no computer could go on from
 int  machine_exit_code(const Machine *m);
 MachineCounts machine_counts(Machine *m);           // the same thread as machine_run
 void machine_audio(Machine *m, int16_t *stereo, int frames);    // any one thread; adds up to 512 frames a call

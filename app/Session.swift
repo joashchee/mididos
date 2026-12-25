@@ -100,7 +100,7 @@ final class Session: ObservableObject {
                 DispatchQueue.main.async { self.load = "\(percent)%" }
             }
         }
-        let code = machine_exit_code(m)
+        let code = machine_exit_code(m), crashed = machine_crashed(m)
         DispatchQueue.main.async { [self] in
             ear.stop(); if let w = watching { NotificationCenter.default.removeObserver(w); watching = nil }
             engine?.stop(); engine = nil; midi?.wire.onInput(nil); gate.withLock { playing = false }; machine_free(m); machine = nil; running = false
@@ -108,6 +108,7 @@ final class Session: ObservableObject {
 let r = report?.end(code: code, stopped: stopped, sound: sound.pointee); lastRun = r?.line ?? "No report could be written."
             if let r, let (p, o) = current { device?.learn(from: r, program: p, options: o) }
             lastReport = report?.file; report = nil
+            if crashed { problem = "\(current?.0.name ?? "The program") did something the computer in MIDIDOS cannot go on from, and was ended. What it had saved is there." }
         }
     }
     private func cpu() -> Double { var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
