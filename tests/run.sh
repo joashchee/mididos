@@ -115,4 +115,7 @@ if command -v swiftc >/dev/null 2>&1; then
 	echo "PASS archives onto C: ($(grep -c PASS $T/unpacked.log) checks)"
 	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library app/MIDIWire.swift tests/midi_wire_test.swift -o $T/wire-test
 	within 60 $T/wire-test || exit 1
+	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library app/HardKeys.swift app/SoundBreak.swift tests/keys_test.swift -o $T/keys-test
+	within 60 $T/keys-test > $T/keys.log || { grep FAIL $T/keys.log; exit 1; }
+	echo "PASS a connected keyboard's keys, and breaks in the sound ($(grep -c PASS $T/keys.log) checks)"
 fi

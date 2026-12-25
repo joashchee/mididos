@@ -1,14 +1,14 @@
 // The view that shows the picture (Display), and fingers on it as the DOS mouse. Direct: the pointer is where the finger is, and the finger is the button. Pad: the picture is a
 // laptop's touch pad: a finger moves the pointer from where it was, a tap is a click, a tap and then a drag holds the button, and two
-// fingers tapping are the right button.
+// fingers tapping are the right button. It also takes a connected keyboard's keys (HardKeys).
 import SwiftUI
 import UIKit
 
 struct TouchSurface: UIViewRepresentable {
-    let pad: Bool
+    let pad: Bool, keys: Bool                            // keys: a connected keyboard is the program's; not while text is typed or a page is open
     let session: Session
-    func makeUIView(context: Context) -> Surface { let v = Surface(); v.isMultipleTouchEnabled = true; v.isExclusiveTouch = false; v.session = session; v.pad = pad; session.display.view = v; return v }
-    func updateUIView(_ v: Surface, context: Context) { if v.pad != pad { v.letGo(); v.pad = pad } }
+    func makeUIView(context: Context) -> Surface { let v = Surface(); v.isMultipleTouchEnabled = true; v.isExclusiveTouch = false; v.session = session; v.pad = pad; v.keys = keys; session.display.view = v; return v }
+    func updateUIView(_ v: Surface, context: Context) { if v.pad != pad { v.letGo(); v.pad = pad }; if v.keys != keys { v.keys = keys } }
 
     final class Surface: UIView {
         weak var session: Session?
@@ -21,7 +21,7 @@ struct TouchSurface: UIViewRepresentable {
         private func share(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x / max(bounds.width, 1), y: p.y / max(bounds.height, 1)) }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-            fingers.formUnion(touches); most = max(most, fingers.count)
+            claim(); fingers.formUnion(touches); most = max(most, fingers.count)
             guard first == nil, let t = touches.first else { return }
             first = t; began = t.timestamp; travelled = 0
             if !pad { session?.mouse(at: share(t.location(in: self)), buttons: 1) }
@@ -50,6 +50,53 @@ struct TouchSurface: UIViewRepresentable {
                 session?.click(most > 1 ? 2 : 1); tapped = most > 1 ? 0 : t.timestamp
             }
             first = nil; most = 0
+        }
+
+        // ---- a connected keyboard
+        var keys = false { didSet { if keys { claim(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.claim() } } else { letGoKeys() } } }      // again when a page has gone
+        private var held: [Int: Int32] = [:], again: Timer?, repeated = 0, front: NSObjectProtocol?
+        override var canBecomeFirstResponder: Bool { true }
+        private func claim() { if keys, window != nil, !isFirstResponder { becomeFirstResponder() } }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let f = front { NotificationCenter.default.removeObserver(f); front = nil }
+            guard window != nil else { letGoKeys(); return }
+            // no key stays down when the app goes to the back: its release is not told then
+            front = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.letGoKeys() }
+            DispatchQueue.main.async { [weak self] in self?.claim() }
+        }
+        override func resignFirstResponder() -> Bool { letGoKeys(); return super.resignFirstResponder() }
+        private func letGoKeys() { again?.invalidate(); again = nil; held.values.forEach { session?.key($0, false) }; held = [:] }
+
+        override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            let rest = presses.filter { p in
+                guard let k = p.key else { return true }
+                let usage = k.keyCode.rawValue
+                if HardKeys.command.contains(usage) { letGoKeys(); return true }           // the system's from here on
+                guard !k.modifierFlags.contains(.command), let code = HardKeys.code(usage) else { return true }
+                if usage == HardKeys.capsLock { session?.tap(code) } else { down(usage, code) }
+                return false
+            }
+            if !rest.isEmpty { super.pressesBegan(rest, with: event) }
+        }
+        override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) { let r = up(presses); if !r.isEmpty { super.pressesEnded(r, with: event) } }
+        override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) { let r = up(presses); if !r.isEmpty { super.pressesCancelled(r, with: event) } }
+        private func down(_ usage: Int, _ code: Int32) {
+            guard held[usage] == nil else { return }
+            held[usage] = code; session?.key(code, true)
+            guard HardKeys.repeats(usage) else { return }
+            again?.invalidate(); repeated = usage                // only the last one repeats, as on a PC
+            let t = Timer(fire: Date() + HardKeys.wait, interval: HardKeys.every, repeats: true) { [weak self] _ in self?.session?.key(code, true) }
+            again = t; RunLoop.main.add(t, forMode: .common)
+        }
+        private func up(_ presses: Set<UIPress>) -> Set<UIPress> {
+            presses.filter { p in
+                guard let usage = p.key?.keyCode.rawValue else { return true }
+                if usage == HardKeys.capsLock { return false }
+                guard let code = held.removeValue(forKey: usage) else { return true }
+                if usage == repeated { again?.invalidate(); again = nil }
+                session?.key(code, false); return false
+            }
         }
     }
 }

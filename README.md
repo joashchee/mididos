@@ -34,6 +34,9 @@ GitHub runs the three tests and compiles the app at each push (`.github/workflow
 The app has a button for the mouse: Direct Touch (the pointer is under the finger) or Touch Pad (a finger moves it, a tap clicks, a tap
 and a drag holds the button, two fingers tapping are the right button).
 
+A connected keyboard's keys go to the program as a PC's, by their place (the American layout), but for those with Command, which stay the system's. The number pad gives arrows until
+Num Lock (Clear) is pressed. While the on-screen keyboard is open, a connected one types text only.
+
 It needs iOS or iPadOS 15. It keeps two drives in the Files app: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them.
 Add DOS Program unpacks an archive of the DOS days into a folder of its own on C: and offers the .EXE, .COM and .BAT files in it for the list: ZIP (stored, shrunk, imploded, deflated), LZH
 (lh0, lh1, lh4 to lh7), ARJ, ARC and ZOO, and programs that unpack themselves and are one of these. Not RAR, not one in several parts or with a password. `engine/unpack.c` is our own;

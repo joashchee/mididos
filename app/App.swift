@@ -194,7 +194,7 @@ struct Playing: View {
     @ViewBuilder private func screen(in area: CGSize, pad: Bool = false) -> some View {
         let size = fitted(area)
         if session.size != nil {
-            TouchSurface(pad: pad, session: session).frame(width: size.width, height: size.height)
+            TouchSurface(pad: pad, keys: !typing && !devices, session: session).frame(width: size.width, height: size.height)
         } else { ProgressView("Starting").frame(width: size.width, height: size.height) }
     }
 

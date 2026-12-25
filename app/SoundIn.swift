@@ -4,6 +4,7 @@ import AVFoundation
 final class SoundIn {
     static var allowed: Bool { AVAudioSession.sharedInstance().recordPermission != .denied }
     private var engine: AVAudioEngine?, wanted = false
+    private(set) var records = false                    // it has begun; a break in the sound does not end it
     private let block = UnsafeMutablePointer<Int16>.allocate(capacity: 4096)
     deinit { block.deallocate() }
 
@@ -19,7 +20,13 @@ final class SoundIn {
         }
     }
     /// When it returns the machine is no longer touched.
-    func stop() { wanted = false; engine?.stop(); engine = nil }
+    func stop() { wanted = false; records = false; engine?.stop(); engine = nil }
+    /// After a break in the sound: a new engine, as the way in may be another.
+    func again(_ machine: OpaquePointer) throws {
+        guard records, engine?.isRunning != true else { return }
+        engine?.stop(); engine = nil; try listen(machine)
+    }
+    func lost() { engine?.stop(); engine = nil }
 
     private func listen(_ machine: OpaquePointer) throws {
         let engine = AVAudioEngine(), format = engine.inputNode.outputFormat(forBus: 0), rate = Int32(format.sampleRate), block = block
@@ -36,6 +43,6 @@ final class SoundIn {
             return noErr
         }
         engine.attach(node); engine.connect(engine.inputNode, to: node, format: format)
-        try engine.start(); self.engine = engine
+        try engine.start(); self.engine = engine; records = true
     }
 }

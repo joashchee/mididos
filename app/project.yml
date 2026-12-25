@@ -5,7 +5,8 @@ targets:
     type: application
     platform: iOS
     sources:
-      - { path: ../app, excludes: ["*.yml"] }
+      - { path: ../app, excludes: ["*.yml", "*.xcprivacy"] }
+      - { path: ../app/PrivacyInfo.xcprivacy, buildPhase: resources }
       - { path: ../engine, excludes: ["cpu.c"] }
       - { path: ../engine/cpu.c, compilerFlags: "-w -include unistd.h -Dusleep=machine_rest" }
       - { path: ../build/parts/tiny386, excludes: ["fast/**", "i386.c", "LICENSE", "*.def", "*.inc"], compilerFlags: "-w" }

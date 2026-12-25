@@ -19,7 +19,7 @@ final class Session: ObservableObject {
     private var machine: OpaquePointer?
     private var engine: AVAudioEngine?
     private let ear = SoundIn()
-    private var calls: Calls?, watching: NSObjectProtocol?
+    private var calls: Calls?, watching: [NSObjectProtocol] = [], breaks = SoundBreak()
     private let gate = NSLock()                 // held for a moment only: the machine's thread takes `waiting` between two slices
     private var waiting: [(OpaquePointer) -> Void] = []
     private var stopping = false
@@ -103,7 +103,7 @@ final class Session: ObservableObject {
         }
         let code = machine_exit_code(m), crashed = machine_crashed(m), divided = machine_divided(m)
         DispatchQueue.main.async { [self] in
-            ear.stop(); if let w = watching { NotificationCenter.default.removeObserver(w); watching = nil }
+            ear.stop(); watchNoMore()
             engine?.stop(); engine = nil; midi?.wire.onInput(nil); gate.withLock { playing = false }; machine_free(m); machine = nil; running = false
             UIApplication.shared.isIdleTimerDisabled = false
 let r = report?.end(code: code, stopped: stopped, sound: sound.pointee); lastRun = r?.line ?? "No report could be written."
@@ -137,22 +137,58 @@ let r = report?.end(code: code, stopped: stopped, sound: sound.pointee); lastRun
         }
         engine.attach(node); engine.connect(node, to: engine.mainMixerNode, format: format)
         try engine.start(); self.engine = engine
+        breaks = SoundBreak()
+        func watch(_ name: Notification.Name, _ object: Any?, _ job: @escaping (Session, Notification) -> Void) {
+            watching.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] n in if let self { job(self, n) } })
+        }
         // the system stops it when the way out changes: headphones, or the first recording
-        watching = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in self?.again() }
+        watch(.AVAudioEngineConfigurationChange, engine) { s, _ in if !s.breaks.held { s.again() } }
+        // and for a call, an alarm, Siri or another app. The program runs on without sound meanwhile, unless the system holds the whole app
+        watch(AVAudioSession.interruptionNotification, s) { s, n in s.interrupted(n) }
+        // the end of a break is not always told: coming to the front is as good
+        watch(UIApplication.didBecomeActiveNotification, nil) { s, _ in s.again() }
+        watch(AVAudioSession.mediaServicesWereResetNotification, s) { s, _ in s.afresh() }
     }
+    private func watchNoMore() { watching.forEach(NotificationCenter.default.removeObserver); watching = [] }
+    private func interrupted(_ n: Notification) {
+        guard let kind = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init) else { return }
+        // told late, when the app wakes: it was held with its sound on. No end follows
+        let slept = (n.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt) == AVAudioSession.InterruptionReason.appWasSuspended.rawValue
+        if kind == .began && !slept { breaks.began() } else { breaks.ended(); again() }
+    }
+    /// Starts the sound where it stands still, the microphone's too when a program records.
     private func again() {
-        guard running, let engine, !engine.isRunning else { return }
-        do { try engine.start() } catch { problem = "The sound stopped: \(error.localizedDescription)" }
+        guard running, let machine, let engine else { return }
+        do {
+            if !engine.isRunning {
+                try AVAudioSession.sharedInstance().setActive(true)
+                sound.pointee.next = -1                          // the break itself is not a gap; the sound thread stands still here
+                try engine.start()
+            }
+            breaks.ended(); try ear.again(machine)
+        } catch {
+            switch breaks.failed(front: UIApplication.shared.applicationState == .active) {
+            case .wait: break
+            case .again: DispatchQueue.main.asyncAfter(deadline: .now() + SoundBreak.pause) { [weak self, weak engine] in if let self, let engine, self.engine === engine { self.again() } }
+            case .tell: problem = "The sound stopped: \(error.localizedDescription)"
+            }
+        }
+    }
+    /// The system's sound service began anew: what was made with the old one is of no use.
+    private func afresh() {
+        guard running, let machine else { return }
+        watchNoMore(); engine?.stop(); engine = nil; ear.lost(); sound.pointee.next = -1
+        do { try startSound(machine); if ear.records { engine?.pause(); try recording(); again() } } catch { problem = "The sound stopped: \(error.localizedDescription)" }
+    }
+    private func recording() throws {
+        let s = AVAudioSession.sharedInstance()
+        try s.setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothA2DP]); try s.setPreferredIOBufferDuration(0.01); try s.setActive(true)
     }
     /// A program begins to record, or has left off. The session goes on being one that records, so that the sound does not break off a second time.
     private func soundIn(_ on: Bool) {
         guard on, running, let machine else { if !on { ear.stop() }; return }
         ear.start(machine, prepare: { [weak self] in
-            let s = AVAudioSession.sharedInstance()
-            if s.category != .playAndRecord {
-                self?.engine?.pause()
-                try s.setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothA2DP]); try s.setPreferredIOBufferDuration(0.01); try s.setActive(true)
-            }
+            if AVAudioSession.sharedInstance().category != .playAndRecord { self?.engine?.pause(); try self?.recording() }
             self?.again()
         }, problem: { [weak self] in self?.again(); self?.problem = $0 })
     }
