@@ -15,6 +15,13 @@ echo "PASS keys"
 nasm -f bin tests/programs/divide.asm -o $T/c/DIVIDE.COM
 build/host/run -t 10 $T/c 'C:\DIVIDE.COM' || { echo "FAIL divide"; exit 1; }
 echo "PASS divide"
+nasm -f bin tests/programs/parent.asm -o $T/c/PARENT.COM
+build/host/run -t 10 $T/c 'C:\PARENT.COM' || { echo "FAIL parent"; exit 1; }
+echo "PASS parent"
+mkdir -p $T/bat; cp tests/batch/*.BAT $T/bat/; printf '\270\007\114\315\041' > $T/bat/CODE.COM          # ends with 7
+build/host/run -t 10 $T/bat 'C:\T.BAT' "one two" >/dev/null 2>&1 || true
+tr -d '\r' < $T/bat/OUT.TXT | cmp -s - tests/batch/EXPECTED.TXT || { echo "FAIL batch"; cat $T/bat/OUT.TXT; exit 1; }
+echo "PASS batch files and COMMAND.COM"
 nasm -f bin tests/programs/midi.asm -o $T/c/MIDI.COM
 build/host/run -t 10 -m own -o $T/midi.txt -w $T/midi.raw $T/c 'C:\MIDI.COM' || { echo "FAIL midi"; exit 1; }
 # the chord is heard and not at full scale
@@ -22,6 +29,10 @@ od -An -v -t d2 $T/midi.raw | awk '{for (i=1;i<=NF;i++) {x=$i<0?-$i:$i; if (x>m)
 [ "$(head -9 $T/midi.txt | tr '\n' ',')" = "C0 00,90 3C 64,F8,90 40 64,F8,F0 7E 7F F7,F1 05,E0 00 40,B0 40 00," ] || { echo "FAIL midi: the messages"; cat $T/midi.txt; exit 1; }
 [ "$(tail -1 $T/midi.txt)" = "BF 78 00" ] || { echo "FAIL midi: notes are left sounding"; exit 1; }
 echo "PASS midi"
+nasm -f bin tests/programs/midi2.asm -o $T/c/MIDI2.COM
+build/host/run -t 10 -o $T/midi2.txt -i "1.5 F0 7E 01 F7 90 3C 64" -i "3 F0 7E 01 F7 90 3C 64" $T/c 'C:\MIDI2.COM' || { echo "FAIL midi2: check $?"; exit 1; }
+[ "$(grep -v '^B' $T/midi2.txt | tr '\n' ',')" = "C1 05,FA,91 3C 64,91 3C 00,91 40 5A,91 40 00,90 3C 64,C5 07,95 40 41," ] || { echo "FAIL midi2: the messages"; cat $T/midi2.txt; exit 1; }
+echo "PASS midi2 (intelligent mode, SysEx in, the Sound Blaster's port)"
 nasm -f bin tests/programs/bench.asm -o $T/BENCH.COM; python3 scripts/bench-com.py $T/BENCH.COM | cmp -s - engine/bench_com.h || { echo "FAIL bench: engine/bench_com.h is not tests/programs/bench.asm's"; exit 1; }
 build/host/run bench $T > $T/bench.txt 2>/dev/null || { echo "FAIL bench"; exit 1; }
 echo "PASS bench ($(cat $T/bench.txt))"

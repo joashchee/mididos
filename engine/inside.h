@@ -17,13 +17,14 @@
 #include "gus.h"
 #include "message.h"
 #include "midi.h"
+#include "mpu.h"
 
 enum { AX, CX, DX, BX, SP, BP, SI, DI };
 enum { ES, CS, SS, DS, FS, GS };
 enum { CF = 1, ZF = 0x40, IF_ = 0x200 };
 // the stubs' OUT: each interrupt we answer has its own port, where no PC device is (tiny386 does not keep IP up to date during one)
 static const uint16_t TRAPS[][2] = { {0x00,0xE0}, {0x06,0xE1}, {0x08,0xE2}, {0x09,0xE3}, {0x10,0xE4}, {0x11,0xE5}, {0x12,0xE6}, {0x13,0xE7}, {0x14,0xE8},
-    {0x15,0xE9}, {0x16,0xEA}, {0x17,0xEB}, {0x1A,0xEC}, {0x20,0xED}, {0x21,0xEE}, {0x27,0xEF}, {0x28,0xF2}, {0x29,0xF3}, {0x2F,0xF4}, {0x33,0xF5},
+    {0x15,0xE9}, {0x16,0xEA}, {0x17,0xEB}, {0x1A,0xEC}, {0x20,0xED}, {0x21,0xEE}, {0x27,0xEF}, {0x28,0xF2}, {0x29,0xF3}, {0x2F,0xF4}, {0x2E,0xF8}, {0x33,0xF5},
     {0x74,0xF6}, {0x100,0xF7} };
 enum { TRAP_COUNT = sizeof TRAPS / sizeof *TRAPS };
 #define ROM_SEG 0xF000
@@ -61,8 +62,9 @@ struct Machine {
     // mouse (INT 33h)
     struct { int x, y, buttons, minx, maxx, miny, maxy, shown; int mx, my, mask, pending; unsigned handler, handler_seg;
              struct { int n, x, y; } press[3], release[3]; } mouse;
-    // MPU-401, UART mode
-    struct { uint8_t in[1024]; unsigned head, tail; bool uart; int ack; } mpu;
+    Mpu *mpu;
+    // the Sound Blaster's MIDI port, in front of tiny386's card: the command being read, its bytes to come, and the UART mode
+    struct { int args; bool byte, uart, input, irq, up; uint8_t in[1024]; unsigned head, tail; } dsp;
     struct { uint32_t at, size; int locks; bool used; } xms[64];
     Dos *dos;
 };

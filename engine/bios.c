@@ -271,7 +271,14 @@ static void video(Machine *m) {
             else { vga(m, 0x3C0, lo(m, AX) ? 0x11 : (int)lo(m, BX) & 31); vga(m, 0x3C0, (int)hi(m, BX)); }
             vga(m, 0x3C0, 0x20); break;
         case 0x02: { const uint8_t *p = at(m, m->r.seg[ES], r16(m, DX)); vga_ioport_read(m->vga, 0x3DA);
-            for (int i = 0; i < 17; i++) { vga(m, 0x3C0, i); vga(m, 0x3C0, p[i]); } vga(m, 0x3C0, 0x20); break; }
+            for (int i = 0; i < 17; i++) { vga(m, 0x3C0, i == 16 ? 0x11 : i); vga(m, 0x3C0, p[i]); } vga(m, 0x3C0, 0x20); break; }
+        case 0x07: case 0x08: case 0x09: {                  // what is set now: one, the border, all and the border
+            uint8_t *p = at(m, m->r.seg[ES], r16(m, DX)); int from = lo(m, AX) == 7 ? (int)lo(m, BX) & 31 : lo(m, AX) == 8 ? 0x11 : 0;
+            for (int i = 0; i < (lo(m, AX) == 9 ? 17 : 1); i++) {
+                vga_ioport_read(m->vga, 0x3DA); vga(m, 0x3C0, i == 16 ? 0x11 : from + i); unsigned v = vga_ioport_read(m->vga, 0x3C1);
+                if (lo(m, AX) == 9) p[i] = (uint8_t)v; else sethi(m, BX, v);
+            }
+            vga_ioport_read(m->vga, 0x3DA); vga(m, 0x3C0, 0x20); break; }
         case 0x10: dac(m, (int)lo(m, BX), (int)hi(m, DX), (int)hi(m, CX), (int)lo(m, CX)); break;
         case 0x12: { const uint8_t *p = at(m, m->r.seg[ES], r16(m, DX)); for (unsigned i = 0; i < r16(m, CX); i++, p += 3) dac(m, (int)(r16(m, BX) + i) & 255, p[0], p[1], p[2]); break; }
         case 0x15: vga(m, 0x3C7, (int)lo(m, BX)); sethi(m, DX, vga_ioport_read(m->vga, 0x3C9)); sethi(m, CX, vga_ioport_read(m->vga, 0x3C9)); setlo(m, CX, vga_ioport_read(m->vga, 0x3C9)); break;
@@ -518,12 +525,14 @@ void bios_start(Machine *m) {
     static const uint8_t irq12[] = { 0x60, 0x1E, 0x06, 0xE6, 0, 0x72, 0x05, 0x2E, 0xFF, 0x1E, MOUSE_TARGET & 255, MOUSE_TARGET >> 8, 0xB0, 0x20, 0xE6, 0xA0, 0xE6, 0x20, 0x07, 0x1F, 0x61, 0xCF };
     static const uint8_t divide[] = { 0xE6, 0, 0x72, 0x01, 0xCF, 0x2E, 0xFF, 0x2E, DIVIDE_TARGET & 255, DIVIDE_TARGET >> 8 };       // out; jc on; iret; on: jmp far [cs:]
     static const uint8_t xms[] = { 0xEB, 0x03, 0x90, 0x90, 0x90, 0xE6, 0xF7, 0xCB };      // as every driver's begins, so that others can hook it
+    static const uint8_t irq9[] = { 0x50, 0xB0, 0x20, 0xE6, 0xA0, 0x58, 0xCD, 0x0A, 0xCF };     // the first PC's IRQ 2: its handlers are at INT 0Ah still
     uint8_t *rom = m->mem + ROM_SEG * 16;
     memcpy(rom + XMS_ENTRY, xms, sizeof xms);
     for (int n = 0; n < 256; n++) {
         uint8_t *s = rom + STUB(n);
         if (n == 0x08) memcpy(s, irq0, sizeof irq0);
         else if (n > 0x08 && n < 0x10) memcpy(s, n == 9 ? irq1 : irq1 + 2, n == 9 ? sizeof irq1 : sizeof irq1 - 2);
+        else if (n == 0x71) memcpy(s, irq9, sizeof irq9);
         else if (n >= 0x70 && n < 0x78) memcpy(s, irq2, sizeof irq2);
         else s[0] = 0xCF;
         for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][0] == n) {

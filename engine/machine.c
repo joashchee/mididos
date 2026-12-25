@@ -55,6 +55,7 @@ static void set_irq(void *pic, int irq, int level) { i8259_set_irq(pic, irq, lev
 static void reset_asked(void *o) { ((Machine *)o)->ended = true; }
 
 // an interrupt stub's OUT: our BIOS or DOS answers, with the caller's registers in m->r
+static int traced(void) { static int t = -1; if (t < 0) t = getenv("MACHINE_TRACE") != NULL; return t; }
 static void trap(Machine *m, int n) {
     m->counts.traps++;
     CPUI386_State before;
@@ -62,12 +63,13 @@ static void trap(Machine *m, int n) {
     before = m->r;
     m->frame = (m->r.seg[SS] & 0xFFFF) * 16 + (m->r.gpr[SP] & 0xFFFF);
     m->wait = false;
-    static int trace = -1; if (trace < 0) trace = getenv("MACHINE_TRACE") != NULL;
+    int trace = traced();
     if (trace && n != 8) fprintf(stderr, "int %02X ax=%04X bx=%04X cx=%04X dx=%04X ds=%04X es=%04X from %04X:%04X ss:sp %04X:%04X\n", n, r16(m, AX), r16(m, BX), r16(m, CX), r16(m, DX),
         m->r.seg[DS], m->r.seg[ES], get16(m->mem + m->frame + 2), get16(m->mem + m->frame), m->r.seg[SS], r16(m, SP));
     if (n == 0x10 || n == 0x21 || n == 0x29) m->drawn_on = true;                       // our own BIOS and DOS draw past the callbacks
     if (n == XMS_CALL) xms_call(m);
     else if (n >= 0x20 && n <= 0x2F && n != 0x2F) dos_call(m, n); else bios_call(m, n);
+    if (trace && n == 0x21 && !m->wait) fprintf(stderr, "    = ax=%04X bx=%04X cx=%04X dx=%04X%s\n", r16(m, AX), r16(m, BX), r16(m, CX), r16(m, DX), get16(m->mem + m->frame + 4) & CF ? " carry" : "");
     if (!m->wait) {
         for (int i = 0; i < 8; i++) if (m->r.gpr[i] != before.gpr[i]) cpui386_set_gpr(m->cpu, i, m->r.gpr[i]);
         for (int i = 0; i < 6; i++) if (i != CS && m->r.seg[i] != before.seg[i]) cpui386_load_seg(m->cpu, i, (int)m->r.seg[i]);
@@ -75,10 +77,39 @@ static void trap(Machine *m, int n) {
     cpu_setflags(m->cpu, m->wait ? CF : 0, m->wait ? 0 : CF);        // carry: the stub rests and asks again
 }
 
-static void mpu_irq(Machine *m) { set_irq(m->pic, 9, m->mpu.uart && m->mpu.head != m->mpu.tail); }
 
 static bool is_gus(int p) { return (p >= 0x240 && p <= 0x24F) || (p >= 0x340 && p <= 0x347); }
 static void gus_irq(void *m, int level) { set_irq(((Machine *)m)->pic, 5, level); }
+
+static void midi_byte(Machine *m, uint8_t v);
+// The Sound Blaster's MIDI port, by its programming guide: 38h sends one byte; 34h to 37h make every byte written MIDI and give what is played, until
+// the card is reset; 30h gives one byte that came, 31h all that come with an interrupt each until it is written again. The rest is the card's own; how many bytes follow a command is known so as not to take data for one.
+static int dsp_args(uint8_t c) {
+    if (c >= 0xB0 && c <= 0xCF) return 3;
+    switch (c) {
+    case 0x10: case 0x40: case 0x38: case 0xE0: case 0xE2: case 0xE4: case 0x04: case 0x0F: return 1;
+    case 0x05: case 0x0E: case 0x14: case 0x16: case 0x17: case 0x24: case 0x41: case 0x42: case 0x48: case 0x74: case 0x75: case 0x76: case 0x77: case 0x80: return 2;
+    }
+    return 0;
+}
+static void dsp_irq(Machine *m, bool up) { up = up && m->dsp.irq && m->dsp.head != m->dsp.tail; if (up != m->dsp.up) { m->dsp.up = up; set_irq(m->pic, 7, up); } }       // as the MPU-401's (mpu.c)
+static bool dsp_midi(Machine *m, uint8_t v) {                // true: it was ours
+    if (m->dsp.uart) { midi_byte(m, v); return true; }
+    if (m->dsp.byte) { m->dsp.byte = false; midi_byte(m, v); return true; }
+    if (m->dsp.args) { m->dsp.args--; return false; }
+    if (v == 0x38) { m->dsp.byte = true; return true; }
+    if (v >= 0x34 && v <= 0x37) { m->dsp.uart = true; m->dsp.irq = v & 1; m->dsp.head = m->dsp.tail; return true; }
+    if (v == 0x30 || v == 0x31) { bool off = v & 1 && m->dsp.input && m->dsp.irq; m->dsp.input = !off; m->dsp.irq = v & 1 && !off; dsp_irq(m, false); return true; }
+    m->dsp.args = dsp_args(v);
+    return false;
+}
+static uint8_t dsp_uart_read(Machine *m, int p) {
+    if (p == 0x22A) { uint8_t b = 0; if (m->dsp.head != m->dsp.tail) b = m->dsp.in[m->dsp.tail++ % sizeof m->dsp.in]; if (m->dsp.input && !m->dsp.irq) m->dsp.input = false; dsp_irq(m, false); return b; }
+    if (p == 0x22E) return m->dsp.head != m->dsp.tail ? 0x80 : 0x00;
+    return 0x00;                                             // 22Ch: it can be written to
+}
+static void mpu_out(void *m, uint8_t b) { midi_byte(m, b); }
+static void mpu_irq(void *m, int level) { set_irq(((Machine *)m)->pic, 9, level); }
 
 // a program's own keyboard handler reads the byte and hands on to the BIOS, which reads the same one
 int read_key_port(Machine *m) {
@@ -117,13 +148,9 @@ static uint8_t in8(void *o, int p) {
     case 0x64: return (uint8_t)kbd_read_status(m->i8042, (uint32_t)p);
     case 0x70: case 0x71: return cmos_ioport_read(m->cmos, p);
     case 0x92: return m->port92;
-    case 0x330:
-        if (m->mpu.ack >= 0) { p = m->mpu.ack; m->mpu.ack = -1; return (uint8_t)p; }
-        if (m->mpu.head == m->mpu.tail) return 0xFF;
-        p = m->mpu.in[m->mpu.tail++ % sizeof m->mpu.in]; mpu_irq(m); return (uint8_t)p;
-    case 0x331: return m->mpu.ack >= 0 || m->mpu.head != m->mpu.tail ? 0x00 : 0x80;
+    case 0x330: case 0x331: { uint8_t b = mpu_read(m->mpu, p - 0x330, micros()); if (traced()) fprintf(stderr, "mpu read %s %02X\n", p & 1 ? "status" : "data", b); return b; }
     case 0x225: return (uint8_t)sb16_mixer_read(m->sb16, (uint32_t)p);
-    case 0x226: case 0x22A: case 0x22C: case 0x22D: case 0x22E: case 0x22F: return (uint8_t)sb16_dsp_read(m->sb16, (uint32_t)p);
+    case 0x226: case 0x22A: case 0x22C: case 0x22D: case 0x22E: case 0x22F: if (p != 0x226 && (m->dsp.uart || (m->dsp.input && p != 0x22C && (!m->dsp.irq || m->dsp.head != m->dsp.tail)))) return dsp_uart_read(m, p); return (uint8_t)sb16_dsp_read(m->sb16, (uint32_t)p);
     case 0x220: case 0x222: case 0x228: case 0x388: case 0x38A: return fm_status(m->fm, micros());
     }
     if (p < 0x08) return (uint8_t)i8257_read_chan(m->dma, (uint32_t)p, 1);
@@ -138,7 +165,7 @@ static uint8_t in8(void *o, int p) {
 static void out8(void *o, int p, uint8_t v) {
     Machine *m = o;
     if (is_gus(p)) { gus_write(m->gus, p, v, micros()); return; }
-    if (p >= 0xE0 && p <= 0xF7) { for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][1] == p) trap(m, TRAPS[i][0]); return; }
+    if (p >= 0xE0 && p <= 0xF8) { for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][1] == p) trap(m, TRAPS[i][0]); return; }
     switch (p) {
     case 0x20: case 0x21: case 0xA0: case 0xA1: i8259_ioport_write(m->pic, (uint32_t)p, v); return;
     case 0x40: case 0x41: case 0x42: case 0x43: i8254_ioport_write(m->pit, (uint32_t)p, v); return;
@@ -147,14 +174,11 @@ static void out8(void *o, int p, uint8_t v) {
     case 0x64: kbd_write_command(m->i8042, (uint32_t)p, v); return;
     case 0x70: case 0x71: cmos_ioport_write(m->cmos, p, v); return;
     case 0x92: m->port92 = v; return;
-    case 0x330: if (m->mpu.uart) midi_byte(m, v); return;
-    case 0x331:
-        if (v == 0xFF) { if (!m->mpu.uart) m->mpu.ack = 0xFE; m->mpu.uart = false; m->mpu.head = m->mpu.tail = 0; }
-        else if (!m->mpu.uart) { m->mpu.ack = 0xFE; if (v == 0x3F) m->mpu.uart = true; }
-        return;
+    case 0x330: case 0x331: if (traced()) fprintf(stderr, "mpu %s %02X\n", p & 1 ? "command" : "data", v); mpu_write(m->mpu, p - 0x330, v, micros()); return;
     case 0x224: sb16_mixer_write_indexb(m->sb16, (uint32_t)p, v); return;
     case 0x225: sb16_mixer_write_datab(m->sb16, (uint32_t)p, v); return;
-    case 0x226: case 0x22C: sb16_dsp_write(m->sb16, (uint32_t)p, v); return;
+    case 0x226: m->dsp.args = 0; m->dsp.byte = m->dsp.uart = m->dsp.input = m->dsp.irq = false; m->dsp.head = m->dsp.tail; sb16_dsp_write(m->sb16, (uint32_t)p, v); return;
+    case 0x22C: if (dsp_midi(m, v)) return; sb16_dsp_write(m->sb16, (uint32_t)p, v); return;
     case 0x220: case 0x221: case 0x222: case 0x223: fm_write(m->fm, p - 0x220, v, micros()); return;
     case 0x228: case 0x229: fm_write(m->fm, p - 0x228, v, micros()); return;
     case 0x388: case 0x389: case 0x38A: case 0x38B: fm_write(m->fm, p - 0x388, v, micros()); return;
@@ -238,7 +262,8 @@ Machine *machine_new(const MachineSetup *setup) {
     m->gus = gus_new(m->dma, m->hdma, 3, gus_irq, m);
     if (setup->synth) m->player = player_new(MACHINE_RATE, setup->bank, setup->voices);
     m->to_synth = m->player != NULL; m->to_out = setup->midi_out && !setup->midi_out_off;
-    m->port92 = 2; m->mpu.ack = -1;
+    m->port92 = 2;
+    m->mpu = mpu_new((MpuWires){mpu_out, mpu_irq, m});
     *cb = (CPU_CB){ .pic = m, .pic_read_irq = read_irq, .io = m, .io_read8 = in8, .io_write8 = out8, .io_read16 = in16,
         .io_write16 = out16, .io_read32 = in32, .io_write32 = out32, .io_read_string = in_many, .io_write_string = out_many,
         .iomem = m, .iomem_read8 = mem_r8, .iomem_write8 = mem_w8, .iomem_read16 = mem_r16, .iomem_write16 = mem_w16,
@@ -255,6 +280,8 @@ bool machine_run(Machine *m) {
     cmos_update_irq(m->cmos);
     kbd_step(m->i8042);
     gus_poll(m->gus, micros());
+    mpu_poll(m->mpu, micros());
+    if (m->dsp.irq) dsp_irq(m, true);
     i8257_dma_run(m->dma);
     i8257_dma_run(m->hdma);
     m->rested = false;
@@ -326,8 +353,8 @@ void machine_mouse(Machine *m, int x, int y, int buttons) { m->mouse.x = x; m->m
 }
 void machine_irq(Machine *m, int irq, int level) { set_irq(m->pic, irq, level); }
 void machine_midi_in(Machine *m, const uint8_t *b, int n) {
-    while (n-- && m->mpu.head - m->mpu.tail < sizeof m->mpu.in) m->mpu.in[m->mpu.head++ % sizeof m->mpu.in] = *b++;
-    mpu_irq(m);
+    if (m->dsp.uart || m->dsp.input) { for (int i = 0; i < n && m->dsp.head - m->dsp.tail < sizeof m->dsp.in; i++) m->dsp.in[m->dsp.head++ % sizeof m->dsp.in] = b[i]; dsp_irq(m, true); return; }
+    mpu_in(m->mpu, b, n, micros());
 }
 void machine_one(Machine *m) { cpui386_step(m->cpu, 1); }
 void machine_where(Machine *m, char *t, int size) {
@@ -338,7 +365,7 @@ void machine_where(Machine *m, char *t, int size) {
 void machine_free(Machine *m) {
     if (!m) return;
     machine_midi_to(m, false, false);                                // nothing goes on sounding on a device
-    dos_free(m->dos); player_free(m->player); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
+    dos_free(m->dos); player_free(m->player); mpu_free(m->mpu); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
     munmap(m->mem, m->mem_size); munmap(m->vram, m->vram_size); munmap(m->picture, MACHINE_W * MACHINE_H * 4);
     free(m);            // tiny386's devices have no way to be freed: a few kilobytes a run
 }

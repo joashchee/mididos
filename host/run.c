@@ -1,7 +1,8 @@
 // Runs one DOS program with no window: for tests and measuring.
 // -l gives the load after so many seconds, as the app shows it: the machine's thread, its pictures taken 60 times a second.
+// -i: MIDI that comes in after so many seconds. The keys may be written with a wait, as 1C,2.5 : half a second or what is said until the next.
 //   run bench FOLDER      how fast this computer is
-//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] [-m SOUNDFONT|own] [-x MIPS] [-o MIDI.txt] [-v VOICES] FOLDER_C PROGRAM [ARGUMENTS]
+//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] [-m SOUNDFONT|own] [-x MIPS] [-o MIDI.txt] [-v VOICES] [-i "SECONDS HEX..."]... FOLDER_C PROGRAM [ARGUMENTS]
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,17 +30,17 @@ static void *audio(void *p) {                               // in real time, as 
 }
 int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "bench")) { Bench b; bool ok = bench_run(argv[2], &b); printf("processor %.0f million instructions a second, synthesizer %.0f times real time\n", b.mips, b.synth); return !ok; }
-    const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; int envs = 4, o; double limit = 60, before = 0.5, from = 0; const char *picture = NULL, *keys = "";
+    const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; const char *come[16]; int comes = 0; int envs = 4, o; double limit = 60, before = 0.5, from = 0; const char *picture = NULL, *keys = "";
     MachineSetup s = { .text = text, .midi_out = midi };
-    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:l:m:x:o:v:")) != -1) switch (o) {
+    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:l:m:x:o:v:i:")) != -1) switch (o) {
         case 't': limit = atof(optarg); break; case 'd': s.drive_d = optarg; break; case 'w': sound = fopen(optarg, "wb"); break;
-        case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; case 'm': s.synth = true; s.bank = strcmp(optarg, "own") ? optarg : NULL; break; case 'o': midi_file = fopen(optarg, "w"); break; case 'v': s.voices = atoi(optarg); break; case 'x': s.mips = atof(optarg); break; case 'l': from = atof(optarg); break; case 's': before = atof(optarg); break; default: return 2; }
+        case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; case 'm': s.synth = true; s.bank = strcmp(optarg, "own") ? optarg : NULL; break; case 'o': midi_file = fopen(optarg, "w"); break; case 'i': if (comes < 16) come[comes++] = optarg; break; case 'v': s.voices = atoi(optarg); break; case 'x': s.mips = atof(optarg); break; case 'l': from = atof(optarg); break; case 's': before = atof(optarg); break; default: return 2; }
     if (argc - optind < 2) { fprintf(stderr, "run: a folder and a program are needed\n"); return 2; }
     s.drive_c = argv[optind]; s.env = env;
     Machine *m = machine_new(&s); pthread_t t;
     if (!machine_start(m, argv[optind + 1], argc - optind > 2 ? argv[optind + 2] : "")) return 3;
     pthread_create(&t, NULL, audio, m);
-    double start = now(), key = start + before; bool more; int held = 0;
+    double start = now(), key = start + before; bool more; int held = 0, with = 0;
     while ((more = machine_run(m)) && now() - start < limit) {
         if (from) {
             static double shown, wall, used; static int pictures; double t = now();
@@ -47,8 +48,23 @@ int main(int argc, char **argv) {
             if (!wall && t - start >= from) { wall = t; used = cpu(); pictures = 0; }
             if (wall && t - wall >= 6) { fprintf(stderr, "load %.0f %%, %d pictures a second\n", (cpu() - used) / (t - wall) * 100, pictures / 6); from = 0; }
         }
-        if (held && now() > key - 0.2) { machine_key(m, held, false); held = 0; }            // a key is down for a fifth of a second
-        else if (*keys && now() > key) { int c = (int)strtol(keys, (char **)&keys, 16); machine_key(m, c, true); held = c; key = now() + 0.4; if (*keys) keys++; }
+        if (held && now() > key - 0.2) {                    // a key is down for a fifth of a second
+            machine_key(m, held, false); if (with) machine_key(m, with, false);
+            held = with = 0;
+        } else if (*keys && now() > key) {
+            int c = (int)strtol(keys, (char **)&keys, 16); machine_key(m, c, true);
+            if (*keys == '+') { with = c; c = (int)strtol(keys + 1, (char **)&keys, 16); machine_key(m, c, true); }         // 1D+1C: Ctrl and Enter
+            held = c; key = now() + 0.4;
+            if (*keys == ',') key = now() + strtod(keys + 1, (char **)&keys);
+            if (*keys) keys++;
+        }
+        for (int i = 0; i < comes; i++) if (come[i]) {
+            char *e; double at = strtod(come[i], &e);
+            if (now() - start < at) continue;
+            uint8_t b[4096]; int n = 0;
+            while (*e && n < 4096) { char *f; long v = strtol(e, &f, 16); if (f == e) break; b[n++] = (uint8_t)v; e = f; }
+            machine_midi_in(m, b, n); come[i] = NULL;
+        }
     }
     running = false; pthread_join(t, NULL);
     if (picture) { int w, h; const uint32_t *p = machine_picture(m, &w, &h); FILE *f = fopen(picture, "wb"); fprintf(f, "P6\n%d %d\n255\n", w, h);

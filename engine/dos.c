@@ -22,7 +22,9 @@ enum { IN = 1, OUT = 2, NUL = 3 };          // devices; 0 is a file
 #define SHELL (FIRST_MCB + 1)
 typedef struct { int used, fd, device, owner, mode; char host[1024]; } File;
 typedef struct { bool used; char folder[1024], pattern[11]; int attr, next, dta; unsigned stamp; } Search;
+typedef struct Shell Shell;
 struct Dos {
+    Shell *shell;                           // our COMMAND.COMs, the running one first (shell.h)
     char root[26][1024]; char cwd[26][128];
     int drive, psp, error, code, code_kind, strategy;
     uint32_t dta;                           // linear
@@ -256,6 +258,7 @@ static void find_first(Machine *m, const char *path) {
     next_match(m, slot, NO_FILE);
 }
 
+static const uint8_t SHELL_COM[8] = { 0xCD, 0x2E, 0x74, 0xFC, 0xB4, 0x4C, 0xCD, 0x21 };      // again: int 2Eh; jz again; mov ah,4Ch; int 21h
 // ---- programs
 static unsigned make_env(Machine *m, const char *const *more, unsigned from, const char *program) {
     char e[4096]; size_t n = 0; unsigned most;
@@ -283,13 +286,20 @@ static void make_psp(Machine *m, unsigned seg, unsigned parent, unsigned env, un
 }
 // loads and enters a program (kind 0), only loads it (1), or an overlay (3)
 static int load(Machine *m, const char *name, int kind, uint8_t *block, const char *const *env, const uint8_t *tail) {
-    Dos *d = m->dos; char h[1200], path[160]; bool there; int e, drive; uint8_t head[28]; struct stat st; unsigned most;
-    if ((e = host(m, name, h, sizeof h, &there))) return e;
-    if (!there) return NO_FILE;
-    int fd = open(h, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-    if (fd < 0) return from_errno();
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); return DENIED; }
-    memset(head, 0, sizeof head); ssize_t got = read(fd, head, sizeof head);
+    Dos *d = m->dos; char h[1200], path[160]; bool there = false; int e, drive, fd = -1; uint8_t head[28]; struct stat st; unsigned most; ssize_t got = 0;
+    const char *last = name; for (const char *q = name; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') last = q + 1;
+    e = host(m, name, h, sizeof h, &there);
+    bool ours = (e || !there) && kind != 3 && !strcasecmp(last, "COMMAND.COM");
+    memset(head, 0, sizeof head); memset(&st, 0, sizeof st);
+    if (ours) { st.st_size = 0x200; name = "C:\\COMMAND.COM"; }        // there wherever it is asked for
+    else {
+        if (e) return e;
+        if (!there) return NO_FILE;
+        fd = open(h, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        if (fd < 0) return from_errno();
+        if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); return DENIED; }
+        got = read(fd, head, sizeof head);
+    }
     bool exe = got >= 24 && ((head[0] == 'M' && head[1] == 'Z') || (head[0] == 'Z' && head[1] == 'M'));
     uint32_t start = exe ? get16(head + 8) * 16u : 0, size = exe ? get16(head + 4) * 512u - (get16(head + 2) ? 512u - get16(head + 2) : 0) : (uint32_t)st.st_size;
     if (exe && size > (uint32_t)st.st_size) size = (uint32_t)st.st_size;
@@ -301,10 +311,10 @@ static int load(Machine *m, const char *name, int kind, uint8_t *block, const ch
         full(m, name, &drive, path + 3, sizeof path - 3); path[0] = (char)('A' + drive); path[1] = ':'; path[2] = '\\';
         unsigned from = block ? get16(block) : 0;
         if (block && !from) from = get16(at(m, (unsigned)d->psp, 0x2C));
-        if (!(envseg = make_env(m, env, from, path))) { close(fd); return NO_MEMORY; }
-        unsigned need = 16 + (size + 15) / 16 + (exe ? get16(head + 10) : 16), want = exe ? 16 + (size + 15) / 16 + get16(head + 12) : 0xFFFF;
+        if (!(envseg = make_env(m, env, from, path))) { if (fd >= 0) close(fd); return NO_MEMORY; }
+        unsigned need = 16 + (size + 15) / 16 + (exe ? get16(head + 10) : 16), want = ours ? 0x100 : exe ? 16 + (size + 15) / 16 + get16(head + 12) : 0xFFFF;
         take(m, 0xFFFF, 8, &most);
-        if (most < need) { put16(mcb(m, envseg - 1) + 1, 0); close(fd); return NO_MEMORY; }
+        if (most < need) { put16(mcb(m, envseg - 1) + 1, 0); if (fd >= 0) close(fd); return NO_MEMORY; }
         if (want > most || want < need) want = most;
         psp = take(m, want, 8, &most); image = base = psp + 16;
         put16(mcb(m, psp - 1) + 1, psp); put16(mcb(m, envseg - 1) + 1, psp);
@@ -316,16 +326,17 @@ static int load(Machine *m, const char *name, int kind, uint8_t *block, const ch
         else if (tail) memcpy(p + 0x80, tail, 128);
     }
     uint32_t lin = image * 16;
-    if (lin + size > 0xA0000 || pread(fd, m->mem + lin, size, start) != (ssize_t)size) { close(fd); return BAD_FORMAT; }
+    if (ours) { memset(m->mem + lin, 0, size); memcpy(m->mem + lin, SHELL_COM, sizeof SHELL_COM); }
+    else if (lin + size > 0xA0000 || pread(fd, m->mem + lin, size, start) != (ssize_t)size) { close(fd); return BAD_FORMAT; }
     if (exe) for (unsigned i = 0, n = get16(head + 6); i < n; i++) {
         uint8_t r[4];
         if (pread(fd, r, 4, get16(head + 24) + i * 4) != 4) break;
         uint32_t a = lin + get16(r + 2) * 16u + get16(r);
         if (a + 2 <= 0xA0000) put16(m->mem + a, get16(m->mem + a) + base);
     }
-    close(fd);
+    if (fd >= 0) close(fd);
     if (kind == 3) return 0;
-    unsigned ss = exe ? image + get16(head + 14) : psp, sp = exe ? get16(head + 16) : 0xFFFE, cs = exe ? image + get16(head + 22) : psp, ip = exe ? get16(head + 20) : 0x100;
+    unsigned ss = exe ? image + get16(head + 14) : psp, sp = exe ? get16(head + 16) : ours ? 0xFFE : 0xFFFE, cs = exe ? image + get16(head + 22) : psp, ip = exe ? get16(head + 20) : 0x100;
     if (!exe) put16(at(m, ss, sp), 0);
     if (kind == 1) { put16(at(m, ss, sp - 2), 0); put16(block + 14, sp - 2); put16(block + 16, ss); put16(block + 18, ip); put16(block + 20, cs); }
     else {
@@ -356,18 +367,18 @@ static void leave(Machine *m, int code, int kind, unsigned keep) {
     memcpy(m->r.gpr, d->parent[d->depth].gpr, sizeof m->r.gpr); memcpy(m->r.seg, d->parent[d->depth].seg, sizeof m->r.seg);
     d->psp = d->parent[d->depth].psp; d->dta = d->parent[d->depth].dta;
     m->frame = (m->r.seg[SS] & 0xFFFF) * 16 + r16(m, SP);
-    flag(m, CF, false);
-    if (!d->depth) { m->exit_code = code; m->ended = true; m->wait = true; }
+    flag(m, CF, false);                                               // and the one that started it goes on
 }
 bool dos_start(Machine *m, const char *program, const char *arguments) {
-    Dos *d = m->dos; uint8_t tail[128] = {0}; const char *c = strrchr(program, '\\');
+    Dos *d = m->dos; uint8_t tail[128] = {0}; const char *c = strrchr(program, '\\'), *asked = program; size_t pl = strlen(program);
     int n = arguments && *arguments ? snprintf((char *)tail + 1, 126, " %s", arguments) : 0;
+    if (pl > 4 && !strcasecmp(program + pl - 4, ".BAT")) { n = snprintf((char *)tail + 1, 126, " /C %s %s", program, arguments ? arguments : ""); program = "C:\\COMMAND.COM"; }
     if (n > 125) n = 125;
     tail[0] = (uint8_t)n; tail[1 + n] = 13;
-    if (program[0] && program[1] == ':') d->drive = (int)upper((unsigned char)program[0]) - 'A';
-    if (d->drive < 0 || d->drive > 25 || !d->root[d->drive][0]) { say(m, "%s: that drive is not there", program); return false; }
+    if (asked[0] && asked[1] == ':') d->drive = (int)upper((unsigned char)asked[0]) - 'A';
+    if (d->drive < 0 || d->drive > 25 || !d->root[d->drive][0]) { say(m, "%s: that drive is not there", asked); return false; }
     d->cwd[d->drive][0] = 0;
-    if (c && c > program + 2) snprintf(d->cwd[d->drive], sizeof d->cwd[0], "%.*s", (int)(c - program - 3), program + 3);
+    if (c && c > asked + 2) snprintf(d->cwd[d->drive], sizeof d->cwd[0], "%.*s", (int)(c - asked - 3), asked + 3);
     cpui386_get_state(m->cpu, &m->r);
     CPUI386_State was = m->r;
     int e = load(m, program, 0, NULL, m->setup.env, tail);
@@ -528,7 +539,7 @@ static void int21(Machine *m) {
         unsigned owner = get16(b + 1); put16(b + 1, 8); join(m);
         if (b[0] == 'M' && want > get16(b + 3)) { uint8_t *c = mcb(m, s + get16(b + 3) + 1u); if (chain_ok(c) && !get16(c + 1)) { b[0] = c[0]; put16(b + 3, get16(b + 3) + get16(c + 3) + 1u); } }
         put16(b + 1, owner); if (want > get16(b + 3)) { set16(m, BX, get16(b + 3)); fail(m, NO_MEMORY); break; } cut(m, s, want); join(m); break; }
-    case 0x4B: k = (int)lo(m, AX); if (k != 0 && k != 1 && k != 3) { fail(m, BAD_FUNCTION); break; } { char p[128]; snprintf(p, sizeof p, "%s", name_at(m, DS, DX)); if ((k = load(m, p, k, at(m, m->r.seg[ES], r16(m, BX)), NULL, NULL))) fail(m, k); } break;
+    case 0x4B: k = (int)lo(m, AX); if (k != 0 && k != 1 && k != 3) { fail(m, BAD_FUNCTION); break; } { char p[128]; snprintf(p, sizeof p, "%s", name_at(m, DS, DX)); if (getenv("MACHINE_TRACE")) { const uint8_t *b_ = at(m, m->r.seg[ES], r16(m, BX)), *t_ = at(m, get16(b_ + 4), get16(b_ + 2)); fprintf(stderr, "starts %s with %.*s\n", p, t_[0], (const char *)t_ + 1); } if ((k = load(m, p, k, at(m, m->r.seg[ES], r16(m, BX)), NULL, NULL))) fail(m, k); } break;
     case 0x4C: leave(m, (int)lo(m, AX), 0, 0); break;
     case 0x4D: set16(m, AX, (unsigned)(d->code | d->code_kind << 8)); d->code = d->code_kind = 0; break;
     case 0x4E: find_first(m, name_at(m, DS, DX)); break;
@@ -561,8 +572,10 @@ static void int21(Machine *m) {
     default: say(m, "DOS call %02Xh is not there", f); setlo(m, AX, 0); if (f >= 0x2F) fail(m, BAD_FUNCTION);
     }
 }
+#include "shell.h"
 void dos_call(Machine *m, int n) {
     switch (n) {
+    case 0x2E: shell_step(m); break;
     case 0x20: leave(m, 0, 0, 0); break;
     case 0x21: int21(m); break;
     case 0x27: leave(m, 0, 3, (r16(m, DX) + 15) / 16); break;
@@ -587,4 +600,4 @@ Dos *dos_new(Machine *m) {
     make_psp(m, SHELL, SHELL, 0, LOW_END); d->psp = SHELL; d->dta = SHELL * 16 + 0x80;
     return d;
 }
-void dos_free(Dos *d) { if (!d) return; for (int i = 0; i < FILES; i++) if (d->file[i].used && !d->file[i].device) close(d->file[i].fd); free(d); }
+void dos_free(Dos *d) { if (!d) return; shells_free(d); for (int i = 0; i < FILES; i++) if (d->file[i].used && !d->file[i].device) close(d->file[i].fd); free(d); }

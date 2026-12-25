@@ -1,0 +1,9 @@
+start one two
+bar %
+there
+not there
+seven
+sub x
+copied
+deeper
+end
