@@ -3,8 +3,6 @@ import AVFoundation
 import SwiftUI
 
 final class Session: ObservableObject {
-    @Published private(set) var programs: [DosFile] = []
-    @Published private(set) var files: [DosFile] = []      // everything else in the folder, to name in a program's options
     @Published private(set) var running = false
     @Published private(set) var size: CGSize?              // the picture's; nil until there is one
     let display = Display()
@@ -12,7 +10,6 @@ final class Session: ObservableObject {
     @Published private(set) var lastRun: String?
     @Published var problem: String?
 
-    private var folder: URL?
     private var machine: OpaquePointer?
     private var engine: AVAudioEngine?
     private let gate = NSLock()                 // held for a moment only: the machine's thread takes `waiting` between two slices
@@ -27,28 +24,15 @@ final class Session: ObservableObject {
     private var report: Report?
     @Published private(set) var lastReport: URL?
 
-    func open(_ url: URL) {
-        folder?.stopAccessingSecurityScopedResource()
-        guard url.startAccessingSecurityScopedResource() else { problem = "This folder cannot be opened."; return }
-        folder = url
-        do {
-            _ = try FileManager.default.contentsOfDirectory(atPath: url.path)
-            let all = DosFile.list(url.path)
-            programs = all.filter { $0.isProgram }; files = all.filter { !$0.isProgram && !$0.isFolder }
-            if programs.isEmpty { problem = "There is no DOS program (.EXE or .COM) in this folder." }
-        } catch { problem = error.localizedDescription }
-    }
-
-    func start(_ file: DosFile) {
-        let program = file.dos, options = Options.of(program)
-        guard !running, let folder else { return }
-        let data = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("DOSDATA")
+    func start(_ p: Program) {
+        guard !running else { return }
+        let program = p.name, options = Options.of(p), data = Library.d
         do { try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true) } catch { problem = error.localizedDescription; return }
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
                    "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\(keyboards.count > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=0"]
-        machine = make(c: folder.path, d: data.path, env: env, mips: options.speed.mips)
-        guard let machine, machine_start(machine, "C:\\\(program)", options.arguments) else {
+        machine = make(c: p.drive, d: data.path, env: env, mips: options.speed.mips)
+        guard let machine, machine_start(machine, p.path, options.arguments) else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
         }
         sound.initialize(to: SoundCounts())

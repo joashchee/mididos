@@ -22,6 +22,8 @@ if [ "${1:-}" = check ]; then
 	echo "compiled and linked for iPhone and iPad: $O/mididos"; exit 0
 fi
 mkdir -p build/ios
+# the .mDOS files that come with the app: MIDIDOS_SHIPPED names a folder with them; none are kept here
+rm -rf build/Shipped; mkdir -p build/Shipped; [ -z "${MIDIDOS_SHIPPED:-}" ] || cp "$MIDIDOS_SHIPPED"/*.mDOS build/Shipped/
 echo "The sound bank, 148 MB: fetched once"; sh scripts/fetch-soundfont.sh
 # the team chosen in Xcode is kept when the project is made again
 P=build/ios/mididos-ios.xcodeproj/project.pbxproj

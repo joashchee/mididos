@@ -23,6 +23,9 @@ MIDI out to other devices.
 The app has a button for the mouse: Direct Touch (the pointer is under the finger) or Touch Pad (a finger moves it, a tap clicks, a tap
 and a drag holds the button, two fingers tapping are the right button).
 
+It keeps two drives in the Files app: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them. A `.mDOS` file installs a program on
+C: when it is opened (`docs/MDOS.md`; `scripts/make-mdos.py` makes one). A folder can also be opened and its programs run from there.
+
 The button beside a program's name opens its options: what DOS gets after the name, and how fast the processor is.
 
 The app writes a report of each run (Files, On My iPhone, MIDIDOS, Reports): the device's model, load, sound and heat, second by second.

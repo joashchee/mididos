@@ -4,52 +4,79 @@ import UniformTypeIdentifiers
 
 @main struct MididosApp: App {
     @StateObject private var session = Session()
-    var body: some Scene { WindowGroup { Root().environmentObject(session).preferredColorScheme(.dark) } }
+    @StateObject private var library = Library()
+    var body: some Scene { WindowGroup { Root().environmentObject(session).environmentObject(library).onOpenURL { library.open($0) }.preferredColorScheme(.dark) } }
 }
 
 struct Root: View {
     @EnvironmentObject var session: Session
+    @EnvironmentObject var library: Library
     @State private var choosing = false
     @State private var notices = false
-    @State private var chosen: DosFile?                 // whose options are open
+    @State private var chosen: Program?                 // whose options are open
+    @State private var leaving: Manifest?               // to be removed, when the person says so
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             if session.running { Playing() } else { chooser }
-            if let problem = session.problem {          // floats over everything until it is acknowledged
+            if let done = library.working {
                 Color.black.opacity(0.6).ignoresSafeArea()
-                VStack(spacing: 16) { Text(problem).multilineTextAlignment(.center); Button("OK") { session.problem = nil }.buttonStyle(.borderedProminent) }
-                    .padding(24).background(Color(red: 0.55, green: 0.1, blue: 0.1)).cornerRadius(12).padding()
+                VStack(spacing: 12) { Text("Installing"); ProgressView(value: done).frame(width: 200) }.padding(24).background(Color(white: 0.15)).cornerRadius(12)
             }
+            if let said = session.problem ?? library.problem { note(said, bad: true) { session.problem = nil; library.problem = nil } }      // over everything until it is acknowledged
+            else if let said = library.done { note(said, bad: false) { library.done = nil } }
         }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
-            switch result { case .success(let url): session.open(url); case .failure(let e): session.problem = e.localizedDescription }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder, .mdos]) { result in
+            switch result { case .success(let url): library.open(url); case .failure(let e): library.problem = e.localizedDescription }
         }
         .sheet(isPresented: $notices) { Notices() }
-        .sheet(item: $chosen) { p in OptionsView(program: p, files: session.files) { session.start(p) } }
+        .sheet(item: $chosen) { p in OptionsView(program: p) { session.start(p) } }
+        .confirmationDialog(leaving.map { "Remove \($0.name)?" } ?? "", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { m in
+            Button("Remove", role: .destructive) { library.remove(m.id) }
+        } message: { _ in Text("What you made with it stays, on D: and in its folder on C:.") }
+        .onChange(of: session.running) { on in if !on { library.refresh() } }
+    }
+    private func note(_ said: String, bad: Bool, _ ok: @escaping () -> Void) -> some View {
+        ZStack {
+            Color.black.opacity(0.6).ignoresSafeArea()
+            VStack(spacing: 16) { Text(said).multilineTextAlignment(.center); Button("OK", action: ok).buttonStyle(.borderedProminent) }
+                .padding(24).background(bad ? Color(red: 0.55, green: 0.1, blue: 0.1) : Color(white: 0.15)).cornerRadius(12).padding()
+        }
     }
     private var chooser: some View {
         NavigationStack {
             List {
-                if session.programs.isEmpty { Text("Choose a folder with DOS programs. It becomes drive C:.") }
-                ForEach(session.programs, id: \.self) { p in
-                    HStack {
-                        Button { session.start(p) } label: {
-                            VStack(alignment: .leading) { Text(p.dos); let s = Options.of(p.dos).summary; if !s.isEmpty { Text(s).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1) } }
-                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                        }
-                        Button { chosen = p } label: { Image(systemName: "slider.horizontal.3").frame(minWidth: 44, minHeight: 32) }.accessibilityLabel("Options for \(p.dos)")
-                    }
-                    .buttonStyle(.borderless)
+                if library.programs.isEmpty && library.loose.isEmpty && library.opened.isEmpty {
+                    Text("Open a .mDOS file to install a program, or a folder with DOS programs to run them from there.")
                 }
+                if !library.programs.isEmpty { Section("Programs") { ForEach(library.programs) { row($0) } } }
+                if !library.loose.isEmpty { Section("Also on C:") { ForEach(library.loose) { row($0) } } }
+                if !library.opened.isEmpty { Section("In the folder you opened") { ForEach(library.opened) { row($0) } } }
                 if let last = session.lastRun { Section("Last run") { Text(last).font(.footnote.monospaced()); if let file = session.lastReport { ShareLink("Share the report", item: file) } } }
+                Section { } footer: { Text("Your drives are in the Files app, under On My \(UIDevice.current.model), MIDIDOS: C: is DOSBOOT, for programs, and D: is DOSDATA, for what you make.") }
             }
+            .refreshable { library.refresh() }
             .navigationTitle("MIDIDOS")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { Button("Open") { choosing = true } }
                 ToolbarItem(placement: .cancellationAction) { Button("Licences") { notices = true } }
             }
         }
+    }
+    private func row(_ p: Program) -> some View {
+        HStack {
+            Button { session.start(p) } label: {
+                VStack(alignment: .leading) {
+                    Text(p.title)
+                    let s = Options.of(p).summary; if !s.isEmpty { Text(s).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            Button { chosen = p } label: { Image(systemName: "slider.horizontal.3").frame(minWidth: 44, minHeight: 32) }.accessibilityLabel("Options for \(p.title)")
+        }
+        .buttonStyle(.borderless)
+        .swipeActions { if let m = library.installed.first(where: { $0.id == p.bundle }) { Button("Remove") { leaving = m }.tint(.red) } }
+        .contextMenu { if let m = library.installed.first(where: { $0.id == p.bundle }) { Text("\(m.name) \(m.version)"); Button("Remove", role: .destructive) { leaving = m } } }
     }
 }
 

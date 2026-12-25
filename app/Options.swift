@@ -26,21 +26,26 @@ enum Speed: String, CaseIterable, Codable {
     }
     var mips: Double { switch self { case .full: return 0; case .fast486: return 50; case .slow486: return 25; case .pc386: return 8; case .pc286: return 2; case .xt: return 0.4 } }
 }
+extension Speed {
+    init(bundle: String?) { self = ["fast486": .fast486, "486": .slow486, "386": .pc386, "286": .pc286, "xt": .xt][bundle ?? ""] ?? .full }
+}
 struct Options: Codable, Equatable {
     var arguments = "", speed = Speed.full
-    static func of(_ program: String) -> Options { UserDefaults.standard.data(forKey: "options." + program).flatMap { try? JSONDecoder().decode(Options.self, from: $0) } ?? Options() }
-    func keep(for program: String) { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: "options." + program) }
+    static func of(_ p: Program) -> Options {
+        UserDefaults.standard.data(forKey: "options." + p.key).flatMap { try? JSONDecoder().decode(Options.self, from: $0) } ?? Options(arguments: p.arguments, speed: p.speed)
+    }
+    func keep(for p: Program) { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: "options." + p.key) }
     var summary: String { [arguments, speed == .full ? "" : speed.name].filter { !$0.isEmpty }.joined(separator: "  \u{00B7}  ") }
 }
 
 struct OptionsView: View {
-    let program: DosFile, files: [DosFile], start: () -> Void
+    let program: Program, files: [DosFile], start: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var options: Options
     private static let most = 120                       // DOS takes 126 after a program's name
-    init(program: DosFile, files: [DosFile], start: @escaping () -> Void) {
-        self.program = program; self.files = files; self.start = start
-        _options = State(initialValue: Options.of(program.dos))
+    init(program: Program, start: @escaping () -> Void) {
+        self.program = program; files = program.others; self.start = start
+        _options = State(initialValue: Options.of(program))
     }
     var body: some View {
         NavigationStack {
@@ -50,7 +55,7 @@ struct OptionsView: View {
                             let good = String(new.filter { $0.isASCII && $0 >= " " }.prefix(Self.most)); if good != new { options.arguments = good }
                         }
                     if !options.arguments.isEmpty { Button("Clear", role: .destructive) { options.arguments = "" } }
-                } header: { Text("Options") } footer: { Text("What you would type after \(program.dos) in DOS.") }
+                } header: { Text("Options") } footer: { Text("What you would type after \(program.name) in DOS.") }
                 Section { Picker("Speed", selection: $options.speed) { ForEach(Speed.allCases, id: \.self) { Text($0.name) } } }
                     footer: { Text("Choose a slower one when a program runs too fast, or keeps the processor busy for nothing.") }
                 if !files.isEmpty {
@@ -63,12 +68,12 @@ struct OptionsView: View {
                     }
                 }
             }
-            .navigationTitle(program.dos).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(program.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Save") { options.keep(for: program.dos); dismiss() }
-                    Button("Run") { options.keep(for: program.dos); dismiss(); start() }.bold()
+                    Button("Save") { options.keep(for: program); dismiss() }
+                    Button("Run") { options.keep(for: program); dismiss(); start() }.bold()
                 }
             }
         }

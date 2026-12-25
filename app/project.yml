@@ -13,6 +13,28 @@ targets:
       - { path: ../build/LICENCES.txt, buildPhase: resources }
       - { path: ../build/BUILD.txt, buildPhase: resources }
       - { path: ../build/soundfont/FluidR3_GM.sf2, buildPhase: resources }
+      - { path: ../build/Shipped, type: folder, buildPhase: resources }
+    info:
+      path: ../build/ios/Info.plist
+      properties:
+        CFBundleDisplayName: MIDIDOS
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.scorelessmusic.mididos.mdos
+            UTTypeDescription: DOS program for MIDIDOS
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: [mdos, mDOS] }
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: DOS program for MIDIDOS
+            LSItemContentTypes: [com.scorelessmusic.mididos.mdos]
+            LSHandlerRank: Owner
+            CFBundleTypeRole: Viewer
     dependencies: [{ sdk: CoreMIDI.framework }]
     settings:
       LIBRARY_SEARCH_PATHS: ["$(PROJECT_DIR)/../rust"]
@@ -30,9 +52,3 @@ targets:
       GCC_OPTIMIZATION_LEVEL: "2"
       HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../../engine", "$(PROJECT_DIR)/../parts/tiny386", "$(PROJECT_DIR)/../parts/tiny386/fast", "$(PROJECT_DIR)/../parts/ymfm/src"]
       GCC_PREPROCESSOR_DEFINITIONS: ["I386_ENABLE_FPU", "I386_ENABLE_MMX", "USE_FAST", "FAST_PD"]
-      GENERATE_INFOPLIST_FILE: YES
-      INFOPLIST_KEY_UILaunchScreen_Generation: YES
-      INFOPLIST_KEY_UIFileSharingEnabled: YES
-      INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
-      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-      INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
