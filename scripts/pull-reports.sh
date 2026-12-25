@@ -15,4 +15,4 @@ fi
 mkdir -p build/reports
 xcrun devicectl device copy from --device "$D" --domain-type appDataContainer --domain-identifier "$ID" --source Documents/Reports --destination build/reports >/dev/null
 N=$(find build/reports -name '*.txt' | sort | tail -1)
-echo "in build/reports; the newest:"; cat "$N"
+echo "$N"; python3 scripts/report-summary.py "$N"
