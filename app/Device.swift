@@ -54,9 +54,8 @@ final class Device: ObservableObject {
     // ---- what a run showed
     struct Advice: Identifiable { let id = UUID(); let text: String, action: String, act: () -> Void }
     func learn(from r: Report.Result, program p: Program, options: Options) {
-        let trouble = r.seconds > 10 && (r.lost > 3 || r.load > 92 && r.rested > 2)
-        if trouble, level == .full { advice = Advice(text: "\(p.title) had trouble keeping up. Light sound takes about half the work.", action: "Use light sound") { self.choice = .light } }
-        else if r.seconds > 10, r.lost == 0, r.load > 80, r.rested <= 2, options.speed == .full {       // it never rests: the speed is wasted
+        if r.finding == .trouble, level == .full { advice = Advice(text: "\(p.title) had trouble keeping up. Light sound takes about half the work.", action: "Use light sound") { self.choice = .light } }
+        else if r.finding == .restless, options.speed == .full {       // it never rests: the speed is wasted
             advice = Advice(text: "\(p.title) never rests, so it keeps the processor busy and uses the battery. A slower speed usually changes nothing you hear.", action: "Use 386 speed") { var o = options; o.speed = .pc386; o.keep(for: p) }
         }
     }

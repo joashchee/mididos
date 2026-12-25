@@ -11,8 +11,8 @@ final class Report {
     private let handle: FileHandle?
     private let began = CACurrentMediaTime()
     private var told: Double, cpu = 0.0, whole = Report.process(), counts = MachineCounts(), sound = SoundCounts(), pictures = 0
-    private var loads: [Int] = [], rests: [Int] = []
-    struct Result { let line: String, seconds: Int, load: Int, rested: Int, lost: Int }       // load and rested: the middle ones; lost: blocks late or skipped
+    private var verdict = Verdict()
+    struct Result { let line: String, finding: Verdict.Finding }
 
     static let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Reports")
 
@@ -73,15 +73,13 @@ final class Report {
         let first = row.map(String.init).joined(separator: "\t"), longest = String(format: "%.2f", a.longest * 1000)
         row = [a.late - sound.late, a.gaps - sound.gaps, ProcessInfo.processInfo.thermalState.rawValue, battery, app, d.batteryState.rawValue, bright]
         write(first + "\t" + longest + "\t" + row.map(String.init).joined(separator: "\t") + "\n")
-        rests.append(share(c.halted_us, counts.halted_us) + share(c.waited_us, counts.waited_us))
-        told = now; cpu = now_cpu; whole = all; counts = c; pictures = p; sound = a; loads.append(load)
+        verdict.add(.init(load: load, rested: share(c.halted_us, counts.halted_us) + share(c.waited_us, counts.waited_us), sound: sounding, lost: a.late - sound.late + a.gaps - sound.gaps))
+        told = now; cpu = now_cpu; whole = all; counts = c; pictures = p; sound = a
         return load
     }
     func end(code: Int32, stopped: Bool, sound s: SoundCounts) -> Result {
-        let sorted = loads.dropFirst(3).sorted(), middle = sorted.isEmpty ? 0 : sorted[sorted.count / 2], high = sorted.last ?? 0
-        let line = "\(Int(CACurrentMediaTime() - began)) s, load \(middle) % (highest \(high) %), sound late \(s.late), gaps \(s.gaps), " + (stopped ? "stopped" : "exit code \(code)")
-        write("end=\(line)\n"); try? handle?.close()
-        let r = rests.dropFirst(3).sorted()
-        return Result(line: line, seconds: loads.count, load: middle, rested: r.isEmpty ? 0 : r[r.count / 2], lost: s.late + s.gaps)
+        let line = "\(Int(CACurrentMediaTime() - began)) s, load \(verdict.load) % (highest \(verdict.highest) %), sound late \(s.late), gaps \(s.gaps), " + (stopped ? "stopped" : "exit code \(code)")
+        write("strained=\(verdict.strained) finding=\(verdict.finding)\nend=\(line)\n"); try? handle?.close()
+        return Result(line: line, finding: verdict.finding)
     }
 }
