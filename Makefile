@@ -1,9 +1,16 @@
 # The engine and its headless runner, for this computer. The iPhone and iPad app builds the same files (app/project.yml).
+# Xcode's own compiler where it is there: the command line tools' clang 16 does not finish fast.c with FAST_PD
+X = /Applications/Xcode.app/Contents/Developer
+ifneq ($(wildcard $X/Toolchains),)
+SDK = -isysroot $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+CC = $X/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang $(SDK)
+CXX = $X/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++ $(SDK)
+endif
 B = build/host
 T = build/parts/tiny386
 Y = build/parts/ymfm/src
 WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-empty-body
-PART = -O2 -w -I$T -I$T/fast -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST
+PART = -O2 -w -I$T -I$T/fast -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST -DFAST_PD
 REST = -include unistd.h -Dusleep=machine_rest
 PARTS = fast/fast fpu i8042 i8254 i8257 i8259 misc pci pcspk sb16 vga vgafont
 OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/bios.o $B/dos.o
