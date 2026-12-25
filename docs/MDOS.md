@@ -16,10 +16,12 @@ A `.mDOS` file is a zip (stored or deflated, no encryption) with `MDOS.JSON` and
 
 `options` and `speed` may be left out. Speeds: `full` (as when left out), `fast486`, `486`, `386`, `286`, `xt`.
 
+The file itself is best named as DOS would, with the program's folder: `PLAYER.mDOS`.
+
 ## What a host does
 
 - **C: is for programs, D: for what the person makes.** A bundle writes only in its own folder on C:. A program that is made for this keeps its
-  files on D:, in a folder of its own name; one that saves beside its EXE goes on working, and its files are kept (below).
+  files on D:, in a folder of its own name, when there is a D: it can write to; one that saves beside its EXE goes on working, and its files are kept (below).
 - **Everything is checked before anything is written:** every name is 8.3 (`A-Z 0-9 _ - ~ ! # $ % & ' ( ) @ ^ { }`), upper case, no DOS device
   (`CON`, `NUL`, `COM1` ...); the zip holds exactly the files listed, and each has its hash; at most 5000 files and 512 MB.
 - **An update replaces the files it lists**, and takes away those the version before listed and it does not, unless they were changed since. A listed
