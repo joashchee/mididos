@@ -50,6 +50,7 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 |---|---|---|---|---|---|
 | **DEBUG** MS-DOS 2.0 | Works | Mac | Showed memory and registers | assembling; stepping through a program | none needed |
 | **Info-ZIP UnZip** 5.40 | Works | Mac | The self-extracting package unpacked itself | unpacking other files | none needed |
+| **JINGLE** 1986 | Partly | Mac | At a limited speed it showed its first scenes in 12 s, with music from the speaker | hearing it; an iPhone or iPad; to its end | speed: a limit of 12 or 1 million instructions a second; it measures the computer: at full speed it ends with "Division by zero", and at 4 million with "Overflow" |
 
 ## A whole archive, each program for six seconds
 
