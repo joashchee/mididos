@@ -2,7 +2,7 @@
 
 A DOS machine for sound and MIDI. This branch shares no code and no history with `main`, which is the version for other computers.
 
-**Early.** It runs in a test runner on a Mac. The app compiles for iPhone and iPad and has not been run on one.
+**Early.** The app has run one music program cleanly on a real device; the rest was tried in the test runner on a Mac.
 
 - A 486 with 16 MB, VGA text and 320x200, VESA 640x400 and 640x480; Sound Blaster 16 (220h, IRQ 7, DMA 1 and 5), OPL3, UltraSound with
   1 MB (240h, IRQ 5, DMA 3), PC speaker, MPU-401 in UART mode (330h, IRQ 9).
