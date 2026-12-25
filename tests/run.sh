@@ -14,7 +14,7 @@ within() {
 	done
 	wait $it
 }
-sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; python3 -I scripts/compat-list.py --check; make -s -j4
+sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; python3 -I scripts/compat-list.py --check; python3 -I scripts/draw-icon.py --check & icon=$!; make -s -j4; wait $icon
 sh scripts/take-shipped.sh; sh scripts/licences.sh > build/LICENCES.txt; [ "$(grep -c '^====' build/LICENCES.txt)" -ge 10 ]
 T=build/test; rm -rf $T; mkdir -p $T/c $T/d "$T/c/A long folder name"
 nasm -f bin tests/programs/basics.asm -o $T/c/BASICS.COM

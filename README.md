@@ -27,6 +27,8 @@ but no sequencer that needs it has been tried.
 
     MIDIDOS_SHIPPED=FOLDER scripts/build-app.sh    # with the DOS programs of shipped/PIN, from that folder: DOSmusic, unpacked to C:\DOSMUSIC at the first start
 
+    scripts/draw-icon.py         # the app's icon, drawn anew after a change to it
+
     scripts/pull-reports.sh      # copies the app's reports from a connected device to build/reports
 
 GitHub runs the three tests and compiles the app at each push (`.github/workflows/test.yml`). `DEVELOPER_DIR` names another Xcode than `/Applications/Xcode.app`.
