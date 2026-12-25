@@ -18,6 +18,9 @@ echo "PASS divide"
 nasm -f bin tests/programs/parent.asm -o $T/c/PARENT.COM
 build/host/run -t 10 $T/c 'C:\PARENT.COM' || { echo "FAIL parent"; exit 1; }
 echo "PASS parent"
+nasm -f bin tests/programs/lfn.asm -o $T/c/LFN.COM; rm -rf "$T/c/A new folder"
+build/host/run -t 10 $T/c 'C:\LFN.COM' || { echo "FAIL long names: check $?"; exit 1; }
+echo "PASS long file names"
 mkdir -p $T/bat; cp tests/batch/*.BAT $T/bat/; printf '\270\007\114\315\041' > $T/bat/CODE.COM          # ends with 7
 build/host/run -t 10 $T/bat 'C:\T.BAT' "one two" >/dev/null 2>&1 || true
 tr -d '\r' < $T/bat/OUT.TXT | cmp -s - tests/batch/EXPECTED.TXT || { echo "FAIL batch"; cat $T/bat/OUT.TXT; exit 1; }

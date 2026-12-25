@@ -49,6 +49,7 @@ struct Machine {
     uint8_t port92;
     uint64_t looked; int looks; bool rested; unsigned reads_3da;        // a program going round while it waits (machine_look)
     MachineCounts counts;
+    int single;
     long done; double owed; uint64_t paced;            // the speed limit's (machine_run)
     uint8_t key_byte; bool key_held;   // what port 60h gives until the next keyboard interrupt
     bool ended; int exit_code;
@@ -83,6 +84,8 @@ static inline void setlo(Machine *m, int i, unsigned v) { m->r.gpr[i] = (m->r.gp
 static inline void sethi(Machine *m, int i, unsigned v) { m->r.gpr[i] = (m->r.gpr[i] & ~0xFF00u) | (v & 0xFF) << 8; }
 static inline void flag(Machine *m, unsigned f, bool on) { uint8_t *p = m->mem + m->frame + 4; put16(p, on ? get16(p) | f : get16(p) & ~f); }
 
+bool cpu_trapping(CPUI386 *cpu);                 // cpu.c
+void cpu_trap_step(CPUI386 *cpu);
 void say(Machine *m, const char *format, ...);
 void machine_look(Machine *m);
 int  read_key_port(Machine *m);

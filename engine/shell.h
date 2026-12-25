@@ -80,7 +80,9 @@ static void dir_one(Machine *m, const char *h, const char *dos, struct stat *st,
     char t[100]; struct tm k; localtime_r(&st->st_mtime, &k); const char *e = strchr(dos, '.'); int n = e ? (int)(e - dos) : (int)strlen(dos);
     if (S_ISDIR(st->st_mode)) snprintf(t, sizeof t, "%-8.*s %-3s  <DIR>       %02d-%02d-%02d %2d:%02d", n, dos, e ? e + 1 : "", k.tm_mon + 1, k.tm_mday, k.tm_year % 100, k.tm_hour, k.tm_min);
     else snprintf(t, sizeof t, "%-8.*s %-3s %12lld  %02d-%02d-%02d %2d:%02d", n, dos, e ? e + 1 : "", (long long)st->st_size, k.tm_mon + 1, k.tm_mday, k.tm_year % 100, k.tm_hour, k.tm_min);
-    out_line(m, t); ++*(int *)o; (void)h;
+    out_text(m, t); const char *l = strrchr(h, '/') + 1;                 // and its long name, when it is another
+    if (strcmp(l, dos)) { out_text(m, "  "); snprintf(t, sizeof t, "%.36s", l); out_text(m, t); }
+    out_line(m, ""); ++*(int *)o;
 }
 static void count_one(Machine *m, const char *h, const char *dos, struct stat *st, void *o) { (void)m; (void)h; (void)dos; (void)st; ++*(int *)o; }
 static void del_one(Machine *m, const char *h, const char *dos, struct stat *st, void *o) { (void)m; (void)dos; (void)st; if (!unlink(h)) ++*(int *)o; }
@@ -136,6 +138,7 @@ static bool run_line(Machine *m, Shell *s, char *line) {
     if (IS("REM")) return false;
     if (IS("ECHO")) { if (!strcasecmp(rest, "OFF")) s->echo = false; else if (!strcasecmp(rest, "ON")) s->echo = true; else if (*p == '.' || *p == ':') out_line(m, p + 1); else out_line(m, *rest ? rest : s->echo ? "ECHO is on" : "ECHO is off"); return false; }
     if (IS("CLS")) { CPUI386_State keep = m->r; set16(m, AX, (unsigned)m->mode); bios_call(m, 0x10); m->r = keep; return false; }
+    if (IS("HELP")) { out_line(m, "Type a program's name to run it. C: holds programs, D: what you make.\r\n\r\nDIR      what is in a folder        CD       go to a folder\r\nTYPE     show a text file           COPY     copy files\r\nDEL      delete files               REN      rename a file\r\nMD, RD   make, remove a folder      CLS      clear the screen\r\nSET      the environment            PATH     where programs are looked for\r\nVER      the version                EXIT     leave\r\n\r\nF3 or the up arrow brings the last line back."); return false; }
     if (IS("VER")) { out_line(m, "MIDIDOS, DOS 5.00"); return false; }
     if (IS("EXIT")) { while (s->batch) batch_end(s); s->once = true; s->prompt = false; return false; }
     if (IS("SHIFT")) { if (s->batch) s->batch->shifted++; return false; }
@@ -202,7 +205,7 @@ static void shell_step(Machine *m) {
         const uint8_t *t = at(m, (unsigned)d->psp, 0x80); char a[130]; int n = t[0] > 126 ? 126 : t[0]; memcpy(a, t + 1, (size_t)n); a[n] = 0;
         s = calloc(1, sizeof *s); s->psp = d->psp; s->under = d->shell; s->echo = true; s->saved_out = -1; d->shell = s;
         char *c = strstr(a, "/C"); if (!c) c = strstr(a, "/c"); char *k = strstr(a, "/K"); if (!k) k = strstr(a, "/k");
-        if (c) { s->once = true; snprintf(s->line, sizeof s->line, "%s", c + 2); s->asked = true; } else { s->prompt = true; if (k) { snprintf(s->line, sizeof s->line, "%s", k + 2); s->asked = true; } }
+        if (c) { s->once = true; snprintf(s->line, sizeof s->line, "%s", c + 2); s->asked = true; } else { s->prompt = true; if (!d->depth) out_line(m, "MIDIDOS. HELP lists the commands, EXIT leaves."); if (k) { snprintf(s->line, sizeof s->line, "%s", k + 2); s->asked = true; } }
     } else if (d->code_kind || d->code) { s->code = d->code; }
     flag(m, ZF, true);
     if (s->paused) { if (key(m) < 0) { m->wait = true; return; } d->extended = 0; out_line(m, ""); s->paused = false; return; }

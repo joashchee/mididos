@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
     if (!machine_start(m, argv[optind + 1], argc - optind > 2 ? argv[optind + 2] : "")) return 3;
     pthread_create(&t, NULL, audio, m);
     double start = now(), key = start + before; bool more; int held = 0, with = 0;
-    while ((more = machine_run(m)) && now() - start < limit) {
+    while ((more = limit <= 0 || machine_run(m)) && now() - start < limit) {
         if (from) {
             static double shown, wall, used; static int pictures; double t = now();
             if (t - shown >= 1.0 / 60 && machine_picture_changed(m)) { int w, h; machine_picture(m, &w, &h); shown = t; pictures++; }

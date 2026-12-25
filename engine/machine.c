@@ -295,6 +295,10 @@ bool machine_run(Machine *m) {
         if (m->owed < -4000) m->owed = -4000;
         if (m->owed > most / 2) { struct timespec t = {0, (long)((m->owed < most ? m->owed : most) * 1000)}; nanosleep(&t, NULL); m->counts.paced++; slice = 0; }
     }
+    // a program that single-steps itself goes by the interpreter, its handler too, until it has left off for a while
+    if (cpu_trapping(m->cpu)) m->single = 400;
+    for (int i = 0; i < 4000 && !m->ended && m->single; i++) { cpu_trap_step(m->cpu); m->single = cpu_trapping(m->cpu) ? 400 : m->single - 1; }
+    if (m->single) slice = 0;
     if (!m->ended && slice) cpui386_step(m->cpu, slice);
     vga_step(m->vga);
     return !m->ended;
@@ -356,7 +360,7 @@ void machine_midi_in(Machine *m, const uint8_t *b, int n) {
     if (m->dsp.uart || m->dsp.input) { for (int i = 0; i < n && m->dsp.head - m->dsp.tail < sizeof m->dsp.in; i++) m->dsp.in[m->dsp.head++ % sizeof m->dsp.in] = b[i]; dsp_irq(m, true); return; }
     mpu_in(m->mpu, b, n, micros());
 }
-void machine_one(Machine *m) { cpui386_step(m->cpu, 1); }
+void machine_one(Machine *m) { cpu_trap_step(m->cpu); }
 void machine_where(Machine *m, char *t, int size) {
     CPUI386_State s; cpui386_get_state(m->cpu, &s);
     int n = snprintf(t, (size_t)size, "%s %04X:%08X ax=%X bx=%X cx=%X dx=%X si=%X di=%X flags=%X:", s.cr0 & 1 ? "protected" : "real", s.seg[CS], s.ip, s.gpr[AX], s.gpr[BX], s.gpr[CX], s.gpr[DX], s.gpr[SI], s.gpr[DI], s.flags);

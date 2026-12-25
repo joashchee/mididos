@@ -18,6 +18,7 @@ struct Root: View {
     @State private var about = false
     @State private var devices = false
     @State private var choosing = false
+    @State private var allowing = false
     @State private var notices = false
     @State private var chosen: Program?                 // whose options are open
     @State private var leaving: Manifest?               // to be removed, when the person says so
@@ -45,9 +46,13 @@ struct Root: View {
             if let said = session.problem ?? library.problem { note(said, bad: true) { session.problem = nil; library.problem = nil } }      // over everything until it is acknowledged
             else if let said = library.done { note(said, bad: false) { library.done = nil } }
         }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder, .mdos]) { result in
-            switch result { case .success(let url): library.open(url); case .failure(let e): library.problem = e.localizedDescription }
-        }
+        .sheet(isPresented: $choosing) { Browser(types: Browser.programs, start: Library.c) { library.open($0) }.ignoresSafeArea() }
+        .sheet(isPresented: $allowing) { Browser(types: [.folder], start: library.asking?.deletingLastPathComponent()) { library.allow($0) }.ignoresSafeArea() }
+        .alert("Allow its folder", isPresented: Binding(get: { library.asking != nil && !allowing }, set: { _ in })) {
+            Button("Choose the folder") { allowing = true }
+            Button("Cancel", role: .cancel) { library.asking = nil }
+        } message: { Text("\(library.asking?.lastPathComponent ?? "") needs the other files beside it. In the next window tap Open: its folder is C: for this program.") }
+        .onChange(of: allowing) { open in if !open { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { library.asking = nil } } }
         .sheet(isPresented: $notices) { Notices() }
         .sheet(isPresented: $devices) { MIDIView() }
         .sheet(isPresented: $about) { DeviceView() }
@@ -67,12 +72,12 @@ struct Root: View {
     private var chooser: some View {
         Pages {
             List {
-                if library.programs.isEmpty && library.loose.isEmpty && library.opened.isEmpty {
-                    Text("Open a .mDOS file to install a program, or a folder with DOS programs to run them from there.")
+                Section("Programs") {
+                    ForEach(library.programs) { row($0) }
+                    ForEach(library.added) { row($0) }
+                    Button { choosing = true } label: { Label("Add DOS Program\u{2026}", systemImage: "plus") }
                 }
-                if !library.programs.isEmpty { Section("Programs") { ForEach(library.programs) { row($0) } } }
-                if !library.loose.isEmpty { Section("Also on C:") { ForEach(library.loose) { row($0) } } }
-                if !library.opened.isEmpty { Section("In the folder you opened") { ForEach(library.opened) { row($0) } } }
+                Section { Button { session.start(library.prompt) } label: { Label("DOS prompt", systemImage: "terminal") } } footer: { Text("Type EXIT to come back.") }
                 Section { Button { devices = true } label: { HStack { Text("MIDI plays on").foregroundStyle(.primary); Spacer(); Text(midi.playing?.name ?? "Built-in synthesizer").foregroundStyle(.secondary).lineLimit(1) } }
                     Button { about = true } label: { HStack { VStack(alignment: .leading) { Text(device.name).foregroundStyle(.primary); Text(device.verdict).font(.caption).foregroundStyle(.secondary) }; Spacer(); Text(device.level.name).foregroundStyle(.secondary) } }
                 }
@@ -82,7 +87,6 @@ struct Root: View {
             .refreshable { library.refresh() }
             .navigationTitle("MIDIDOS")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { Button("Open") { choosing = true } }
                 ToolbarItem(placement: .cancellationAction) { Button("Licences") { notices = true } }
             }
         }
@@ -99,7 +103,10 @@ struct Root: View {
             Button { chosen = p } label: { Image(systemName: "slider.horizontal.3").frame(minWidth: 44, minHeight: 32) }.accessibilityLabel("Options for \(p.title)")
         }
         .buttonStyle(.borderless)
-        .swipeActions { if let m = library.installed.first(where: { $0.id == p.bundle }) { Button("Remove") { leaving = m }.tint(.red) } }
+        .swipeActions {
+            if let m = library.installed.first(where: { $0.id == p.bundle }) { Button("Remove") { leaving = m }.tint(.red) }
+            else { Button("Remove") { library.forget(p) }.tint(.red) }       // from this list only
+        }
         .contextMenu { if let m = library.installed.first(where: { $0.id == p.bundle }) { Text("\(m.name) \(m.version)"); Button("Remove", role: .destructive) { leaving = m } } }
     }
 }

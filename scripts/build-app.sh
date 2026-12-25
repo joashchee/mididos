@@ -13,8 +13,8 @@ if [ "${1:-}" = check ]; then
 	T=build/parts/tiny386; Y=build/parts/ymfm/src
 	F=(-target arm64-apple-ios15.0 -isysroot "$SDK" -O2 -w -Iengine -I$T -I$T/fast -I$Y -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST -DFAST_PD)
 	jobs=()
-	"$BIN/clang" "${F[@]}" -include unistd.h -Dusleep=machine_rest -c $T/fast/fast.c -o $O/fast.c.o & jobs+=($!)
-	for f in engine/*.c $(ls $T/*.c | grep -v /i386.c); do "$BIN/clang" "${F[@]}" -c "$f" -o "$O/$(basename "$f").o" & jobs+=($!); done
+	"$BIN/clang" "${F[@]}" -include unistd.h -Dusleep=machine_rest -c engine/cpu.c -o $O/cpu.c.o & jobs+=($!)
+	for f in $(ls engine/*.c | grep -v /cpu.c) $(ls $T/*.c | grep -v /i386.c); do "$BIN/clang" "${F[@]}" -c "$f" -o "$O/$(basename "$f").o" & jobs+=($!); done
 	for f in engine/*.cpp $Y/*.cpp; do "$BIN/clang++" -std=c++17 "${F[@]}" -c "$f" -o "$O/$(basename "$f").o" & jobs+=($!); done
 	for j in "${jobs[@]}"; do wait "$j"; done
 	"$BIN/swiftc" -target arm64-apple-ios15.0 -sdk "$SDK" -O -parse-as-library -module-name mididos -module-cache-path $O/modules -Iengine \

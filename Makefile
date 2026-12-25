@@ -12,19 +12,21 @@ Y = build/parts/ymfm/src
 WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-empty-body
 PART = -O2 -w -I$T -I$T/fast -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST -DFAST_PD
 REST = -include unistd.h -Dusleep=machine_rest
-PARTS = fast/fast fpu i8042 i8254 i8257 i8259 misc pci pcspk sb16 vga vgafont
-OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/midi.o $B/message.o $B/mpu.o $B/bench.o $B/libmidi.a $B/bios.o $B/dos.o
+PARTS = fpu i8042 i8254 i8257 i8259 misc pci pcspk sb16 vga vgafont
+OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/midi.o $B/message.o $B/mpu.o $B/bench.o $B/cpu.o $B/libmidi.a $B/bios.o $B/dos.o
 all: $B/run
 $B/run: $(OBJ) $B/run.o
 	$(CXX) $^ -lpthread -lm -o $@
-$B/t/fast/fast.o: PART += $(REST)
+$B/cpu.o: engine/cpu.c $(wildcard $T/fast/*.h) $T/i386.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(PART) $(REST) -c $< -o $@
 $B/t/%.o: $T/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(PART) -c $< -o $@
 $B/ymfm_%.o: $Y/ymfm_%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -std=c++17 -O2 -w -I$Y -c $< -o $@
-$B/dos.o: engine/shell.h
+$B/dos.o: engine/shell.h engine/lfn.h
 $B/%.o: engine/%.c engine/inside.h engine/machine.h engine/fm.h engine/gus.h engine/midi.h engine/message.h engine/mpu.h
 	@mkdir -p $(@D)
 	$(CC) -O2 $(WARN) -Iengine -I$T -c $< -o $@

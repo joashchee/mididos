@@ -1,4 +1,4 @@
-// What can be run: programs installed on C:, other programs the person put there, and those of a folder they opened.
+// What can be run: programs installed on C:, and those the person added.
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -21,12 +21,14 @@ struct Program: Identifiable, Hashable {
 @MainActor final class Library: ObservableObject {
     @Published private(set) var installed: [Manifest] = []
     @Published private(set) var programs: [Program] = []       // the installed bundles'
-    @Published private(set) var loose: [Program] = []
-    @Published private(set) var opened: [Program] = []
+    @Published private(set) var added: [Program] = []
+    /// A program outside the drives, whose folder is still to be allowed.
+    @Published var asking: URL?
     @Published private(set) var working: Double?               // an install's progress
     @Published var problem: String?
     @Published var done: String?
-    private var folder: URL?
+    private var kept: [AddedProgram] = [] { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(kept), forKey: "added") } }
+    private var folders: [Data: URL] = [:]                     // the outside folders that are open
 
     nonisolated static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     nonisolated static let c = documents.appendingPathComponent("DOSBOOT"), d = documents.appendingPathComponent("DOSDATA")
@@ -34,6 +36,7 @@ struct Program: Identifiable, Hashable {
 
     init() {
         do { try Self.store.prepare(); try FileManager.default.createDirectory(at: Self.d, withIntermediateDirectories: true) } catch { problem = "The drives could not be made: \(error.localizedDescription)" }
+        if let d = UserDefaults.standard.data(forKey: "added") { kept = (try? JSONDecoder().decode([AddedProgram].self, from: d)) ?? [] }
         refresh()
         if let ours = Bundle.main.url(forResource: "Shipped", withExtension: nil) { work { try Self.store.ship(ours) } }
     }
@@ -43,20 +46,52 @@ struct Program: Identifiable, Hashable {
             Program(title: p.name, path: "C:\\" + m.folder + "\\" + p.run.replacingOccurrences(of: "/", with: "\\"), drive: Self.c.path,
                     folder: Self.c.appendingPathComponent(m.folder).appendingPathComponent(p.run).deletingLastPathComponent().path, bundle: m.id, arguments: p.options ?? "", speed: Speed(bundle: p.speed))
         } }
-        let ours = Set(installed.map(\.folder))
-        loose = Self.runnable(Self.c.path, "") + DosFile.list(Self.c.path).filter { $0.isFolder && !ours.contains($0.dos) }.flatMap { Self.runnable(Self.c.path + "/" + $0.host, $0.dos + "\\") }
-        if let folder { opened = Self.runnable(folder.path, "") }
+        added = kept.compactMap { a in
+            guard let root = root(of: a) else { return nil }
+            let inside = a.path.dropFirst(3).split(separator: "\\").dropLast().joined(separator: "/")
+            return Program(title: a.title, path: a.path, drive: root.path, folder: inside.isEmpty ? root.path : Self.host(root, String(inside)), bundle: nil)
+        }
     }
-    private static func runnable(_ host: String, _ dos: String) -> [Program] {
-        DosFile.list(host).filter(\.isProgram).map { Program(title: dos + $0.dos, path: "C:\\" + dos + $0.dos, drive: dos.isEmpty ? host : c.path, folder: host, bundle: nil) }
+    private func root(of a: AddedProgram) -> URL? {
+        guard let b = a.bookmark else { return Self.c }
+        if let u = folders[b] { return u }
+        var stale = false
+        guard let u = try? URL(resolvingBookmarkData: b, bookmarkDataIsStale: &stale), u.startAccessingSecurityScopedResource() else { return nil }
+        folders[b] = u; return u
     }
+    /// The host's folder for a DOS one, name by name.
+    private static func host(_ root: URL, _ dos: String) -> String {
+        dos.split(separator: "/").reduce(root.path) { at, part in at + "/" + (DosFile.list(at).first { $0.isFolder && $0.dos == part }?.host ?? String(part)) }
+    }
+    /// The DOS path of a file below a folder; nil when it is not there.
+    private static func dos(_ file: URL, below root: URL) -> String? {
+        let a = root.standardizedFileURL.resolvingSymlinksInPath().pathComponents, b = file.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        guard b.count > a.count, Array(b.prefix(a.count)) == a else { return nil }
+        var at = root.path, out = "C:"
+        for part in b.dropFirst(a.count) { guard let f = DosFile.list(at).first(where: { $0.host == part }) else { return nil }; out += "\\" + f.dos; at += "/" + part }
+        return out
+    }
+    func isAdded(_ p: Program) -> Bool { p.bundle == nil }
+    func forget(_ p: Program) { kept.removeAll { $0.path == p.path && root(of: $0)?.path == p.drive }; refresh() }
+    private func add(_ a: AddedProgram) { if !kept.contains(a) { kept.append(a) }; refresh() }
+    /// The folder the person allowed for `asking`.
+    func allow(_ folder: URL) {
+        guard let file = asking else { return }
+        asking = nil
+        guard folder.startAccessingSecurityScopedResource() else { problem = "This folder cannot be opened."; return }
+        guard let path = Self.dos(file, below: folder), let b = try? folder.bookmarkData() else { folder.stopAccessingSecurityScopedResource(); problem = "\(file.lastPathComponent) is not in that folder."; return }
+        folders[b] = folder
+        add(AddedProgram(title: file.lastPathComponent.uppercased(), path: path, bookmark: b))
+    }
+    /// A file from the browser, or one opened with the app.
     func open(_ url: URL) {
-        if url.pathExtension.lowercased() == "mdos" { install(url); return }
-        folder?.stopAccessingSecurityScopedResource(); folder = nil; opened = []
-        guard url.startAccessingSecurityScopedResource() else { problem = "This folder cannot be opened."; return }
-        folder = url; refresh()
-        if opened.isEmpty { problem = "There is no DOS program (.EXE or .COM) in this folder." }
+        let kind = url.pathExtension.lowercased()
+        if kind == "mdos" { install(url); return }
+        guard ["exe", "com", "bat"].contains(kind) else { problem = "MIDIDOS runs .EXE, .COM and .BAT files, and installs .mDOS files."; return }
+        if let path = Self.dos(url, below: Self.c) { add(AddedProgram(title: path.split(separator: "\\").suffix(2).joined(separator: "\\").replacingOccurrences(of: "C:\\", with: ""), path: path, bookmark: nil)) }
+        else { asking = url }
     }
+    var prompt: Program { Program(title: "DOS prompt", path: "C:\\COMMAND.COM", drive: Self.c.path, folder: Self.c.path, bundle: nil) }
     func install(_ url: URL) {
         work { [weak self] in
             let scoped = url.startAccessingSecurityScopedResource(); defer { if scoped { url.stopAccessingSecurityScopedResource() } }

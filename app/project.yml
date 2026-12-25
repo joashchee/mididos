@@ -6,9 +6,9 @@ targets:
     platform: iOS
     sources:
       - { path: ../app, excludes: ["*.yml"] }
-      - { path: ../engine }
+      - { path: ../engine, excludes: ["cpu.c"] }
+      - { path: ../engine/cpu.c, compilerFlags: "-w -include unistd.h -Dusleep=machine_rest" }
       - { path: ../build/parts/tiny386, excludes: ["fast/**", "i386.c", "LICENSE", "*.def", "*.inc"], compilerFlags: "-w" }
-      - { path: ../build/parts/tiny386/fast/fast.c, compilerFlags: "-w -include unistd.h -Dusleep=machine_rest" }
       - { path: ../build/parts/ymfm/src, compilerFlags: "-w", excludes: ["*.ipp"] }
       - { path: ../build/LICENCES.txt, buildPhase: resources }
       - { path: ../build/BUILD.txt, buildPhase: resources }

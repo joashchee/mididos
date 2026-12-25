@@ -4,7 +4,7 @@ import SwiftUI
 struct DosFile: Hashable, Identifiable {
     var id: String { dos }
     let host: String, dos: String, isFolder: Bool
-    var isProgram: Bool { !isFolder && (dos.hasSuffix(".EXE") || dos.hasSuffix(".COM")) }
+    var isProgram: Bool { !isFolder && (dos.hasSuffix(".EXE") || dos.hasSuffix(".COM") || dos.hasSuffix(".BAT")) }
     static func list(_ folder: String) -> [DosFile] {
         final class Box { var all: [(String, String)] = [] }
         let box = Box()

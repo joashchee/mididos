@@ -21,7 +21,7 @@ enum { IN = 1, OUT = 2, NUL = 3 };          // devices; 0 is a file
 
 #define SHELL (FIRST_MCB + 1)
 typedef struct { int used, fd, device, owner, mode; char host[1024]; } File;
-typedef struct { bool used; char folder[1024], pattern[11]; int attr, next, dta; unsigned stamp; } Search;
+typedef struct { bool used; char folder[1024], pattern[11], wanted[260]; int attr, next, dta; unsigned stamp; } Search;
 typedef struct Shell Shell;
 struct Dos {
     Shell *shell;                           // our COMMAND.COMs, the running one first (shell.h)
@@ -31,7 +31,7 @@ struct Dos {
     File file[FILES]; Search search[SEARCHES]; unsigned stamp;
     struct { uint32_t gpr[8], seg[8]; int psp; uint32_t dta; } parent[16]; int depth;
     int extended;                           // the second half of a grey key, still to be read
-    char line[256]; int line_n;             // buffered input being typed
+    char last[256], line[256]; int line_n;             // buffered input being typed
 };
 
 static unsigned upper(unsigned c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
@@ -402,8 +402,13 @@ static int key(Machine *m) {                                 // -1: none yet
 static bool read_line(Machine *m, int most) {                // true when Enter was pressed
     Dos *d = m->dos; int k;
     while ((k = key(m)) >= 0) {
-        if (k == 0) { d->extended = 0; continue; }
-        if (k == 13) return true;
+        if (k == 0) {                                        // F3 and the up arrow: the line before
+            int x = key(m); d->extended = 0;
+            if ((x == 0x3D || x == 0x48) && d->last[0]) { while (d->line_n) { d->line_n--; bios_putc(m, 8); bios_putc(m, ' '); bios_putc(m, 8); } for (const char *q = d->last; *q && d->line_n < most; q++) { d->line[d->line_n++] = *q; bios_putc(m, (uint8_t)*q); } }
+            continue;
+        }
+        if (k == 27) { while (d->line_n) { d->line_n--; bios_putc(m, 8); bios_putc(m, ' '); bios_putc(m, 8); } continue; }
+        if (k == 13) { if (d->line_n) snprintf(d->last, sizeof d->last, "%.*s", d->line_n, d->line); return true; }
         if (k == 8) { if (d->line_n) { d->line_n--; bios_putc(m, 8); bios_putc(m, ' '); bios_putc(m, 8); } continue; }
         if (d->line_n < most && d->line_n < 254) { d->line[d->line_n++] = (char)k; bios_putc(m, k); }
     }
@@ -450,6 +455,7 @@ static void directory(Machine *m, int what) {
     if (what == 0x3A) { if (rmdir(h)) fail(m, DENIED); return; }
     int drive; char p[160]; full(m, s, &drive, p, sizeof p); snprintf(m->dos->cwd[drive], sizeof m->dos->cwd[0], "%s", p);
 }
+#include "lfn.h"
 static void int21(Machine *m) {
     Dos *d = m->dos; unsigned f = hi(m, AX), most; int k; char h[1200], h2[1200]; bool there; struct stat st; File *fl;
     if (f >= 0x2F) flag(m, CF, false);
@@ -567,7 +573,7 @@ static void int21(Machine *m) {
         unsigned s = take(m, (n + 15) / 16, (unsigned)d->psp, &most); if (!s) { fail(m, NO_MEMORY); break; } uint8_t *t = at(m, s, 0), *p = at(m, (unsigned)d->psp, 0);
         memset(t, 0xFF, n); memcpy(t, jft(m), jft_size(m)); put16(p + 0x32, n); put16(p + 0x34, 0); put16(p + 0x36, s); break; }
     case 0x68: case 0x6A: if ((fl = file(m, r16(m, BX)))) { if (!fl->device) fsync(fl->fd); } else fail(m, BAD_HANDLE); break;
-    case 0x71: set16(m, AX, 0x7100); flag(m, CF, true); break;         // long names: not yet
+    case 0x71: lfn_call(m); break;
     case 0xFF: break;                                       // DOS/32A asks whether another of it is there
     default: say(m, "DOS call %02Xh is not there", f); setlo(m, AX, 0); if (f >= 0x2F) fail(m, BAD_FUNCTION);
     }

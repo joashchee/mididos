@@ -81,7 +81,7 @@ static uint8_t glyph(int c, int y, int tall) {
 }
 static void font(Machine *m, int tall) {                    // into plane 2, 32 bytes a character; the 8 lines are the 16 taken two by two
     pair(m, 0x3C4, 2, 4); pair(m, 0x3C4, 4, 6); pair(m, 0x3CE, 5, 0); pair(m, 0x3CE, 6, 4);
-    for (int c = 0; c < 256; c++) for (int y = 0; y < tall; y++) vga_mem_write(m->vga, (uint32_t)(c * 32 + y), glyph(c, y, tall));
+    for (int c = 0; c < 256; c++) for (int y = 0; y < 32; y++) vga_mem_write(m->vga, (uint32_t)(c * 32 + y), y < tall ? glyph(c, y, tall) : 0);
     pair(m, 0x3C4, 2, 3); pair(m, 0x3C4, 4, 2); pair(m, 0x3CE, 5, 0x10); pair(m, 0x3CE, 6, 0x0E);
 }
 static void cursor(Machine *m) {
@@ -288,14 +288,14 @@ static void video(Machine *m) {
     case 0x11:
         if (lo(m, AX) == 0x30) { m->r.seg[ES] = ROM_SEG; set16(m, BP, 0x8000); set16(m, CX, (unsigned)m->tall); setlo(m, DX, (unsigned)m->rows - 1); break; }
         if (!in_text(m)) break;
-        if (lo(m, AX) == 0x00 || lo(m, AX) == 0x10) {       // the program's own letters
-            const uint8_t *p = at(m, m->r.seg[ES], r16(m, BP)); int tall = (int)hi(m, BX);
-            pair(m, 0x3C4, 2, 4); pair(m, 0x3C4, 4, 6); pair(m, 0x3CE, 5, 0); pair(m, 0x3CE, 6, 4);
-            for (unsigned c = 0; c < r16(m, CX); c++) for (int y = 0; y < tall && y < 32; y++) vga_mem_write(m->vga, ((r16(m, DX) + c) & 255) * 32 + (uint32_t)y, *p++);
-            pair(m, 0x3C4, 2, 3); pair(m, 0x3C4, 4, 2); pair(m, 0x3CE, 5, 0x10); pair(m, 0x3CE, 6, 0x0E);
-        } else {
+        {
             int tall = (lo(m, AX) & 15) == 2 ? 8 : (lo(m, AX) & 15) == 1 ? 14 : 16;
-            font(m, tall);
+            if (!(lo(m, AX) & 15)) {                        // the program's own letters
+                const uint8_t *p = at(m, m->r.seg[ES], r16(m, BP)); tall = (int)hi(m, BX) ? (int)hi(m, BX) : 16; if (tall > 32) tall = 32;
+                pair(m, 0x3C4, 2, 4); pair(m, 0x3C4, 4, 6); pair(m, 0x3CE, 5, 0); pair(m, 0x3CE, 6, 4);
+                for (unsigned c = 0; c < r16(m, CX); c++) for (int y = 0; y < 32; y++) vga_mem_write(m->vga, ((r16(m, DX) + c) & 255) * 32 + (uint32_t)y, y < tall ? *p++ : 0);
+                pair(m, 0x3C4, 2, 3); pair(m, 0x3C4, 4, 2); pair(m, 0x3CE, 5, 0x10); pair(m, 0x3CE, 6, 0x0E);
+            } else font(m, tall);
             if (lo(m, AX) & 0x10) {                         // and as many lines as then fit
                 m->tall = tall; m->rows = 400 / tall;
                 pair(m, 0x3D4, 9, 0x40 | (tall - 1)); pair(m, 0x3D4, 10, tall - 3); pair(m, 0x3D4, 11, tall - 2); pair(m, 0x3D4, 0x12, (m->rows * tall - 1) & 255);
@@ -512,7 +512,8 @@ void bios_call(Machine *m, int n) {
         if (get32(at(m, ROM_SEG, DIVIDE_TARGET))) { m->wait = true; break; }                 // carry: the stub goes to the program's handler
         }
         say(m, "the program divided by zero"); m->exit_code = 255; m->ended = true; break;
-    case 0x06: say(m, "an instruction this processor does not know, at %04X:%04X", get16(m->mem + m->frame + 2), get16(m->mem + m->frame)); m->exit_code = 255; m->ended = true; break;
+    case 0x06: say(m, "an instruction this processor does not know, at %04X:%04X (%02X %02X %02X %02X)", get16(m->mem + m->frame + 2), get16(m->mem + m->frame),
+        at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame))[0], at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame) + 1u)[0], at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame) + 2u)[0], at(m, get16(m->mem + m->frame + 2), get16(m->mem + m->frame) + 3u)[0]); m->exit_code = 255; m->ended = true; break;
     }
 }
 
