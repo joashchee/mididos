@@ -48,8 +48,12 @@ $B/midi_time_test: tests/midi_time_test.c $B/midi.o
 	$(CC) -O2 $(WARN) -Iengine $^ -lpthread -lm -o $@
 $B/fm_time_test: tests/fm_time_test.cpp $B/fm.o $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o
 	$(CXX) -std=c++17 -O2 -Wall -Iengine $^ -lpthread -o $@
+SANITIZE = address,undefined
 $B/unpack_test: tests/unpack_test.c engine/unpack.c engine/unpack.h engine/cp437.h
-	$(CC) -O1 -g $(WARN) -fsanitize=address,undefined -fno-sanitize-recover=all -Iengine tests/unpack_test.c engine/unpack.c -o $@
+	$(CC) -O1 -g $(WARN) -fsanitize=$(SANITIZE) -fno-sanitize-recover=all -Iengine tests/unpack_test.c engine/unpack.c -o $@
 $B/sst386: tests/sst386.c engine/cpu.c $B/t/fpu.o $(wildcard $T/fast/*.h) $T/i386.c
 	$(CC) $(PART) $(REST) tests/sst386.c $B/t/fpu.o -lz -lm -o $@
+$B/sanitizer: Makefile                          # does a program with the address sanitizer start here at all?
+	@mkdir -p $(@D)
+	echo 'int main(void) { return 0; }' | $(CC) -fsanitize=address -x c - -o $@
 .PHONY: all

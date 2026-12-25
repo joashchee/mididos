@@ -2,6 +2,18 @@
 # Builds the engine and runs our own DOS test programs in it. Needs nasm.
 set -eu
 cd "$(dirname "$0")/.."
+# within SECONDS COMMAND...: ends one that hangs, and says where it was (build/host/run has a limit of its own, -t)
+within() {
+	most=$1; shift; "$@" & it=$!; began=$(date +%s)
+	while kill -0 $it 2>/dev/null; do
+		if [ $(($(date +%s) - began)) -ge "$most" ]; then
+			echo "FAIL $1: not done after $most s"; sample $it 1 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -40 || true
+			kill -9 $it; wait $it 2>/dev/null || true; return 124
+		fi
+		sleep 0.1
+	done
+	wait $it
+}
 sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; python3 -I scripts/compat-list.py --check; make -s -j4
 sh scripts/take-shipped.sh; sh scripts/licences.sh > build/LICENCES.txt; [ "$(grep -c '^====' build/LICENCES.txt)" -ge 10 ]
 T=build/test; rm -rf $T; mkdir -p $T/c $T/d "$T/c/A long folder name"
@@ -63,15 +75,18 @@ od -An -v -t d2 $T/midi.raw | awk '{for (i=1;i<=NF;i++) {x=$i<0?-$i:$i; if (x>m)
 [ "$(head -9 $T/midi.txt | tr '\n' ',')" = "C0 00,90 3C 64,F8,90 40 64,F8,F0 7E 7F F7,F1 05,E0 00 40,B0 40 00," ] || { echo "FAIL midi: the messages"; cat $T/midi.txt; exit 1; }
 [ "$(tail -1 $T/midi.txt)" = "BF 78 00" ] || { echo "FAIL midi: notes are left sounding"; exit 1; }
 echo "PASS midi"
-make -s build/host/unpack_test; build/host/unpack_test 150 $(ls tests/archives/* | grep -v LOCK) || exit 1
+make -s build/host/sanitizer
+if within 20 build/host/sanitizer; then make -s build/host/unpack_test
+else echo "NOTE the address sanitizer does not work on this computer: the damaged archives go without it"; rm -f build/host/unpack_test; make -s build/host/unpack_test SANITIZE=undefined; fi
+within 120 build/host/unpack_test 150 $(ls tests/archives/* | grep -v LOCK) || exit 1
 echo "PASS archives of the DOS days, whole and damaged"
 # MIDIDOS_ARCHIVES: a folder of real ones, only read
 if [ -n "${MIDIDOS_ARCHIVES:-}" ]; then find "$MIDIDOS_ARCHIVES" -type f \( -iname '*.zip' -o -iname '*.lzh' -o -iname '*.arj' -o -iname '*.arc' -o -iname '*.zoo' \) -print0 | xargs -0 build/host/unpack_test 0 || exit 1; fi
-make -s build/host/midi_time_test; build/host/midi_time_test || exit 1
+make -s build/host/midi_time_test; within 120 build/host/midi_time_test || exit 1
 echo "PASS notes in time, however late the sound is asked for"
-make -s build/host/fm_time_test; build/host/fm_time_test || exit 1
+make -s build/host/fm_time_test; within 120 build/host/fm_time_test || exit 1
 echo "PASS FM notes in time, none lost, and the timers at once"
-make -s build/host/speaker_test; build/host/speaker_test || exit 1
+make -s build/host/speaker_test; within 120 build/host/speaker_test || exit 1
 nasm -f bin tests/programs/speaker.asm -o $T/c/SPEAKER.COM; build/host/run -t 10 -w $T/speaker.raw $T/c 'C:\SPEAKER.COM' || { echo "FAIL speaker"; exit 1; }
 python3 -I tests/speaker.py $T/speaker.raw || exit 1
 echo "PASS speaker"
@@ -86,18 +101,18 @@ build/host/run -t 10 -d $T/d $T/c 'C:\RECORD.COM' || { echo "FAIL recording with
 [ "$(tr -d '\000' < $T/d/R16.RAW | wc -c | tr -d ' ')" = 0 ] || { echo "FAIL recording with no microphone: not silent"; exit 1; }
 echo "PASS recording"
 nasm -f bin tests/programs/bench.asm -o $T/BENCH.COM; python3 scripts/bench-com.py $T/BENCH.COM | cmp -s - engine/bench_com.h || { echo "FAIL bench: engine/bench_com.h is not tests/programs/bench.asm's"; exit 1; }
-build/host/run bench $T > $T/bench.txt 2>/dev/null || { echo "FAIL bench"; exit 1; }
+within 60 build/host/run bench $T > $T/bench.txt 2>/dev/null || { echo "FAIL bench"; exit 1; }
 echo "PASS bench ($(cat $T/bench.txt))"
 printf '\061\333\367\363\315\040' > $T/c/OVER.COM          # xor bx,bx; div bx; int 20h
-make -s build/host/again; build/host/again $T/c $T/d 2>/dev/null || exit 1
+make -s build/host/again; within 120 build/host/again $T/c $T/d 2>/dev/null || exit 1
 echo "PASS 25 machines one after another"
 if command -v swiftc >/dev/null 2>&1; then
 	rm -rf $T/unpacked; mkdir -p $T/unpacked; python3 tests/make_zips.py $T/unpacked
 	X=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}; S=$X/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc
 	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library -import-objc-header engine/unpack.h app/Unpacker.swift app/Added.swift app/Verdict.swift app/Guess.swift app/Known.swift tests/install_test.swift build/host/unpack.o -o $T/unpacked-test
 	set --; for z in build/Shipped/*.zip; do [ ! -f "$z" ] || set -- "$@" "$z"; done
-	$T/unpacked-test tests/archives $T/unpacked "$@" > $T/unpacked.log || { grep FAIL $T/unpacked.log; exit 1; }
+	within 120 $T/unpacked-test tests/archives $T/unpacked "$@" > $T/unpacked.log || { grep FAIL $T/unpacked.log; exit 1; }
 	echo "PASS archives onto C: ($(grep -c PASS $T/unpacked.log) checks)"
 	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library app/MIDIWire.swift tests/midi_wire_test.swift -o $T/wire-test
-	$T/wire-test || exit 1
+	within 60 $T/wire-test || exit 1
 fi
