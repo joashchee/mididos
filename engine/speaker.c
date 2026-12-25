@@ -9,6 +9,7 @@ typedef struct { uint8_t bits, mode; uint32_t count; bool fresh; } State;       
 struct Speaker {
     int rate; State now; int access; bool second; uint8_t low;                 // the writer's
     struct { uint64_t at; State s; } ring[EVENTS]; _Atomic uint32_t head, tail;
+    double clock, least; int looked; bool going;                               // the reader's: where it is in the writer's time, and the least it was behind lately
     State on; double t; float was, out; int quiet;                             // the reader's; t: the timer's ticks since the count began
 };
 static void tell(Speaker *s, uint64_t now) {
@@ -36,10 +37,25 @@ static float line(const Speaker *s) {                   // what the cone is give
     if (o->mode == 2) return 1;
     return s->t >= o->count;                            // once: high when the count has run out
 }
+// The time a block begins at. The sound thread is called late, early, or for two blocks at once, so the hour of the call is no measure: the
+// blocks follow on each other, as far behind the clock as the earliest call needs, and a longer distance is made up slowly.
+static double begins(Speaker *s, int frames, uint64_t now, bool silent, double *speed) {
+    double length = frames * 1e6 / s->rate, behind = (double)now - (s->clock + length);
+    *speed = 1;
+    if (!s->going || behind > 150000 || behind < -150000) { s->clock = (double)now - length - 1000; s->going = true; s->least = 1e9; s->looked = 0; return s->clock; }
+    if (behind < 0) { s->clock += behind - 500; behind = 500; s->least = behind; }      // what comes next is not known yet
+    if (behind < s->least) s->least = behind;
+    if (s->least > 3000 && s->looked >= s->rate) { if (silent) s->clock += s->least - 1000; else *speed = 1.004; }
+    if ((s->looked += frames) >= s->rate * 2) { s->looked = s->rate; s->least = behind; }
+    return s->clock;
+}
 void speaker_add(Speaker *s, int16_t *out, int frames, uint64_t now) {
     uint32_t t = atomic_load_explicit(&s->tail, memory_order_relaxed), h = atomic_load_explicit(&s->head, memory_order_acquire);
-    if (t == h && s->quiet > s->rate / 2) return;
-    double at = (double)now - frames * 1e6 / s->rate, step = 1e6 / s->rate / FINE, ticks = 1193181.67 / s->rate / FINE;
+    bool silent = t == h && s->quiet > s->rate / 2;
+    double speed, at = begins(s, frames, now, silent, &speed), step = speed * 1e6 / s->rate / FINE;
+    s->clock = at + frames * step * FINE;
+    if (silent) return;
+    double ticks = 1193181.67 / s->rate / FINE;
     for (int i = 0; i < frames; i++) {
         float sum = 0;
         for (int k = 0; k < FINE; k++, at += step) {
