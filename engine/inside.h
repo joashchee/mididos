@@ -20,12 +20,16 @@ enum { AX, CX, DX, BX, SP, BP, SI, DI };
 enum { ES, CS, SS, DS, FS, GS };
 enum { CF = 1, ZF = 0x40, IF_ = 0x200 };
 // the stubs' OUT: each interrupt we answer has its own port, where no PC device is (tiny386 does not keep IP up to date during one)
-static const uint8_t TRAPS[][2] = { {0x00,0xE0}, {0x06,0xE1}, {0x08,0xE2}, {0x09,0xE3}, {0x10,0xE4}, {0x11,0xE5}, {0x12,0xE6}, {0x13,0xE7}, {0x14,0xE8},
-    {0x15,0xE9}, {0x16,0xEA}, {0x17,0xEB}, {0x1A,0xEC}, {0x20,0xED}, {0x21,0xEE}, {0x27,0xEF}, {0x28,0xF2}, {0x29,0xF3}, {0x2F,0xF4}, {0x33,0xF5} };
+static const uint16_t TRAPS[][2] = { {0x00,0xE0}, {0x06,0xE1}, {0x08,0xE2}, {0x09,0xE3}, {0x10,0xE4}, {0x11,0xE5}, {0x12,0xE6}, {0x13,0xE7}, {0x14,0xE8},
+    {0x15,0xE9}, {0x16,0xEA}, {0x17,0xEB}, {0x1A,0xEC}, {0x20,0xED}, {0x21,0xEE}, {0x27,0xEF}, {0x28,0xF2}, {0x29,0xF3}, {0x2F,0xF4}, {0x33,0xF5},
+    {0x74,0xF6}, {0x100,0xF7} };
 enum { TRAP_COUNT = sizeof TRAPS / sizeof *TRAPS };
 #define ROM_SEG 0xF000
 #define STUB(n) ((n) * 32)             // offset of interrupt n's stub in the ROM segment
 #define LFB 0xE0000000u
+#define XMS_CALL 0x100                 // not an interrupt: the entry point INT 2Fh AX=4310h gives, at ROM_SEG:XMS_ENTRY
+#define XMS_ENTRY 0xFE80
+#define MOUSE_TARGET 0xFEC0            // where the mouse interrupt's stub finds the program's handler
 
 typedef struct Dos Dos;
 
@@ -39,7 +43,7 @@ struct Machine {
     KBDState *i8042; PS2KbdState *kbd; PS2MouseState *ps2mouse;
     I8257State *dma, *hdma; SB16State *sb16; PCSpkState *speaker; Fm *fm; Gus *gus;
     uint8_t port92;
-    uint64_t looked; int looks;        // a program going round while it waits (machine_look)
+    uint64_t looked; int looks; bool rested; unsigned reads_3da;        // a program going round while it waits (machine_look)
     MachineCounts counts;
     uint8_t key_byte; bool key_held;   // what port 60h gives until the next keyboard interrupt
     bool ended; int exit_code;
@@ -49,12 +53,13 @@ struct Machine {
     bool wait;                         // ask again after the next hardware interrupt
     // video
     bool drawn_on; uint64_t blink;     // the picture is no longer what machine_picture gave
-    int mode, cols, rows; int vbe_mode, mouse_h;     // mouse_h: the picture's height in a VESA mode
+    int mode, cols, rows, tall, wide, high; int vbe_mode, mouse_h;     // mouse_h: the picture's height in a VESA mode
     // mouse (INT 33h)
-    struct { int x, y, buttons, minx, maxx, miny, maxy, shown; int mx, my;
+    struct { int x, y, buttons, minx, maxx, miny, maxy, shown; int mx, my, mask, pending; unsigned handler, handler_seg;
              struct { int n, x, y; } press[3], release[3]; } mouse;
     // MPU-401, UART mode
     struct { uint8_t in[1024]; unsigned head, tail; bool uart; int ack; } mpu;
+    struct { uint32_t at, size; int locks; bool used; } xms[64];
     Dos *dos;
 };
 
@@ -75,6 +80,8 @@ static inline void flag(Machine *m, unsigned f, bool on) { uint8_t *p = m->mem +
 void say(Machine *m, const char *format, ...);
 void machine_look(Machine *m);
 int  read_key_port(Machine *m);
+void machine_irq(Machine *m, int irq, int level);
+void xms_call(Machine *m);
 void bios_start(Machine *m);
 void bios_call(Machine *m, int n);
 void bios_putc(Machine *m, int c);

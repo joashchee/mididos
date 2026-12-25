@@ -453,6 +453,17 @@ static void int21(Machine *m) {
     case 0x1A: d->dta = m->r.seg[DS] * 16 + r16(m, DX); break;
     case 0x25: put16(m->mem + lo(m, AX) * 4, r16(m, DX)); put16(m->mem + lo(m, AX) * 4 + 2, m->r.seg[DS]); break;
     case 0x26: memcpy(at(m, r16(m, DX), 0), at(m, (unsigned)d->psp, 0), 256); break;
+    case 0x29: {                                                      // a name into a file control block
+        const char *s = name_at(m, DS, SI), *from = s; uint8_t *b = at(m, m->r.seg[ES], r16(m, DI)); unsigned how = lo(m, AX), wild = 0; char n[11];
+        if (how & 1) while (*s && strchr(" \t;,=+:.", *s)) s++;
+        if (!(how & 2)) b[0] = 0;
+        if (isalpha((unsigned char)s[0]) && s[1] == ':') { b[0] = (uint8_t)(upper((unsigned char)s[0]) - 'A' + 1); wild = b[0] <= 26 && d->root[b[0] - 1][0] ? 0 : 0xFF; s += 2; }
+        char name[14]; int k2 = 0; while (*s && !strchr(" \t;,=+:/\\\"[]<>|\r\n", *s)) { if (k2 < 13) name[k2++] = *s; s++; } name[k2] = 0;
+        to11(name, n);
+        if (k2 || !(how & 4)) memcpy(b + 1, n, 8);
+        if (strchr(name, '.') || !(how & 8)) memcpy(b + 9, n + 8, 3);
+        if (!wild) for (int i = 0; i < 11; i++) if (n[i] == '?') wild = 1;
+        memset(b + 12, 0, 4); set16(m, SI, r16(m, SI) + (unsigned)(s - from)); setlo(m, AX, wild); break; }
     case 0x2A: { time_t t = time(NULL); struct tm x; localtime_r(&t, &x); set16(m, CX, (unsigned)x.tm_year + 1900); set16(m, DX, (unsigned)((x.tm_mon + 1) << 8 | x.tm_mday)); setlo(m, AX, (unsigned)x.tm_wday); break; }
     case 0x2C: { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); struct tm x; localtime_r(&t.tv_sec, &x); set16(m, CX, (unsigned)(x.tm_hour << 8 | x.tm_min)); set16(m, DX, (unsigned)(x.tm_sec << 8 | t.tv_nsec / 10000000)); break; }
     case 0x2B: case 0x2D: setlo(m, AX, 0xFF); break;                  // the device's own clock is not set
@@ -523,6 +534,8 @@ static void int21(Machine *m) {
         for (k = 0; k < 1000; k++) { snprintf(p + n, 13, "TMP%05X", (unsigned)(++d->stamp * 7919u) & 0xFFFFF); if (host(m, p, h, sizeof h, &there) || !there) break; } open_file(m, p, O_RDWR, true, true, NULL); break; }
     case 0x60: { int dr; char p[160]; if ((k = full(m, name_at(m, DS, SI), &dr, p, sizeof p))) { fail(m, k); break; } sprintf((char *)at(m, m->r.seg[ES], r16(m, DI)), "%c:\\%.120s", 'A' + dr, p); set16(m, AX, 0); break; }
     case 0x63: m->r.seg[DS] = 0x0060; set16(m, SI, 0); setlo(m, AX, 0); break;
+    case 0x5C: break;                                                 // file locking: one machine, one program
+    case 0x5D: case 0x5E: case 0x5F: fail(m, BAD_FUNCTION); break;    // no network
     case 0x65: fail(m, NO_FILE); break;
     case 0x66: set16(m, BX, 437); set16(m, DX, 437); break;
     case 0x67: { unsigned n = r16(m, BX); if (n > 255) { fail(m, NO_HANDLES); break; } if (n <= jft_size(m)) break;

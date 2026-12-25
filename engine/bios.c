@@ -17,15 +17,44 @@ static const VgaMode BYTES200 = { 0x63, {3, 1, 0x0F, 0, 0x0E},
     {0x5F,0x4F,0x50,0x82,0x54,0x80,0xBF,0x1F,0,0x41,0,0,0,0,0,0,0x9C,0x8E,0x8F,0x28,0x40,0x96,0xB9,0xA3,0xFF},
     {0,0,0,0,0,0x40,5,0x0F,0xFF}, {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0x41,0,0x0F,0,0} };
 
+static const VgaMode TEXT40 = { 0x67, {3, 8, 3, 0, 2},
+    {0x2D,0x27,0x28,0x90,0x2B,0xA0,0xBF,0x1F,0,0x4F,0x0D,0x0E,0,0,0,0,0x9C,0x8E,0x8F,0x14,0x1F,0x96,0xB9,0xA3,0xFF},
+    {0,0,0,0,0,0x10,0x0E,0,0xFF}, {0,1,2,3,4,5,0x14,7,0x38,0x39,0x3A,0x3B,0x3C,0x3D,0x3E,0x3F,0x0C,0,0x0F,8,0} };
+static const VgaMode PLANAR320 = { 0x63, {3, 9, 0x0F, 0, 6},
+    {0x2D,0x27,0x28,0x90,0x2B,0x80,0xBF,0x1F,0,0xC0,0,0,0,0,0,0,0x9C,0x8E,0x8F,0x14,0,0x96,0xB9,0xE3,0xFF},
+    {0,0,0,0,0,0,5,0x0F,0xFF}, {0,1,2,3,4,5,6,7,0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,1,0,0x0F,0,0} };
+static const VgaMode PLANAR200 = { 0x63, {3, 1, 0x0F, 0, 6},
+    {0x5F,0x4F,0x50,0x82,0x54,0x80,0xBF,0x1F,0,0xC0,0,0,0,0,0,0,0x9C,0x8E,0x8F,0x28,0,0x96,0xB9,0xE3,0xFF},
+    {0,0,0,0,0,0,5,0x0F,0xFF}, {0,1,2,3,4,5,6,7,0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,1,0,0x0F,0,0} };
+static const VgaMode PLANAR350 = { 0xA3, {3, 1, 0x0F, 0, 6},
+    {0x5F,0x4F,0x50,0x82,0x54,0x80,0xBF,0x1F,0,0x40,0,0,0,0,0,0,0x83,0x85,0x5D,0x28,0x0F,0x63,0xBA,0xE3,0xFF},
+    {0,0,0,0,0,0,5,0x0F,0xFF}, {0,1,2,3,4,5,0x14,7,0x38,0x39,0x3A,0x3B,0x3C,0x3D,0x3E,0x3F,1,0,0x0F,0,0} };
+static const VgaMode CGA320 = { 0x63, {3, 9, 3, 0, 2},
+    {0x2D,0x27,0x28,0x90,0x2B,0x80,0xBF,0x1F,0,0xC1,0,0,0,0,0,0,0x9C,0x8E,0x8F,0x14,0,0x96,0xB9,0xA2,0xFF},
+    {0,0,0,0,0,0x30,0x0F,0,0xFF}, {0,0x13,0x15,0x17,2,4,6,7,0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,1,0,3,0,0} };
+static const VgaMode CGA640 = { 0x63, {3, 1, 1, 0, 6},
+    {0x5F,0x4F,0x50,0x82,0x54,0x80,0xBF,0x1F,0,0xC1,0,0,0,0,0,0,0x9C,0x8E,0x8F,0x28,0,0x96,0xB9,0xC2,0xFF},
+    {0,0,0,0,0,0,0x0D,0,0xFF}, {0,0x17,0x17,0x17,0x17,0x17,0x17,0x17,0x17,0x17,0x17,0x17,0x17,0x17,0x17,0x17,1,0,1,0,0} };
+// number, tables, columns and rows of text, a character's height, and the picture's size
+static const struct { int n; const VgaMode *v; int cols, rows, tall, w, h; } MODES[] = {
+    {0, &TEXT40, 40, 25, 16, 320, 200}, {1, &TEXT40, 40, 25, 16, 320, 200}, {2, &TEXT80, 80, 25, 16, 640, 200}, {3, &TEXT80, 80, 25, 16, 640, 200}, {7, &TEXT80, 80, 25, 16, 640, 200},
+    {4, &CGA320, 40, 25, 8, 320, 200}, {5, &CGA320, 40, 25, 8, 320, 200}, {6, &CGA640, 80, 25, 8, 640, 200}, {0x0D, &PLANAR320, 40, 25, 8, 320, 200},
+    {0x0E, &PLANAR200, 80, 25, 8, 640, 200}, {0x0F, &PLANAR350, 80, 25, 14, 640, 350}, {0x10, &PLANAR350, 80, 25, 14, 640, 350}, {0x11, &PLANAR480, 80, 30, 16, 640, 480}, {0x12, &PLANAR480, 80, 30, 16, 640, 480},
+    {0x13, &BYTES200, 40, 25, 8, 320, 200} };
+
 static void vga(Machine *m, int port, int v) { vga_ioport_write(m->vga, (uint32_t)port, (uint32_t)v); }
 static void pair(Machine *m, int port, int i, int v) { vga(m, port, i); vga(m, port + 1, v); }
 static void vbe(Machine *m, int i, int v) { vbe_write(m->vga, 0, (uint32_t)i); vbe_write(m->vga, 1, (uint32_t)v); }
 static void dac(Machine *m, int i, int r, int g, int b) { vga(m, 0x3C8, i); vga(m, 0x3C9, r); vga(m, 0x3C9, g); vga(m, 0x3C9, b); }
 
-static void palette(Machine *m, bool bytes) {
+static void palette(Machine *m, bool bytes, bool lines200) {
     static const uint8_t ega16[16] = {0,1,2,3,4,5,0x14,7,0x38,0x39,0x3A,0x3B,0x3C,0x3D,0x3E,0x3F};
     for (int i = 0; i < 64; i++)                            // the EGA's six bits: rgbRGB
         dac(m, i, (i >> 2 & 1) * 42 + (i >> 5 & 1) * 21, (i >> 1 & 1) * 42 + (i >> 4 & 1) * 21, (i & 1) * 42 + (i >> 3 & 1) * 21);
+    if (lines200) for (int i = 0; i < 64; i++) {            // the CGA's sixteen: rgb and one bit that brightens all three
+        int up = i >> 4 & 1 ? 21 : 0;
+        dac(m, i, (i >> 2 & 1) * 42 + up, (i & 15) == 6 && !up ? 21 : (i >> 1 & 1) * 42 + up, (i & 1) * 42 + up);
+    }
     if (!bytes) return;
     for (int i = 0; i < 16; i++) { int e = ega16[i]; dac(m, i, (e >> 2 & 1) * 42 + (e >> 5 & 1) * 21, (e >> 1 & 1) * 42 + (e >> 4 & 1) * 21, (e & 1) * 42 + (e >> 3 & 1) * 21); }
     static const uint8_t grey[16] = {0,5,8,11,14,17,20,24,28,32,36,40,45,50,56,63};
@@ -46,9 +75,13 @@ static void palette(Machine *m, bool bytes) {
     }
     for (; n < 256; n++) dac(m, n, 0, 0, 0);
 }
-static void font(Machine *m) {                              // into plane 2, 32 bytes a character
+static uint8_t glyph(int c, int y, int tall) {
+    const uint8_t *f = vgafont16 + (c & 255) * 16;
+    return tall == 8 ? f[y * 2] | f[y * 2 + 1] : tall == 14 ? f[y + 1] : f[y];
+}
+static void font(Machine *m, int tall) {                    // into plane 2, 32 bytes a character; the 8 lines are the 16 taken two by two
     pair(m, 0x3C4, 2, 4); pair(m, 0x3C4, 4, 6); pair(m, 0x3CE, 5, 0); pair(m, 0x3CE, 6, 4);
-    for (int c = 0; c < 256; c++) for (int y = 0; y < 16; y++) vga_mem_write(m->vga, (uint32_t)(c * 32 + y), vgafont16[c * 16 + y]);
+    for (int c = 0; c < 256; c++) for (int y = 0; y < tall; y++) vga_mem_write(m->vga, (uint32_t)(c * 32 + y), glyph(c, y, tall));
     pair(m, 0x3C4, 2, 3); pair(m, 0x3C4, 4, 2); pair(m, 0x3CE, 5, 0x10); pair(m, 0x3CE, 6, 0x0E);
 }
 static void cursor(Machine *m) {
@@ -59,10 +92,12 @@ static void cursor(Machine *m) {
 static uint32_t text_at(Machine *m, int x, int y) { return 0x18000u + (uint32_t)(y * m->cols + x) * 2; }
 static bool set_mode(Machine *m, int mode) {
     bool keep = mode & 0x80; mode &= 0x7F;
-    const VgaMode *v = mode <= 3 || mode == 7 ? &TEXT80 : mode == 0x12 || mode == 0x11 ? &PLANAR480 : mode == 0x13 ? &BYTES200 : NULL;
-    if (!v) { say(m, "video mode %02Xh is not there", mode); return false; }
+    unsigned k = 0;
+    while (k < sizeof MODES / sizeof *MODES && MODES[k].n != mode) k++;
+    if (k == sizeof MODES / sizeof *MODES) { say(m, "video mode %02Xh is not there", mode); return false; }
+    const VgaMode *v = MODES[k].v; bool letters = v == &TEXT80 || v == &TEXT40;
     vbe(m, 4, 0);
-    m->vbe_mode = 0; m->mode = mode; m->cols = 80; m->rows = v == &PLANAR480 ? 30 : 25;
+    m->vbe_mode = 0; m->mode = mode; m->cols = MODES[k].cols; m->rows = MODES[k].rows; m->tall = MODES[k].tall; m->wide = MODES[k].w; m->high = MODES[k].h;
     vga(m, 0x3C2, v->misc);
     for (int i = 0; i < 5; i++) pair(m, 0x3C4, i, v->seq[i]);
     pair(m, 0x3D4, 0x11, 0);
@@ -71,16 +106,42 @@ static bool set_mode(Machine *m, int mode) {
     vga_ioport_read(m->vga, 0x3DA);
     for (int i = 0; i < 21; i++) { vga(m, 0x3C0, i); vga(m, 0x3C0, v->attr[i]); }
     vga(m, 0x3C0, 0x20); vga(m, 0x3C6, 0xFF);
-    palette(m, v == &BYTES200);
+    palette(m, v == &BYTES200, m->high == 200 && !letters && v != &BYTES200);
     if (!keep) memset(m->vram, 0, 256 * 1024);
-    if (v == &TEXT80) { font(m); if (!keep) for (uint32_t i = 0; i < 0x8000; i += 2) vga_mem_write16(m->vga, 0x18000 + i, 0x0720); }
+    if (letters) { font(m, 16); if (!keep) for (uint32_t i = 0; i < 0x8000; i += 2) vga_mem_write16(m->vga, 0x18000 + i, 0x0720); }
     uint8_t *b = m->mem + 0x400;
     b[0x49] = (uint8_t)mode; put16(b + 0x4A, (unsigned)m->cols); put16(b + 0x4C, 0x1000); put16(b + 0x4E, 0);
     memset(b + 0x50, 0, 16); put16(b + 0x60, 0x0D0E); b[0x62] = 0; put16(b + 0x63, 0x3D4);
-    b[0x84] = (uint8_t)(m->rows - 1); put16(b + 0x85, 16); b[0x87] = 0x60; b[0x88] = 9; b[0x89] = 0x11;
-    if (v == &TEXT80) cursor(m);
-    m->mouse.minx = m->mouse.miny = 0; m->mouse.maxx = 639; m->mouse.maxy = v == &PLANAR480 ? 479 : 199;
+    b[0x84] = (uint8_t)(m->rows - 1); put16(b + 0x85, (unsigned)m->tall); b[0x87] = 0x60; b[0x88] = 9; b[0x89] = 0x11;
+    if (letters) cursor(m);
+    m->mouse.minx = m->mouse.miny = 0; m->mouse.maxx = 639; m->mouse.maxy = m->high - 1;
     return true;
+}
+static bool in_text(Machine *m) { return !m->vbe_mode && (m->mode <= 3 || m->mode == 7); }
+// a dot of a picture mode; colour < 0 only reads
+static int dot(Machine *m, int x, int y, int colour, bool mix) {
+    if (x < 0 || y < 0 || x >= m->wide || y >= m->high) return 0;
+    if (m->mode == 0x13) {
+        uint32_t a = (uint32_t)(y * 320 + x); int was = vga_mem_read(m->vga, a);
+        if (colour >= 0) vga_mem_write(m->vga, a, (uint8_t)(mix ? was ^ colour : colour));
+        return was;
+    }
+    if (m->mode >= 4 && m->mode <= 6) {
+        int bits = m->mode == 6 ? 1 : 2, per = 8 / bits, shift = 8 - bits - x % per * bits, mask = ((1 << bits) - 1) << shift;
+        uint32_t a = 0x18000u + (uint32_t)((y & 1) * 0x2000 + y / 2 * 80 + x / per); int all = vga_mem_read(m->vga, a), was = (all & mask) >> shift;
+        if (colour >= 0) vga_mem_write(m->vga, a, (uint8_t)((all & ~mask) | (((mix ? was ^ colour : colour) << shift) & mask)));
+        return was;
+    }
+    uint8_t *p = m->vram + (y * (m->wide / 8) + x / 8) * 4, bit = (uint8_t)(0x80 >> (x & 7)); int was = 0;    // four planes side by side
+    for (int k = 0; k < 4; k++) if (p[k] & bit) was |= 1 << k;
+    if (colour >= 0) { int c = mix ? was ^ colour : colour; for (int k = 0; k < 4; k++) p[k] = c >> k & 1 ? p[k] | bit : p[k] & (uint8_t)~bit; }
+    return was;
+}
+static void letter(Machine *m, int cx, int cy, int c, int colour) {
+    if (m->vbe_mode) return;
+    int paper = m->mode == 0x13 ? 0 : 0; bool mix = m->mode != 0x13 && colour & 0x80;
+    for (int y = 0; y < m->tall; y++) { uint8_t row = glyph(c, y, m->tall);
+        for (int x = 0; x < 8; x++) if (row >> (7 - x) & 1) dot(m, cx * 8 + x, cy * m->tall + y, mix ? colour & 15 : colour & (m->mode == 0x13 ? 255 : 15), mix); else if (!mix) dot(m, cx * 8 + x, cy * m->tall + y, paper, false); }
 }
 static void scroll(Machine *m, int n, int attr, int x0, int y0, int x1, int y1) {       // n > 0 up, < 0 down, 0 clears
     if (x1 >= m->cols) x1 = m->cols - 1;
@@ -95,17 +156,23 @@ static void scroll(Machine *m, int n, int attr, int x0, int y0, int x1, int y1) 
                     i < h - by ? vga_mem_read(m->vga, text_at(m, x, from) + (uint32_t)k) : k ? (uint8_t)attr : ' ');
     }
 }
-static bool in_text(Machine *m) { return !m->vbe_mode && (m->mode <= 3 || m->mode == 7); }
+static void clear_dots(Machine *m, int n, int colour, int x0, int y0, int x1, int y1) {     // the picture modes' scroll, in cells
+    int t = m->tall, top = y0 * t, h = (y1 - y0 + 1) * t, by = (n < 0 ? -n : n) * t;
+    if (!by || by > h) by = h;
+    for (int i = 0; i < h; i++) { int y = n < 0 ? top + h - 1 - i : top + i, from = n < 0 ? y - by : y + by;
+        for (int x = x0 * 8; x < (x1 + 1) * 8; x++) dot(m, x, y, i < h - by ? dot(m, x, from, -1, false) : colour, false); }
+}
+static int ink = 7;
 void bios_putc(Machine *m, int c) {
-    uint8_t *b = m->mem + 0x450;
-    if (!in_text(m)) return;                                // letters over a picture: not done
+    uint8_t *b = m->mem + 0x450; bool text = in_text(m);
+    if (m->vbe_mode) return;
     if (c == 7) return;
     if (c == 8) { if (b[0]) b[0]--; }
     else if (c == 13) b[0] = 0;
     else if (c == 10) b[1]++;
-    else { vga_mem_write(m->vga, text_at(m, b[0], b[1]), (uint8_t)c); if (++b[0] >= m->cols) { b[0] = 0; b[1]++; } }
-    if (b[1] >= m->rows) { b[1] = (uint8_t)(m->rows - 1); scroll(m, 1, 7, 0, 0, m->cols - 1, m->rows - 1); }
-    cursor(m);
+    else { if (text) vga_mem_write(m->vga, text_at(m, b[0], b[1]), (uint8_t)c); else letter(m, b[0], b[1], c, ink); if (++b[0] >= m->cols) { b[0] = 0; b[1]++; } }
+    if (b[1] >= m->rows) { b[1] = (uint8_t)(m->rows - 1); if (text) scroll(m, 1, 7, 0, 0, m->cols - 1, m->rows - 1); else clear_dots(m, 1, 0, 0, 0, m->cols - 1, m->rows - 1); }
+    if (text) cursor(m);
 }
 
 static const struct { int n, w, h, bpp; } VBE[] = {
@@ -173,16 +240,28 @@ static void video(Machine *m) {
     case 0x05: break;
     case 0x06: case 0x07:
         if (in_text(m)) scroll(m, hi(m, AX) == 6 ? (int)lo(m, AX) : -(int)lo(m, AX), (int)hi(m, BX), (int)lo(m, CX), (int)hi(m, CX), (int)lo(m, DX), (int)hi(m, DX));
+        else clear_dots(m, hi(m, AX) == 6 ? (int)lo(m, AX) : -(int)lo(m, AX), (int)hi(m, BX) & 15, (int)lo(m, CX), (int)hi(m, CX), (int)lo(m, DX), (int)hi(m, DX));
         break;
     case 0x08: set16(m, AX, in_text(m) ? vga_mem_read(m->vga, text_at(m, cur[0], cur[1])) | (unsigned)vga_mem_read(m->vga, text_at(m, cur[0], cur[1]) + 1) << 8 : 0x0720); break;
     case 0x09: case 0x0A:
         if (in_text(m)) for (unsigned i = 0; i < r16(m, CX) && text_at(m, cur[0], cur[1]) + i * 2 < 0x20000; i++) {
             vga_mem_write(m->vga, text_at(m, cur[0], cur[1]) + i * 2, (uint8_t)lo(m, AX));
             if (hi(m, AX) == 9) vga_mem_write(m->vga, text_at(m, cur[0], cur[1]) + i * 2 + 1, (uint8_t)lo(m, BX));
-        }
+        } else for (unsigned i = 0; i < r16(m, CX) && cur[0] + i < (unsigned)m->cols; i++) letter(m, cur[0] + (int)i, cur[1], (int)lo(m, AX), (int)lo(m, BX));
         break;
     case 0x0B: break;
-    case 0x0E: bios_putc(m, (int)lo(m, AX)); break;
+    case 0x0C: if (!in_text(m) && !m->vbe_mode) dot(m, (int)r16(m, CX), (int)r16(m, DX), (int)lo(m, AX) & (m->mode == 0x13 ? 255 : 127), m->mode != 0x13 && lo(m, AX) & 0x80); break;
+    case 0x0D: setlo(m, AX, in_text(m) || m->vbe_mode ? 0 : (unsigned)dot(m, (int)r16(m, CX), (int)r16(m, DX), -1, false)); break;
+    case 0x0E: ink = lo(m, BX) ? (int)lo(m, BX) : 7; bios_putc(m, (int)lo(m, AX)); ink = 7; break;
+    case 0x13: {                                            // a string, with or without its colours
+        const uint8_t *p = at(m, m->r.seg[ES], r16(m, BP)); uint8_t *place = b + 0x50, was[2] = {place[0], place[1]}; int with = (int)lo(m, AX) & 2;
+        place[0] = (uint8_t)lo(m, DX); place[1] = (uint8_t)hi(m, DX);
+        for (unsigned i = 0; i < r16(m, CX); i++) { int c = *p++, a = with ? *p++ : (int)lo(m, BX);
+            if (c != 7 && c != 8 && c != 10 && c != 13 && in_text(m)) vga_mem_write(m->vga, text_at(m, place[0], place[1]) + 1, (uint8_t)a);
+            ink = a; bios_putc(m, c); }
+        ink = 7;
+        if (!(lo(m, AX) & 1)) { place[0] = was[0]; place[1] = was[1]; if (in_text(m)) cursor(m); }
+        break; }
     case 0x0F: set16(m, AX, (unsigned)(m->mode | m->cols << 8)); sethi(m, BX, b[0x62]); break;
     case 0x10:
         switch (lo(m, AX)) {
@@ -199,7 +278,24 @@ static void video(Machine *m) {
         case 0x17: { uint8_t *p = at(m, m->r.seg[ES], r16(m, DX)); vga(m, 0x3C7, (int)r16(m, BX)); for (unsigned i = 0; i < r16(m, CX) * 3; i++) p[i] = (uint8_t)vga_ioport_read(m->vga, 0x3C9); break; }
         }
         break;
-    case 0x11: if (lo(m, AX) == 0x30) { m->r.seg[ES] = ROM_SEG; set16(m, BP, 0x8000); set16(m, CX, 16); setlo(m, DX, (unsigned)m->rows - 1); } else if (in_text(m)) font(m); break;
+    case 0x11:
+        if (lo(m, AX) == 0x30) { m->r.seg[ES] = ROM_SEG; set16(m, BP, 0x8000); set16(m, CX, (unsigned)m->tall); setlo(m, DX, (unsigned)m->rows - 1); break; }
+        if (!in_text(m)) break;
+        if (lo(m, AX) == 0x00 || lo(m, AX) == 0x10) {       // the program's own letters
+            const uint8_t *p = at(m, m->r.seg[ES], r16(m, BP)); int tall = (int)hi(m, BX);
+            pair(m, 0x3C4, 2, 4); pair(m, 0x3C4, 4, 6); pair(m, 0x3CE, 5, 0); pair(m, 0x3CE, 6, 4);
+            for (unsigned c = 0; c < r16(m, CX); c++) for (int y = 0; y < tall && y < 32; y++) vga_mem_write(m->vga, ((r16(m, DX) + c) & 255) * 32 + (uint32_t)y, *p++);
+            pair(m, 0x3C4, 2, 3); pair(m, 0x3C4, 4, 2); pair(m, 0x3CE, 5, 0x10); pair(m, 0x3CE, 6, 0x0E);
+        } else {
+            int tall = (lo(m, AX) & 15) == 2 ? 8 : (lo(m, AX) & 15) == 1 ? 14 : 16;
+            font(m, tall);
+            if (lo(m, AX) & 0x10) {                         // and as many lines as then fit
+                m->tall = tall; m->rows = 400 / tall;
+                pair(m, 0x3D4, 9, 0x40 | (tall - 1)); pair(m, 0x3D4, 10, tall - 3); pair(m, 0x3D4, 11, tall - 2); pair(m, 0x3D4, 0x12, (m->rows * tall - 1) & 255);
+                b[0x84] = (uint8_t)(m->rows - 1); put16(b + 0x85, (unsigned)tall);
+            }
+        }
+        break;
     case 0x12: if (lo(m, BX) == 0x10) { set16(m, BX, 0x0003); set16(m, CX, 0x0009); } else if (lo(m, BX) >= 0x30) setlo(m, AX, 0x12); break;
     case 0x1A: if (!lo(m, AX)) { setlo(m, AX, 0x1A); set16(m, BX, 0x0008); } break;
     case 0x4F: vesa(m); break;
@@ -260,8 +356,8 @@ static void mouse(Machine *m) {
     static const int step = 8;
     unsigned b = r16(m, BX) & 3; if (b > 2) b = 2;
     switch (r16(m, AX)) {
-    case 0x00: case 0x21: set16(m, AX, 0xFFFF); set16(m, BX, 2); m->mouse.shown = 0; m->mouse.minx = m->mouse.miny = 0;
-        m->mouse.maxx = 639; if (!m->vbe_mode) m->mouse.maxy = m->mode == 0x12 ? 479 : 199; bios_mouse_moved(m); break;
+    case 0x00: case 0x21: set16(m, AX, 0xFFFF); set16(m, BX, 2); m->mouse.mask = m->mouse.pending = 0; m->mouse.shown = 0; m->mouse.minx = m->mouse.miny = 0;
+        m->mouse.maxx = 639; if (!m->vbe_mode) m->mouse.maxy = m->high - 1; bios_mouse_moved(m); break;
     case 0x01: m->mouse.shown++; break;
     case 0x02: m->mouse.shown--; break;
     case 0x03: set16(m, BX, (unsigned)m->mouse.buttons); set16(m, CX, (unsigned)m->mouse.mx); set16(m, DX, (unsigned)m->mouse.my); break;
@@ -271,7 +367,11 @@ static void mouse(Machine *m) {
     case 0x07: m->mouse.minx = (int16_t)r16(m, CX); m->mouse.maxx = (int16_t)r16(m, DX); bios_mouse_moved(m); break;
     case 0x08: m->mouse.miny = (int16_t)r16(m, CX); m->mouse.maxy = (int16_t)r16(m, DX); bios_mouse_moved(m); break;
     case 0x0B: { static int px, py; set16(m, CX, (unsigned)(m->mouse.mx - px)); set16(m, DX, (unsigned)(m->mouse.my - py)); px = m->mouse.mx; py = m->mouse.my; break; }
-    case 0x0C: case 0x14: if (r16(m, CX)) say(m, "a mouse handler was asked for: not done"); break;
+    case 0x0C: case 0x14: {
+        unsigned was = (unsigned)m->mouse.mask, off = m->mouse.handler, seg = m->mouse.handler_seg;
+        m->mouse.mask = (int)r16(m, CX); m->mouse.handler = r16(m, DX); m->mouse.handler_seg = m->r.seg[ES]; m->mouse.pending = 0;
+        if (r16(m, AX) == 0x14) { set16(m, CX, was); set16(m, DX, off); m->r.seg[ES] = seg; }
+        break; }
     case 0x1B: set16(m, BX, step); set16(m, CX, step); set16(m, DX, 0); break;
     case 0x24: set16(m, BX, 0x0800); set16(m, CX, 0x0400); break;
     }
@@ -303,12 +403,64 @@ static void services(Machine *m) {
         uint32_t from = (get32(g + 0x12) & 0xFFFFFF) | (uint32_t)g[0x17] << 24, to = (get32(g + 0x1A) & 0xFFFFFF) | (uint32_t)g[0x1F] << 24, n = r16(m, CX) * 2;
         if (from + n <= m->mem_size && to + n <= m->mem_size) { memmove(m->mem + to, m->mem + from, n); sethi(m, AX, 0); return; }
         break; }
-    case 0x88: set16(m, AX, ext > 0xFFFF ? 0xFFFF : ext); return;
+    case 0x88: for (int i = 0; i < 64; i++) if (m->xms[i].used) ext = 0;                 // whoever took it by XMS has it
+        set16(m, AX, ext > 0xFFFF ? 0xFFFF : ext); return;
     case 0xE8:
         if (lo(m, AX) == 1) { set16(m, AX, ext > 15360 ? 15360 : ext); set16(m, CX, r16(m, AX)); set16(m, BX, ext > 15360 ? (ext - 15360) / 64 : 0); set16(m, DX, r16(m, BX)); return; }
         break;
     }
     sethi(m, AX, 0x86); flag(m, CF, true);
+}
+// ---- extended memory by handles, XMS 2.0 and 3.0: blocks of 1 KB from 1 MB + 64 KB up
+#define XMS_FROM 0x110000u
+static uint32_t xms_most(Machine *m, uint32_t *all, uint32_t want, uint32_t *place) {      // the largest gap; and the first that holds `want`
+    uint32_t at_ = XMS_FROM, most = 0; *all = 0; if (place) *place = 0;
+    for (;;) {
+        uint32_t next = m->mem_size; int who = -1;
+        for (int i = 0; i < 64; i++) if (m->xms[i].used && m->xms[i].size && m->xms[i].at >= at_ && m->xms[i].at < next) { next = m->xms[i].at; who = i; }
+        uint32_t gap = next - at_; *all += gap; if (gap > most) most = gap;
+        if (place && !*place && gap >= want) *place = at_;
+        if (who < 0) return most;
+        at_ = next + m->xms[who].size;
+    }
+}
+void xms_call(Machine *m) {
+    unsigned f = hi(m, AX), h = r16(m, DX) - 1, ok = 1, e = 0; uint32_t all, most, place; bool wide = f >= 0x80; bool good = h < 64 && m->xms[h].used;
+    switch (f) {
+    case 0x00: set16(m, AX, 0x0300); set16(m, BX, 0x0001); set16(m, DX, 0); return;
+    case 0x01: case 0x02: ok = 0; e = 0x90; break;          // no high memory area
+    case 0x03: case 0x04: case 0x05: case 0x06: case 0x07: break;                         // A20: always open
+    case 0x08: case 0x88: most = xms_most(m, &all, 0, NULL) >> 10; all >>= 10;
+        if (wide) { m->r.gpr[AX] = most; m->r.gpr[DX] = all; m->r.gpr[CX] = m->mem_size - 1; } else { set16(m, AX, most > 65535 ? 65535 : most); set16(m, DX, all > 65535 ? 65535 : all); }
+        setlo(m, BX, 0); return;
+    case 0x09: case 0x89: {
+        uint32_t want = (wide ? m->r.gpr[DX] : r16(m, DX)) << 10; for (h = 0; h < 64 && m->xms[h].used; h++) ;
+        if (h == 64) { ok = 0; e = 0xA1; set16(m, DX, 0); break; }
+        xms_most(m, &all, want, &place); if (!place) { ok = 0; e = 0xA0; set16(m, DX, 0); break; }
+        m->xms[h].used = true; m->xms[h].at = place; m->xms[h].size = want; m->xms[h].locks = 0; set16(m, DX, h + 1); break; }
+    case 0x0A: if (!good) { ok = 0; e = 0xA2; } else if (m->xms[h].locks) { ok = 0; e = 0xAB; } else m->xms[h].used = false; break;
+    case 0x0B: {
+        const uint8_t *p = at(m, m->r.seg[DS], r16(m, SI)); uint32_t n = get32(p), a[2]; ok = 1;
+        for (int i = 0; i < 2 && ok; i++) { unsigned w = get16(p + 4 + i * 6), off = get16(p + 6 + i * 6), seg = get16(p + 8 + i * 6);
+            if (!w) { a[i] = seg * 16 + off; if (a[i] + (uint64_t)n > XMS_FROM) { ok = 0; e = 0xA7; } }
+            else if (w > 64 || !m->xms[w - 1].used) { ok = 0; e = i ? 0xA5 : 0xA3; }
+            else { uint32_t o = seg << 16 | off; if ((uint64_t)o + n > m->xms[w - 1].size) { ok = 0; e = i ? 0xA6 : 0xA4; } a[i] = m->xms[w - 1].at + o; } }
+        if (ok) memmove(m->mem + a[1], m->mem + a[0], n);
+        break; }
+    case 0x0C: if (!good) { ok = 0; e = 0xA2; break; } m->xms[h].locks++; set16(m, DX, m->xms[h].at >> 16); set16(m, BX, m->xms[h].at); set16(m, AX, 1); return;
+    case 0x0D: if (!good) { ok = 0; e = 0xA2; } else if (!m->xms[h].locks) { ok = 0; e = 0xAA; } else m->xms[h].locks--; break;
+    case 0x0E: case 0x8E: { if (!good) { ok = 0; e = 0xA2; break; } int left = 0; for (int i = 0; i < 64; i++) left += !m->xms[i].used;
+        sethi(m, BX, (unsigned)m->xms[h].locks); if (wide) { set16(m, CX, (unsigned)left); m->r.gpr[DX] = m->xms[h].size >> 10; } else { setlo(m, BX, (unsigned)left); set16(m, DX, m->xms[h].size >> 10); } set16(m, AX, 1); return; }
+    case 0x0F: case 0x8F: {
+        uint32_t want = (wide ? m->r.gpr[BX] : r16(m, BX)) << 10; if (!good) { ok = 0; e = 0xA2; break; } if (m->xms[h].locks) { ok = 0; e = 0xAB; break; }
+        if (want <= m->xms[h].size) { m->xms[h].size = want; break; }
+        uint32_t from = m->xms[h].at, had = m->xms[h].size;
+        m->xms[h].size = 0; xms_most(m, &all, want, &place); m->xms[h].size = had;
+        if (!place) { ok = 0; e = 0xA0; break; } memmove(m->mem + place, m->mem + from, had); m->xms[h].at = place; m->xms[h].size = want; break; }
+    case 0x10: case 0x11: case 0x12: ok = 0; e = 0xB1; set16(m, DX, 0); break;               // no upper memory
+    default: ok = 0; e = 0x80;
+    }
+    set16(m, AX, ok); if (!ok) setlo(m, BX, e);
 }
 void bios_call(Machine *m, int n) {
     int k;
@@ -333,7 +485,17 @@ void bios_call(Machine *m, int n) {
         }
         break;
     case 0x1A: clock_(m); break;
-    case 0x2F: break;                                       // nothing resident answers
+    case 0x2F:                                              // of the resident things, XMS answers
+        if (r16(m, AX) == 0x4300) setlo(m, AX, 0x80);
+        else if (r16(m, AX) == 0x4310) { m->r.seg[ES] = ROM_SEG; set16(m, BX, XMS_ENTRY); }
+        break;
+    case 0x74:                                              // the mouse moved: its handler is called by the stub, when there is one
+        machine_irq(m, 12, 0);
+        k = m->mouse.pending & m->mouse.mask; m->mouse.pending = 0;
+        if (!k) { m->wait = true; break; }                  // carry: no call
+        put16(at(m, ROM_SEG, MOUSE_TARGET), m->mouse.handler); put16(at(m, ROM_SEG, MOUSE_TARGET + 2), m->mouse.handler_seg);
+        set16(m, AX, (unsigned)k); set16(m, BX, (unsigned)m->mouse.buttons); set16(m, CX, (unsigned)m->mouse.mx); set16(m, DX, (unsigned)m->mouse.my); set16(m, SI, (unsigned)m->mouse.mx * 8 & 0xFFFF); set16(m, DI, (unsigned)m->mouse.my * 8 & 0xFFFF);
+        break;
     case 0x33: if (r16(m, AX) == 3) machine_look(m); mouse(m); break;
     case 0x00: say(m, "the program divided by zero"); m->exit_code = 255; m->ended = true; break;
     case 0x06: say(m, "an instruction this processor does not know, at %04X:%04X", get16(m->mem + m->frame + 2), get16(m->mem + m->frame)); m->exit_code = 255; m->ended = true; break;
@@ -345,14 +507,22 @@ void bios_start(Machine *m) {
     static const uint8_t irq0[] = { 0xE6, 0, 0xCD, 0x1C, 0x50, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF };
     static const uint8_t irq1[] = { 0xE6, 0, 0x50, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF };
     static const uint8_t irq2[] = { 0x50, 0xB0, 0x20, 0xE6, 0xA0, 0xE6, 0x20, 0x58, 0xCF };
+    // pusha, the segments, out; no call on carry; call far [cs:MOUSE_TARGET]; back, both controllers told
+    static const uint8_t irq12[] = { 0x60, 0x1E, 0x06, 0xE6, 0, 0x72, 0x05, 0x2E, 0xFF, 0x1E, MOUSE_TARGET & 255, MOUSE_TARGET >> 8, 0xB0, 0x20, 0xE6, 0xA0, 0xE6, 0x20, 0x07, 0x1F, 0x61, 0xCF };
+    static const uint8_t xms[] = { 0xEB, 0x03, 0x90, 0x90, 0x90, 0xE6, 0xF7, 0xCB };      // as every driver's begins, so that others can hook it
     uint8_t *rom = m->mem + ROM_SEG * 16;
+    memcpy(rom + XMS_ENTRY, xms, sizeof xms);
     for (int n = 0; n < 256; n++) {
         uint8_t *s = rom + STUB(n);
         if (n == 0x08) memcpy(s, irq0, sizeof irq0);
         else if (n > 0x08 && n < 0x10) memcpy(s, n == 9 ? irq1 : irq1 + 2, n == 9 ? sizeof irq1 : sizeof irq1 - 2);
         else if (n >= 0x70 && n < 0x78) memcpy(s, irq2, sizeof irq2);
         else s[0] = 0xCF;
-        for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][0] == n) { if (s[0] == 0xCF) memcpy(s, plain, sizeof plain); s[1] = TRAPS[i][1]; }
+        for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][0] == n) {
+            if (n == 0x74) { memcpy(s, irq12, sizeof irq12); s[4] = (uint8_t)TRAPS[i][1]; continue; }
+            if (s[0] == 0xCF) memcpy(s, plain, sizeof plain);
+            s[1] = (uint8_t)TRAPS[i][1];
+        }
         put16(m->mem + n * 4, STUB(n)); put16(m->mem + n * 4 + 2, ROM_SEG);
     }
     strcpy((char *)rom + 0xFE00, "MIDIDOS");
@@ -364,7 +534,7 @@ void bios_start(Machine *m) {
     uint8_t *b = m->mem + 0x400;
     put16(b + 0x08, 0x378); put16(b + 0x10, 0x0022); put16(b + 0x13, 639);
     put16(b + 0x1A, 0x1E); put16(b + 0x1C, 0x1E); put16(b + 0x80, 0x1E); put16(b + 0x82, 0x3E); b[0x96] = 0x10;
-    static const struct { int port, v; } pic[] = { {0x20,0x11},{0x21,8},{0x21,4},{0x21,1},{0x21,0xB8},{0xA0,0x11},{0xA1,0x70},{0xA1,2},{0xA1,1},{0xA1,0x9D} };
+    static const struct { int port, v; } pic[] = { {0x20,0x11},{0x21,8},{0x21,4},{0x21,1},{0x21,0xB8},{0xA0,0x11},{0xA1,0x70},{0xA1,2},{0xA1,1},{0xA1,0x8D} };
     for (unsigned i = 0; i < sizeof pic / sizeof *pic; i++) i8259_ioport_write(m->pic, (uint32_t)pic[i].port, (uint32_t)pic[i].v);
     i8254_ioport_write(m->pit, 0x43, 0x36); i8254_ioport_write(m->pit, 0x40, 0); i8254_ioport_write(m->pit, 0x40, 0);
     ps2_keyboard_set_translation(m->kbd, 1);                 // scan codes of set 1, as every DOS program expects
