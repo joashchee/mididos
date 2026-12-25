@@ -8,6 +8,35 @@ static uint64_t micros(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC,
 uint32_t get_uticks(void) { return (uint32_t)micros(); }
 void *bigmalloc(size_t n) { void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); return p == MAP_FAILED ? NULL : p; }
 
+// A halted processor rests here (the Makefile and project.yml name it in place of tiny386's usleep(1), which woke a thread tens of thousands of
+// times a second). A quarter of the timer's period at most, so that no tick comes noticeably late, and never over a quarter of a millisecond.
+static _Thread_local Machine *resting;
+int machine_rest(unsigned ignored) {
+    (void)ignored;
+    long count = resting ? pit_get_initial_count(resting->pit, 0) : 0, ns = (count ? count : 65536) * 838L / 4;
+    struct timespec t = {0, ns > 250000 ? 250000 : ns < 20000 ? 20000 : ns};
+    uint64_t from = micros();
+    int e = nanosleep(&t, NULL);
+    if (resting) resting->counts.halted_us += (long long)(micros() - from);
+    return e;
+}
+// A program that waits without halting asks the same thing again and again: is the screen's retrace on, is there a key, where is the mouse.
+// When some forty such questions come within 15 us of each other there is nothing between them but the loop, so the thread rests a moment.
+void machine_look(Machine *m) {
+    uint64_t now = micros();
+    uint64_t gap = now - m->looked;
+    m->looks = gap < 15 ? m->looks + 1 : gap < 60 ? m->looks - m->looks / 4 : 0;      // an interrupt between two questions is no reason to start over
+    if (m->looks >= 40) {
+        struct timespec t = {0, m->looks < 60 ? 60000 : 150000};
+        if (m->looks > 80) m->looks = 80;
+        nanosleep(&t, NULL);
+        uint64_t after = micros();
+        m->counts.waits++; m->counts.waited_us += (long long)(after - now); now = after;
+    }
+    m->looked = now;
+}
+MachineCounts machine_counts(Machine *m) { m->counts.instructions = cpui386_get_cycle(m->cpu); return m->counts; }
+
 void say(Machine *m, const char *format, ...) {
     char line[300]; va_list a;
     if (!m->setup.text) return;
@@ -16,12 +45,13 @@ void say(Machine *m, const char *format, ...) {
 }
 
 static void raise_irq(void *cpu, PicState2 *pic) { (void)pic; cpui386_raise_irq(cpu); }
-static int read_irq(void *o) { Machine *m = o; int n = i8259_read_irq(m->pic); if (n == 9) m->key_held = false; return n; }
+static int read_irq(void *o) { Machine *m = o; int n = i8259_read_irq(m->pic); m->counts.interrupts++; if (n == 9) m->key_held = false; return n; }
 static void set_irq(void *pic, int irq, int level) { i8259_set_irq(pic, irq, level); }
 static void reset_asked(void *o) { ((Machine *)o)->ended = true; }
 
 // an interrupt stub's OUT: our BIOS or DOS answers, with the caller's registers in m->r
 static void trap(Machine *m, int n) {
+    m->counts.traps++;
     CPUI386_State before;
     cpui386_get_state(m->cpu, &m->r);
     before = m->r;
@@ -30,6 +60,7 @@ static void trap(Machine *m, int n) {
     static int trace = -1; if (trace < 0) trace = getenv("MACHINE_TRACE") != NULL;
     if (trace && n != 8) fprintf(stderr, "int %02X ax=%04X bx=%04X cx=%04X dx=%04X ds=%04X es=%04X from %04X:%04X ss:sp %04X:%04X\n", n, r16(m, AX), r16(m, BX), r16(m, CX), r16(m, DX),
         m->r.seg[DS], m->r.seg[ES], get16(m->mem + m->frame + 2), get16(m->mem + m->frame), m->r.seg[SS], r16(m, SP));
+    if (n == 0x10 || n == 0x21 || n == 0x29) m->drawn_on = true;                       // our own BIOS and DOS draw past the callbacks
     if (n >= 0x20 && n <= 0x2F && n != 0x2F) dos_call(m, n); else bios_call(m, n);
     if (!m->wait) {
         for (int i = 0; i < 8; i++) if (m->r.gpr[i] != before.gpr[i]) cpui386_set_gpr(m->cpu, i, m->r.gpr[i]);
@@ -55,6 +86,7 @@ static uint8_t in8(void *o, int p) {
     case 0x20: case 0x21: case 0xA0: case 0xA1: return (uint8_t)i8259_ioport_read(m->pic, (uint32_t)p);
     case 0x40: case 0x41: case 0x42: case 0x43: return (uint8_t)i8254_ioport_read(m->pit, (uint32_t)p);
     case 0x60: return (uint8_t)read_key_port(m);
+    case 0x3DA: machine_look(m); break;
     case 0x61: return (uint8_t)pcspk_ioport_read(m->speaker);
     case 0x64: return (uint8_t)kbd_read_status(m->i8042, (uint32_t)p);
     case 0x70: case 0x71: return cmos_ioport_read(m->cmos, p);
@@ -107,7 +139,7 @@ static void out8(void *o, int p, uint8_t v) {
     else if (p >= 0x89 && p <= 0x8F) i8257_write_page(m->hdma, (uint32_t)p - 0x88, v);
     else if (p >= 0xC0 && p <= 0xCF) i8257_write_chan(m->hdma, (uint32_t)p - 0xC0, v, 1);
     else if (p >= 0xD0 && p <= 0xDF) i8257_write_cont(m->hdma, (uint32_t)p - 0xD0, v, 1);
-    else if ((p >= 0x3B4 && p <= 0x3B5) || p == 0x3BA || (p >= 0x3C0 && p <= 0x3DF)) vga_ioport_write(m->vga, (uint32_t)p, v);
+    else if ((p >= 0x3B4 && p <= 0x3B5) || p == 0x3BA || (p >= 0x3C0 && p <= 0x3DF)) { m->drawn_on = true; vga_ioport_write(m->vga, (uint32_t)p, v); }
 }
 static uint16_t in16(void *o, int p) {
     if (p == 0x1CE || p == 0x1CF) return (uint16_t)vbe_read(((Machine *)o)->vga, (uint32_t)p - 0x1CE);
@@ -115,7 +147,7 @@ static uint16_t in16(void *o, int p) {
     return (uint16_t)(in8(o, p) | in8(o, p + 1) << 8);
 }
 static void out16(void *o, int p, uint16_t v) {
-    if (p == 0x1CE || p == 0x1CF) { vbe_write(((Machine *)o)->vga, (uint32_t)p - 0x1CE, v); return; }
+    if (p == 0x1CE || p == 0x1CF) { ((Machine *)o)->drawn_on = true; vbe_write(((Machine *)o)->vga, (uint32_t)p - 0x1CE, v); return; }
     if (is_gus(p)) { gus_write16(((Machine *)o)->gus, p, v, micros()); return; }
     out8(o, p, (uint8_t)v); out8(o, p + 1, (uint8_t)(v >> 8));
 }
@@ -132,6 +164,7 @@ static uint8_t mem_r8(void *o, uint32_t a) {
 }
 static void mem_w8(void *o, uint32_t a, uint8_t v) {
     Machine *m = o;
+    m->drawn_on = true;
     if (a >= LFB) { if (a - LFB < m->vram_size) m->vram[a - LFB] = v; }
     else if (a < 0xC0000) vga_mem_write(m->vga, a - 0xA0000, v);
 }
@@ -139,16 +172,19 @@ static uint16_t mem_r16(void *o, uint32_t a) { return (uint16_t)(mem_r8(o, a) | 
 static uint32_t mem_r32(void *o, uint32_t a) { return mem_r16(o, a) | (uint32_t)mem_r16(o, a + 2) << 16; }
 static void mem_w16(void *o, uint32_t a, uint16_t v) {
     Machine *m = o;
+    m->drawn_on = true;
     if (a >= LFB) { if (a - LFB + 1 < m->vram_size) memcpy(m->vram + (a - LFB), &v, 2); }
     else if (a < 0xC0000) vga_mem_write16(m->vga, a - 0xA0000, v);
 }
 static void mem_w32(void *o, uint32_t a, uint32_t v) {
     Machine *m = o;
+    m->drawn_on = true;
     if (a >= LFB) { if (a - LFB + 3 < m->vram_size) memcpy(m->vram + (a - LFB), &v, 4); }
     else if (a < 0xC0000) vga_mem_write32(m->vga, a - 0xA0000, v);
 }
 static bool mem_many(void *o, uint32_t a, uint8_t *b, int n) {
     Machine *m = o;
+    m->drawn_on = true;
     if (a >= LFB) { if (a - LFB + (uint32_t)n > m->vram_size) return false; memcpy(m->vram + (a - LFB), b, (size_t)n); return true; }
     return a < 0xC0000 && vga_mem_write_string(m->vga, a - 0xA0000, b, n);
 }
@@ -186,6 +222,7 @@ Machine *machine_new(const MachineSetup *setup) {
 }
 bool machine_start(Machine *m, const char *program, const char *arguments) { m->ended = false; return dos_start(m, program, arguments); }
 bool machine_run(Machine *m) {
+    resting = m;
     i8254_update_irq(m->pit);
     cmos_update_irq(m->cmos);
     kbd_step(m->i8042);
@@ -198,7 +235,11 @@ bool machine_run(Machine *m) {
 }
 int machine_exit_code(const Machine *m) { return m->exit_code; }
 static void drawn(void *o, int x, int y, int w, int h) { (void)o; (void)x; (void)y; (void)w; (void)h; }
+bool machine_picture_changed(Machine *m) {              // text has a cursor that blinks: eight looks a second are enough
+    return m->drawn_on || (!m->vbe_mode && m->mode <= 7 && micros() - m->blink > 125000);
+}
 const uint32_t *machine_picture(Machine *m, int *w, int *h) {
+    m->drawn_on = false; m->blink = micros();
     vga_refresh(m->vga, drawn, NULL, 1);
     *w = m->vbe_mode ? 640 : m->mode == 0x13 || m->mode == 0x12 || m->mode == 0x11 ? 640 : MACHINE_W;      // drawn in the middle
     *h = m->vbe_mode ? m->mouse_h : m->mode == 0x12 || m->mode == 0x11 ? 480 : 400;

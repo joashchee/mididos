@@ -17,4 +17,8 @@ the MPU-401's intelligent mode, a built-in MIDI synthesizer.
     build/host/run -d DATA_FOLDER FOLDER 'C:\PROGRAM.EXE'
     scripts/build-app.sh check   # compiles the app for iPhone and iPad; without `check` it makes the Xcode project (XcodeGen)
 
+    scripts/pull-reports.sh      # copies the app's reports from a connected device to build/reports
+
+The app writes a report of each run (Files, On My iPhone, MIDIDOS, Reports): the device's model, load, sound and heat, second by second.
+
 `engine/` is the machine, `host/` the test runner, `app/` the app. `scripts/check-licences.sh` fails on any GPL or LGPL source.

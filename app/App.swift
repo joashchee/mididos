@@ -31,7 +31,7 @@ struct Root: View {
             List {
                 if session.programs.isEmpty { Text("Choose a folder with DOS programs. It becomes drive C:.") }
                 ForEach(session.programs, id: \.self) { p in Button(p) { session.start(p) } }
-                if let last = session.lastRun { Section("Last run") { Text(last).font(.footnote.monospaced()) } }
+                if let last = session.lastRun { Section("Last run") { Text(last).font(.footnote.monospaced()); if let file = session.lastReport { ShareLink("Share the report", item: file) } } }
             }
             .navigationTitle("MIDIDOS")
             .toolbar {

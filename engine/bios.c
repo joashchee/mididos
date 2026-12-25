@@ -327,14 +327,14 @@ void bios_call(Machine *m, int n) {
         case 0x00:
             if ((k = bios_key(m, true)) < 0) { m->wait = true; break; }
             set16(m, AX, hi(m, AX) == 0 && (k & 255) == 0xE0 ? (unsigned)k & 0xFF00 : (unsigned)k); break;
-        case 0x01: k = bios_key(m, false); flag(m, ZF, k < 0); if (k >= 0) set16(m, AX, hi(m, AX) == 1 && (k & 255) == 0xE0 ? (unsigned)k & 0xFF00 : (unsigned)k); break;
+        case 0x01: if ((k = bios_key(m, false)) < 0) machine_look(m); flag(m, ZF, k < 0); if (k >= 0) set16(m, AX, hi(m, AX) == 1 && (k & 255) == 0xE0 ? (unsigned)k & 0xFF00 : (unsigned)k); break;
         case 0x02: setlo(m, AX, m->mem[0x417]); break;
         case 0x05: key_store(m, r16(m, CX)); setlo(m, AX, 0); break;
         }
         break;
     case 0x1A: clock_(m); break;
     case 0x2F: break;                                       // nothing resident answers
-    case 0x33: mouse(m); break;
+    case 0x33: if (r16(m, AX) == 3) machine_look(m); mouse(m); break;
     case 0x00: say(m, "the program divided by zero"); m->exit_code = 255; m->ended = true; break;
     case 0x06: say(m, "an instruction this processor does not know, at %04X:%04X", get16(m->mem + m->frame + 2), get16(m->mem + m->frame)); m->exit_code = 255; m->ended = true; break;
     }

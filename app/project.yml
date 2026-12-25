@@ -8,12 +8,14 @@ targets:
       - { path: ../app, excludes: ["*.yml"] }
       - { path: ../engine }
       - { path: ../build/parts/tiny386, excludes: ["fast/**", "i386.c", "LICENSE", "*.def", "*.inc"], compilerFlags: "-w" }
-      - { path: ../build/parts/tiny386/fast/fast.c, compilerFlags: "-w" }
+      - { path: ../build/parts/tiny386/fast/fast.c, compilerFlags: "-w -include unistd.h -Dusleep=machine_rest" }
       - { path: ../build/parts/ymfm/src, compilerFlags: "-w", excludes: ["*.ipp"] }
       - { path: ../build/LICENCES.txt, buildPhase: resources }
+      - { path: ../build/BUILD.txt, buildPhase: resources }
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.scorelessmusic.mididos
       PRODUCT_NAME: MIDIDOS
+      DEVELOPMENT_TEAM: "${MIDIDOS_TEAM}"
       MARKETING_VERSION: "0.1.0"
       CURRENT_PROJECT_VERSION: "1"
       TARGETED_DEVICE_FAMILY: "1,2"

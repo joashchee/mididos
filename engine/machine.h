@@ -19,11 +19,16 @@ typedef struct {
 
 enum { MACHINE_W = 720, MACHINE_H = 480, MACHINE_RATE = 44100 };
 
+// since the start, for a report
+typedef struct { long long instructions, halted_us, waited_us; long waits, interrupts, traps; } MachineCounts;
+
 Machine *machine_new(const MachineSetup *setup);
 bool machine_start(Machine *m, const char *program, const char *arguments);   // a DOS path, as C:\GAME\GAME.EXE
 bool machine_run(Machine *m);                       // a short slice; false when the program has ended
 int  machine_exit_code(const Machine *m);
+MachineCounts machine_counts(Machine *m);           // the same thread as machine_run
 void machine_audio(Machine *m, int16_t *stereo, int frames);    // any one thread; adds up to 512 frames a call
+bool machine_picture_changed(Machine *m);            // since the last machine_picture; the same thread as machine_run
 const uint32_t *machine_picture(Machine *m, int *w, int *h);    // rows are MACHINE_W pixels apart; 0x00RRGGBB
 void machine_key(Machine *m, int scancode, bool down);          // set 1; 0xE0xx for the grey keys
 void machine_mouse(Machine *m, int x, int y, int buttons);      // 0..65535 across the picture

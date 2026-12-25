@@ -16,7 +16,9 @@ final class Session: ObservableObject {
     private let gate = NSLock()                 // held for a moment only: the machine's thread takes `waiting` between two slices
     private var waiting: [(OpaquePointer) -> Void] = []
     private var stopping = false
-    private var late = 0
+    private let sound = UnsafeMutablePointer<SoundCounts>.allocate(capacity: 1)
+    private var report: Report?
+    @Published private(set) var lastReport: URL?
 
     func open(_ url: URL) {
         folder?.stopAccessingSecurityScopedResource()
@@ -40,8 +42,10 @@ final class Session: ObservableObject {
         guard let machine, machine_start(machine, "C:\\\(program)", "") else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
         }
+        sound.initialize(to: SoundCounts())
         do { try startSound(machine) } catch { machine_free(machine); self.machine = nil; problem = "There is no sound: \(error.localizedDescription)"; return }
-        running = true; stopping = false; waiting = []; image = nil; late = 0
+        running = true; stopping = false; waiting = []; image = nil; lastReport = nil
+        report = Report(program: program)
         UIApplication.shared.isIdleTimerDisabled = true
         let thread = Thread { [self] in work(machine) }
         thread.qualityOfService = .userInteractive; thread.name = "mididos machine"; thread.start()
@@ -58,23 +62,25 @@ final class Session: ObservableObject {
         return machine_new(&setup)
     }
     private func work(_ m: OpaquePointer) {
-        let began = CACurrentMediaTime(); var shown = began, told = began, told_cpu = cpu(), more = true
+        let began = CACurrentMediaTime(); var shown = began, told = began, more = true, pictures = 0, stopped = false
         while more {
             gate.lock(); let todo = waiting; waiting.removeAll(); let end = stopping; gate.unlock()
             todo.forEach { $0(m) }
-            more = machine_run(m) && !end
+            more = machine_run(m) && !end; stopped = end
             let now = CACurrentMediaTime()
-            if now - shown >= 1.0 / 60 { shown = now; let p = picture(m); DispatchQueue.main.async { self.image = p } }
+            if now - shown >= 1.0 / 60, machine_picture_changed(m) { shown = now; pictures += 1; let p = picture(m); DispatchQueue.main.async { self.image = p } }
             if now - told >= 1 {
-                let c = cpu(), percent = Int((c - told_cpu) / (now - told) * 100); told = now; told_cpu = c
+                told = now
+                let percent = report?.second(cpu: cpu(), counts: machine_counts(m), pictures: pictures, sound: sound) ?? 0
                 DispatchQueue.main.async { self.load = "\(percent)%" }
             }
         }
-        let seconds = CACurrentMediaTime() - began, used = cpu(), code = machine_exit_code(m)
+        let code = machine_exit_code(m)
         DispatchQueue.main.async { [self] in
             engine?.stop(); engine = nil; machine_free(m); machine = nil; running = false
             UIApplication.shared.isIdleTimerDisabled = false
-            lastRun = String(format: "%.0f s, processor busy %.0f %%, sound blocks late %d, exit code %d", seconds, used / max(seconds, 0.001) * 100, late, code)
+lastRun = report?.end(code: code, stopped: stopped, sound: sound.pointee) ?? "No report could be written."
+            lastReport = report?.file; report = nil
         }
     }
     private func cpu() -> Double { var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
@@ -92,7 +98,7 @@ final class Session: ObservableObject {
         try s.setCategory(.playback); try s.setPreferredSampleRate(Double(MACHINE_RATE)); try s.setPreferredIOBufferDuration(0.01); try s.setActive(true)
         let engine = AVAudioEngine(), format = AVAudioFormat(standardFormatWithSampleRate: Double(MACHINE_RATE), channels: 2)!
         let block = UnsafeMutablePointer<Int16>.allocate(capacity: 1024)
-        let node = AVAudioSourceNode(format: format) { [self] _, _, count, list in
+        let node = AVAudioSourceNode(format: format) { [sound] _, time, count, list in
             let out = UnsafeMutableAudioBufferListPointer(list), began = CACurrentMediaTime()
             var at = 0
             while at < Int(count) {                                  // 512 frames a call at most
@@ -101,7 +107,11 @@ final class Session: ObservableObject {
                 for (c, b) in out.enumerated() { let f = b.mData!.assumingMemoryBound(to: Float.self); for i in 0..<n { f[at + i] = Float(block[i * 2 + min(c, 1)]) / 32768 } }
                 at += n
             }
-            if CACurrentMediaTime() - began > Double(count) / format.sampleRate { late += 1 }
+            let took = CACurrentMediaTime() - began, start = time.pointee.mSampleTime
+            sound.pointee.blocks += 1; sound.pointee.busy += took; sound.pointee.longest = max(sound.pointee.longest, took)
+            if took > Double(count) / format.sampleRate { sound.pointee.late += 1 }
+            if sound.pointee.next >= 0, start > sound.pointee.next + 1 { sound.pointee.gaps += 1 }
+            sound.pointee.next = start + Double(count)
             return noErr
         }
         engine.attach(node); engine.connect(node, to: engine.mainMixerNode, format: format)

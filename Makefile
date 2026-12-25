@@ -4,12 +4,14 @@ T = build/parts/tiny386
 Y = build/parts/ymfm/src
 WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-empty-body
 PART = -O2 -w -I$T -I$T/fast -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST
+REST = -include unistd.h -Dusleep=machine_rest
 PARTS = fast/fast fpu i8042 i8254 i8257 i8259 misc pci pcspk sb16 vga vgafont
 OBJ = $(PARTS:%=$B/t/%.o) $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o $B/fm.o $B/machine.o $B/gus.o $B/bios.o $B/dos.o
 all: $B/run
 $B/run: $(OBJ) $B/run.o
 	$(CXX) $^ -lpthread -lm -o $@
-$B/t/%.o: $T/%.c
+$B/t/fast/fast.o: PART += $(REST)
+$B/t/%.o: $T/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(PART) -c $< -o $@
 $B/ymfm_%.o: $Y/ymfm_%.cpp

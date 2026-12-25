@@ -22,7 +22,7 @@ struct Gus {
     bool tc;                                        // a DMA transfer ended
     int32_t left[RING], right[RING]; uint32_t made, taken; double phase; int32_t was[2], is[2];
     uint64_t began; uint64_t clock;                 // frames due since `began`
-    float gain[4096];
+    float gain[4096], side[16];
     void *dma[2]; int channel; void (*irq)(void *, int); void *user; int level;
 };
 static uint32_t place(const Voice *v, uint32_t a) { return v->ctrl & 4 ? (a & 0xC0000) | (a & 0x1FFFF) << 1 : a; }
@@ -38,7 +38,7 @@ static void step(Gus *g) {                          // one of the card's own fra
             uint32_t a = v->pos >> 9; int f = (int)(v->pos & 511), s = sample(g, v, a);
             s += (sample(g, v, a + 1) - s) * f / 512;
             float x = (float)s * g->gain[v->vol >> 9 & 4095];
-            l += x * sqrtf((float)(15 - v->pan) / 15); r += x * sqrtf((float)v->pan / 15);
+            l += x * g->side[15 - v->pan]; r += x * g->side[v->pan];
             int32_t inc = v->fc >> 1; bool back = v->ctrl & 0x40, over; int64_t p = (int64_t)v->pos + (back ? -inc : inc), past;
             over = back ? p <= (int64_t)v->start : p >= (int64_t)v->end;
             if (over) {
@@ -237,6 +237,7 @@ Gus *gus_new(void *dma, void *hdma, int channel, void (*irq)(void *, int), void 
     g->ram = calloc(1, RAM); g->active = 14; g->mix = 0x0B; g->channel = channel; g->dma[0] = dma; g->dma[1] = hdma; g->irq = irq; g->user = user;
     for (int i = 0; i < 32; i++) g->v[i] = (Voice){ .ctrl = 1, .ramp = 1, .pan = 7 };
     for (int i = 0; i < 4096; i++) g->gain[i] = i < 256 ? 0 : (float)ldexp(256 + (i & 255), (i >> 8) - 25);        // half: many voices sum here, and the mix must not reach full scale
+    for (int i = 0; i < 16; i++) g->side[i] = sqrtf((float)i / 15);
     i8257_dma_register_channel(channel > 3 ? hdma : dma, channel & 3, moved, g);
     return g;
 }

@@ -1,5 +1,6 @@
 // Runs one DOS program with no window: for tests and measuring.
-//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] FOLDER_C PROGRAM [ARGUMENTS]
+// -l gives the load after so many seconds, as the app shows it: the machine's thread, its pictures taken 60 times a second.
+//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] FOLDER_C PROGRAM [ARGUMENTS]
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +10,7 @@
 #include <unistd.h>
 #include "machine.h"
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
+static double cpu(void) { struct timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
 static void text(void *u, const char *s) { (void)u; fprintf(stderr, "machine: %s\n", s); }
 static long midi_bytes; static void midi(void *u, const uint8_t *b, int n) { (void)u; (void)b; midi_bytes += n; }
 static volatile bool running = true; static FILE *sound;
@@ -22,26 +24,35 @@ static void *audio(void *p) {                               // in real time, as 
     return NULL;
 }
 int main(int argc, char **argv) {
-    const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; int envs = 4, o; double limit = 60, before = 0.5; const char *picture = NULL, *keys = "";
+    const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; int envs = 4, o; double limit = 60, before = 0.5, from = 0; const char *picture = NULL, *keys = "";
     MachineSetup s = { .text = text, .midi_out = midi };
-    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:")) != -1) switch (o) {
+    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:l:")) != -1) switch (o) {
         case 't': limit = atof(optarg); break; case 'd': s.drive_d = optarg; break; case 'w': sound = fopen(optarg, "wb"); break;
-        case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; case 's': before = atof(optarg); break; default: return 2; }
+        case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; case 'l': from = atof(optarg); break; case 's': before = atof(optarg); break; default: return 2; }
     if (argc - optind < 2) { fprintf(stderr, "run: a folder and a program are needed\n"); return 2; }
     s.drive_c = argv[optind]; s.env = env;
     Machine *m = machine_new(&s); pthread_t t;
     if (!machine_start(m, argv[optind + 1], argc - optind > 2 ? argv[optind + 2] : "")) return 3;
     pthread_create(&t, NULL, audio, m);
     double start = now(), key = start + before; bool more; int held = 0;
-    while ((more = machine_run(m)) && now() - start < limit)
+    while ((more = machine_run(m)) && now() - start < limit) {
+        if (from) {
+            static double shown, wall, used; static int pictures; double t = now();
+            if (t - shown >= 1.0 / 60 && machine_picture_changed(m)) { int w, h; machine_picture(m, &w, &h); shown = t; pictures++; }
+            if (!wall && t - start >= from) { wall = t; used = cpu(); pictures = 0; }
+            if (wall && t - wall >= 6) { fprintf(stderr, "load %.0f %%, %d pictures a second\n", (cpu() - used) / (t - wall) * 100, pictures / 6); from = 0; }
+        }
         if (held && now() > key - 0.2) { machine_key(m, held, false); held = 0; }            // a key is down for a fifth of a second
         else if (*keys && now() > key) { int c = (int)strtol(keys, (char **)&keys, 16); machine_key(m, c, true); held = c; key = now() + 0.4; if (*keys) keys++; }
+    }
     running = false; pthread_join(t, NULL);
     if (picture) { int w, h; const uint32_t *p = machine_picture(m, &w, &h); FILE *f = fopen(picture, "wb"); fprintf(f, "P6\n%d %d\n255\n", w, h);
         for (int y = 0; y < h; y++, p += MACHINE_W) for (int i = 0; i < w; i++) { fputc((int)(p[i] >> 16 & 255), f); fputc((int)(p[i] >> 8 & 255), f); fputc((int)(p[i] & 255), f); } fclose(f); }
     if (sound) fclose(sound);
     struct rusage u; getrusage(RUSAGE_SELF, &u);
     fprintf(stderr, "%s after %.1f s, exit code %d, processor %.1f s, MIDI bytes %ld\n", more ? "stopped" : "ended", now() - start, machine_exit_code(m), (double)u.ru_utime.tv_sec + u.ru_utime.tv_usec / 1e6, midi_bytes);
+    MachineCounts k = machine_counts(m);
+    fprintf(stderr, "%lld M instructions, halted %.1f s, waited %.1f s in %ld rests, %ld interrupts, %ld DOS and BIOS calls\n", k.instructions / 1000000, k.halted_us / 1e6, k.waited_us / 1e6, k.waits, k.interrupts, k.traps);
     int code = more ? 124 : machine_exit_code(m);
     machine_free(m);
     return code;

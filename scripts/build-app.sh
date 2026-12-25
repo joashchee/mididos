@@ -4,13 +4,16 @@
 set -eu
 cd "$(dirname "$0")/.."
 sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; sh scripts/licences.sh > build/LICENCES.txt
+# which sources a device's report speaks of
+echo "$(git rev-parse --short ios 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || echo none)+$(cat engine/* app/*.swift parts/PIN | shasum -a 256 | cut -c1-8)" > build/BUILD.txt
 if [ "${1:-}" = check ]; then
 	X=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}; BIN=$X/Toolchains/XcodeDefault.xctoolchain/usr/bin
 	SDK=$X/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk; O=build/ios-check; mkdir -p $O
 	T=build/parts/tiny386; Y=build/parts/ymfm/src
 	F=(-target arm64-apple-ios16.0 -isysroot "$SDK" -O2 -w -Iengine -I$T -I$T/fast -I$Y -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST)
 	jobs=()
-	for f in engine/*.c $T/fast/fast.c $(ls $T/*.c | grep -v /i386.c); do "$BIN/clang" "${F[@]}" -c "$f" -o "$O/$(basename "$f").o" & jobs+=($!); done
+	"$BIN/clang" "${F[@]}" -include unistd.h -Dusleep=machine_rest -c $T/fast/fast.c -o $O/fast.c.o & jobs+=($!)
+	for f in engine/*.c $(ls $T/*.c | grep -v /i386.c); do "$BIN/clang" "${F[@]}" -c "$f" -o "$O/$(basename "$f").o" & jobs+=($!); done
 	for f in engine/*.cpp $Y/*.cpp; do "$BIN/clang++" -std=c++17 "${F[@]}" -c "$f" -o "$O/$(basename "$f").o" & jobs+=($!); done
 	for j in "${jobs[@]}"; do wait "$j"; done
 	"$BIN/swiftc" -target arm64-apple-ios16.0 -sdk "$SDK" -O -parse-as-library -module-name mididos -module-cache-path $O/modules -Iengine \
@@ -18,5 +21,8 @@ if [ "${1:-}" = check ]; then
 	echo "compiled and linked for iPhone and iPad: $O/mididos"; exit 0
 fi
 mkdir -p build/ios
+# the team chosen in Xcode is kept when the project is made again
+P=build/ios/mididos-ios.xcodeproj/project.pbxproj
+export MIDIDOS_TEAM=${MIDIDOS_TEAM:-$(sed -n 's/.*DEVELOPMENT_TEAM = "\{0,1\}\([A-Z0-9]\{10\}\).*/\1/p' $P 2>/dev/null | head -1)}
 xcodegen generate --quiet --spec app/project.yml --project build/ios
 echo "open $PWD/build/ios/mididos-ios.xcodeproj"
