@@ -5,11 +5,12 @@ A DOS machine for sound and MIDI. This branch shares no code and no history with
 **Early.** The app has run one music program cleanly on a real device; the rest was tried in the test runner on a Mac.
 
 - A 486 with 16 MB, the VGA's text and picture modes and the CGA's and EGA's before them, VESA 640x400 and 640x480; Sound Blaster 16 (220h, IRQ 7,
-  DMA 1 and 5), OPL3, UltraSound with 1 MB (240h, IRQ 5, DMA 3), PC speaker, MPU-401 in UART mode (330h, IRQ 9).
+  DMA 1 and 5), OPL3, UltraSound with 1 MB (240h, IRQ 5, DMA 3), PC speaker, MPU-401 in UART mode (330h, IRQ 9) with a
+  General MIDI synthesizer behind it (Fluid (R3) GM); in the app, connected MIDI keyboards play into it.
 - Its own BIOS, mouse driver, XMS and DOS 5: C: and D: are folders. Nothing outside them can be reached.
 
-Not there yet: long file names, EMS, files by control block (DOS 1), a command interpreter, recording sound, the MPU-401's intelligent mode, a
-built-in MIDI synthesizer.
+Not there yet: long file names, EMS, files by control block (DOS 1), a command interpreter, recording sound, the MPU-401's intelligent mode,
+MIDI out to other devices.
 
     scripts/fetch-parts.sh       # the parts, at the hashes in parts/PIN
     make                         # build/host/run, the test runner
@@ -19,6 +20,9 @@ built-in MIDI synthesizer.
 
     scripts/pull-reports.sh      # copies the app's reports from a connected device to build/reports
 
+On its side, the app has a button for the mouse: Direct Touch (the pointer is under the finger) or Touch Pad (a finger moves it, a tap clicks, a tap
+and a drag holds the button, two fingers tapping are the right button).
+
 The app writes a report of each run (Files, On My iPhone, MIDIDOS, Reports): the device's model, load, sound and heat, second by second.
 
-`engine/` is the machine, `host/` the test runner, `app/` the app. `scripts/check-licences.sh` fails on any GPL or LGPL source.
+`engine/` is the machine, `synth/` its MIDI synthesizer, `host/` the test runner, `app/` the app. `scripts/check-licences.sh` fails on any GPL or LGPL source.

@@ -12,6 +12,8 @@ typedef struct {
     const char *drive_c, *drive_d;     // host folders; drive_d may be NULL
     const char *const *env;            // "NAME=value" strings, NULL at the end; may be NULL
     int memory_mb;                     // 0: 16
+    bool synth;                        // the built-in MIDI synthesizer
+    const char *bank;                  // its SoundFont; NULL: its own instruments
     void (*midi_out)(void *user, const uint8_t *bytes, int count);
     void (*text)(void *user, const char *line);   // what a developer may want to read
     void *user;

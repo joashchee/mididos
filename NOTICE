@@ -3,5 +3,7 @@ Fetched at build time at the commits and hashes in parts/PIN; parts/FILES lists 
     QEMU and TinyEMU (MIT; Fabrice Bellard, Vassili Karpov (malc) and others, each named in its file). Its FM synthesizer (LGPL) and
     its BIOS (LGPL) are not used, fetched into a build or shipped. The 8x16 text font is public domain.
   - ymfm by Aaron Giles, BSD-3-Clause, https://github.com/aaronsgiles/ymfm : the OPL3.
+In this branch: Neumetik MIDI 0.3.0 (vendor/neumetik-midi, MIT, ansiapps), the MIDI synthesizer, a copy that is never changed here.
+Fetched at build time and shipped in the app: Fluid (R3) GM (soundfont/PIN, MIT, Frank Wen and others), its sound bank.
 The BIOS, the DOS, the UltraSound and the MIDI port (engine/) are our own, written from documented interfaces.
-No DOS programs, games, ROMs or sound banks are included.
+No DOS programs, games or ROMs are included.

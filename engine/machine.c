@@ -82,6 +82,10 @@ int read_key_port(Machine *m) {
     if (!m->key_held) { m->key_byte = (uint8_t)kbd_read_data(m->i8042, 0x60); m->key_held = true; }
     return m->key_byte;
 }
+static void midi_byte(Machine *m, uint8_t v) {
+    if (m->player) player_byte(m->player, v, micros());
+    if (m->setup.midi_out) m->setup.midi_out(m->setup.user, &v, 1);
+}
 static uint8_t in8(void *o, int p) {
     Machine *m = o;
     if (is_gus(p)) return (uint8_t)gus_read(m->gus, p, micros());
@@ -127,7 +131,7 @@ static void out8(void *o, int p, uint8_t v) {
     case 0x64: kbd_write_command(m->i8042, (uint32_t)p, v); return;
     case 0x70: case 0x71: cmos_ioport_write(m->cmos, p, v); return;
     case 0x92: m->port92 = v; return;
-    case 0x330: if (m->mpu.uart && m->setup.midi_out) m->setup.midi_out(m->setup.user, &v, 1); return;
+    case 0x330: if (m->mpu.uart) midi_byte(m, v); return;
     case 0x331:
         if (v == 0xFF) { if (!m->mpu.uart) m->mpu.ack = 0xFE; m->mpu.uart = false; m->mpu.head = m->mpu.tail = 0; }
         else if (!m->mpu.uart) { m->mpu.ack = 0xFE; if (v == 0x3F) m->mpu.uart = true; }
@@ -216,6 +220,7 @@ Machine *machine_new(const MachineSetup *setup) {
     m->speaker = pcspk_init(m->pit);
     m->fm = fm_new();
     m->gus = gus_new(m->dma, m->hdma, 3, gus_irq, m);
+    if (setup->synth) m->player = player_new(MACHINE_RATE, setup->bank);
     m->port92 = 2; m->mpu.ack = -1;
     *cb = (CPU_CB){ .pic = m, .pic_read_irq = read_irq, .io = m, .io_read8 = in8, .io_write8 = out8, .io_read16 = in16,
         .io_write16 = out16, .io_read32 = in32, .io_write32 = out32, .io_read_string = in_many, .io_write_string = out_many,
@@ -267,6 +272,7 @@ void machine_audio(Machine *m, int16_t *out, int frames) {
             out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
         }
     }
+    if (m->player) player_add(m->player, out, frames, micros());
 }
 void machine_key(Machine *m, int scancode, bool down) { ps2_put_keycode(m->kbd, down, scancode); }
 void machine_mouse(Machine *m, int x, int y, int buttons) { m->mouse.x = x; m->mouse.y = y; int was = m->mouse.buttons; m->mouse.buttons = buttons;
@@ -295,7 +301,7 @@ void machine_where(Machine *m, char *t, int size) {
 }
 void machine_free(Machine *m) {
     if (!m) return;
-    dos_free(m->dos); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
+    dos_free(m->dos); player_free(m->player); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
     munmap(m->mem, m->mem_size); munmap(m->vram, m->vram_size); munmap(m->picture, MACHINE_W * MACHINE_H * 4);
     free(m);            // tiny386's devices have no way to be freed: a few kilobytes a run
 }

@@ -12,7 +12,11 @@ targets:
       - { path: ../build/parts/ymfm/src, compilerFlags: "-w", excludes: ["*.ipp"] }
       - { path: ../build/LICENCES.txt, buildPhase: resources }
       - { path: ../build/BUILD.txt, buildPhase: resources }
+      - { path: ../build/soundfont/FluidR3_GM.sf2, buildPhase: resources }
+    dependencies: [{ sdk: CoreMIDI.framework }]
     settings:
+      LIBRARY_SEARCH_PATHS: ["$(PROJECT_DIR)/../rust"]
+      OTHER_LDFLAGS: ["-lmidi-ios"]
       PRODUCT_BUNDLE_IDENTIFIER: com.scorelessmusic.mididos
       PRODUCT_NAME: MIDIDOS
       DEVELOPMENT_TEAM: "${MIDIDOS_TEAM}"

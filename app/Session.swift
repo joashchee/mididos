@@ -16,6 +16,11 @@ final class Session: ObservableObject {
     private let gate = NSLock()                 // held for a moment only: the machine's thread takes `waiting` between two slices
     private var waiting: [(OpaquePointer) -> Void] = []
     private var stopping = false
+    private lazy var keyboards = MIDIInput { [weak self] bytes in
+        guard let self else { return }
+        gate.withLock { if self.playing { self.waiting.append { m in bytes.withUnsafeBufferPointer { machine_midi_in(m, $0.baseAddress, Int32($0.count)) } } } }
+    }
+    private var playing = false                 // as `running`, for other threads
     private let sound = UnsafeMutablePointer<SoundCounts>.allocate(capacity: 1)
     private var report: Report?
     @Published private(set) var lastReport: URL?
@@ -37,14 +42,14 @@ final class Session: ObservableObject {
         do { try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true) } catch { problem = error.localizedDescription; return }
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
-                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=0"]
+                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\(keyboards.count > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=0"]
         machine = make(c: folder.path, d: data.path, env: env)
         guard let machine, machine_start(machine, "C:\\\(program)", "") else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
         }
         sound.initialize(to: SoundCounts())
         do { try startSound(machine) } catch { machine_free(machine); self.machine = nil; problem = "There is no sound: \(error.localizedDescription)"; return }
-        running = true; stopping = false; waiting = []; image = nil; lastReport = nil
+        running = true; gate.withLock { stopping = false; waiting = []; playing = true }; image = nil; lastReport = nil
         report = Report(program: program)
         UIApplication.shared.isIdleTimerDisabled = true
         let thread = Thread { [self] in work(machine) }
@@ -59,6 +64,9 @@ final class Session: ObservableObject {
         list[strings.count] = nil
         var setup = MachineSetup()
         setup.drive_c = UnsafePointer(cc); setup.drive_d = UnsafePointer(dd); setup.env = UnsafePointer(list)
+        setup.synth = true
+        let bank = Bundle.main.path(forResource: "FluidR3_GM", ofType: "sf2").flatMap { strdup($0) }; defer { free(bank) }      // the machine keeps its own copy
+        setup.bank = UnsafePointer(bank)
         return machine_new(&setup)
     }
     private func work(_ m: OpaquePointer) {
@@ -77,7 +85,7 @@ final class Session: ObservableObject {
         }
         let code = machine_exit_code(m)
         DispatchQueue.main.async { [self] in
-            engine?.stop(); engine = nil; machine_free(m); machine = nil; running = false
+            engine?.stop(); engine = nil; gate.withLock { playing = false }; machine_free(m); machine = nil; running = false
             UIApplication.shared.isIdleTimerDisabled = false
 lastRun = report?.end(code: code, stopped: stopped, sound: sound.pointee) ?? "No report could be written."
             lastReport = report?.file; report = nil
@@ -120,10 +128,18 @@ lastRun = report?.end(code: code, stopped: stopped, sound: sound.pointee) ?? "No
 
     // ---- what the person does
     func tap(_ code: Int32) { key(code, true); DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.key(code, false) } }
-    func key(_ code: Int32, _ down: Bool) { gate.withLock { if running { waiting.append { machine_key($0, code, down) } } } }
-    func touch(_ p: CGPoint, in size: CGSize, down: Bool) {
-        let x = Int32(max(0, min(65535, p.x / size.width * 65536))), y = Int32(max(0, min(65535, p.y / size.height * 65536)))
-        gate.withLock { if running { waiting.append { machine_mouse($0, x, y, down ? 1 : 0) } } }
+    func key(_ code: Int32, _ down: Bool) { gate.withLock { if playing { waiting.append { machine_key($0, code, down) } } } }
+    /// The mouse, in shares of the picture: 0 to 1 across and down.
+    private var pointer = CGPoint(x: 0.5, y: 0.5), pressed: Int32 = 0
+    func mouse(at p: CGPoint? = nil, by d: CGPoint = .zero, buttons: Int32? = nil) {
+        let from = p ?? CGPoint(x: pointer.x + d.x, y: pointer.y + d.y)
+        pointer = CGPoint(x: min(max(from.x, 0), 1), y: min(max(from.y, 0), 1)); pressed = buttons ?? pressed
+        let x = Int32(min(65535, pointer.x * 65536)), y = Int32(min(65535, pointer.y * 65536)), b = pressed
+        gate.withLock { if playing { waiting.append { machine_mouse($0, x, y, b) } } }
+    }
+    func click(_ button: Int32) {
+        mouse(buttons: button)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { if self.pressed == button { self.mouse(buttons: 0) } }
     }
     private static let plain = Array("\u{0}\u{1B}1234567890-=\u{8}\tqwertyuiop[]\r\u{0}asdfghjkl;'`\u{0}\\zxcvbnm,./\u{0}*\u{0} "), shifted = Array("\u{0}\u{1B}!@#$%^&*()_+\u{8}\tQWERTYUIOP{}\r\u{0}ASDFGHJKL:\"~\u{0}|ZXCVBNM<>?\u{0}*\u{0} ")
     func type(_ c: Character) {

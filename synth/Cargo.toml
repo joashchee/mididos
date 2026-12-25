@@ -1,0 +1,18 @@
+[package]
+name = "mididos-midi"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "mididosmidi"
+path = "src/lib.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+neumetik-midi = { path = "../vendor/neumetik-midi", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+panic = "abort"

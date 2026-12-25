@@ -15,3 +15,8 @@ echo "PASS keys"
 nasm -f bin tests/programs/divide.asm -o $T/c/DIVIDE.COM
 build/host/run -t 10 $T/c 'C:\DIVIDE.COM' || { echo "FAIL divide"; exit 1; }
 echo "PASS divide"
+nasm -f bin tests/programs/midi.asm -o $T/c/MIDI.COM
+build/host/run -t 10 -m own -w $T/midi.raw $T/c 'C:\MIDI.COM' || { echo "FAIL midi"; exit 1; }
+# the chord is heard and not at full scale
+od -An -v -t d2 $T/midi.raw | awk '{for (i=1;i<=NF;i++) {x=$i<0?-$i:$i; if (x>m) m=x}} END {exit !(m>1000 && m<32000)}' || { echo "FAIL midi: the level"; exit 1; }
+echo "PASS midi"

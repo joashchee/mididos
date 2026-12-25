@@ -48,6 +48,7 @@ struct Playing: View {
     @EnvironmentObject var session: Session
     @FocusState private var typing: Bool
     @State private var text = ""
+    @AppStorage("touchPad") private var pad = false       // on its side only: upright the finger is always the pointer
     private static let column: CGFloat = 72             // the narrowest a side may be
     var body: some View {
         GeometryReader { area in
@@ -81,8 +82,8 @@ struct Playing: View {
             let side = (area.size.width - picture.width) / 2
             HStack(spacing: 0) {
                 column(side, area.size.height) { ForEach(Key.bar.dropLast(), id: \.name) { key($0) } }
-                screen(in: picture).frame(height: area.size.height)
-                column(side, area.size.height) { figures; key(Key.bar.last!); keyboard; Spacer(minLength: 12); stop }
+                screen(in: picture, pad: pad).frame(height: area.size.height)
+                column(side, area.size.height) { figures; key(Key.bar.last!); keyboard; touchMode; Spacer(minLength: 8); stop }
             }
         }
     }
@@ -99,14 +100,11 @@ struct Playing: View {
         let w = CGFloat(session.image?.width ?? 640), h = CGFloat(session.image?.height ?? 480), scale = min(area.width / w, area.height / h)
         return CGSize(width: (w * scale * density).rounded(.down) / density, height: (h * scale * density).rounded(.down) / density)
     }
-    @ViewBuilder private func screen(in area: CGSize) -> some View {
+    @ViewBuilder private func screen(in area: CGSize, pad: Bool = false) -> some View {
         let size = fitted(area)
         if let image = session.image {
             Image(decorative: image, scale: 1).resizable().interpolation(.none).frame(width: size.width, height: size.height)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { session.touch($0.location, in: size, down: true) }
-                    .onEnded { session.touch($0.location, in: size, down: false) })
+                .overlay { TouchSurface(pad: pad, session: session) }
         } else { ProgressView("Starting").frame(width: size.width, height: size.height) }
     }
 
@@ -116,6 +114,10 @@ struct Playing: View {
     }
     private var keyboard: some View {
         Button { typing.toggle() } label: { Image(systemName: "keyboard").frame(minWidth: 24, minHeight: 28) }.buttonStyle(.bordered).accessibilityLabel("Keyboard")
+    }
+    private var touchMode: some View {                  // it says what is on now
+        Button { pad.toggle() } label: { Text(pad ? "Touch\nPad" : "Direct\nTouch").font(.caption2).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).frame(minWidth: 24, minHeight: 28) }
+            .buttonStyle(.bordered).accessibilityLabel("Mouse").accessibilityValue(pad ? "Touch Pad" : "Direct Touch")
     }
     private var figures: some View { Text(session.load).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).accessibilityLabel("Processor \(session.load)") }
     private var stop: some View {

@@ -1,6 +1,6 @@
 // Runs one DOS program with no window: for tests and measuring.
 // -l gives the load after so many seconds, as the app shows it: the machine's thread, its pictures taken 60 times a second.
-//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] FOLDER_C PROGRAM [ARGUMENTS]
+//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] [-m SOUNDFONT|own] FOLDER_C PROGRAM [ARGUMENTS]
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,9 +27,9 @@ static void *audio(void *p) {                               // in real time, as 
 int main(int argc, char **argv) {
     const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; int envs = 4, o; double limit = 60, before = 0.5, from = 0; const char *picture = NULL, *keys = "";
     MachineSetup s = { .text = text, .midi_out = midi };
-    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:l:")) != -1) switch (o) {
+    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:l:m:")) != -1) switch (o) {
         case 't': limit = atof(optarg); break; case 'd': s.drive_d = optarg; break; case 'w': sound = fopen(optarg, "wb"); break;
-        case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; case 'l': from = atof(optarg); break; case 's': before = atof(optarg); break; default: return 2; }
+        case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; case 'm': s.synth = true; s.bank = strcmp(optarg, "own") ? optarg : NULL; break; case 'l': from = atof(optarg); break; case 's': before = atof(optarg); break; default: return 2; }
     if (argc - optind < 2) { fprintf(stderr, "run: a folder and a program are needed\n"); return 2; }
     s.drive_c = argv[optind]; s.env = env;
     Machine *m = machine_new(&s); pthread_t t;

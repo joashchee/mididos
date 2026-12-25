@@ -3,6 +3,7 @@
 #   scripts/build-app.sh check      instead, compiles and links everything for a device, unsigned
 set -eu
 cd "$(dirname "$0")/.."
+sh scripts/build-synth.sh aarch64-apple-ios build/libmidi-ios.a; mv build/libmidi-ios.a build/rust/
 sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; sh scripts/licences.sh > build/LICENCES.txt
 # which sources a device's report speaks of
 echo "$(git rev-parse --short ios 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || echo none)+$(cat engine/* app/*.swift parts/PIN | shasum -a 256 | cut -c1-8)" > build/BUILD.txt
@@ -17,10 +18,11 @@ if [ "${1:-}" = check ]; then
 	for f in engine/*.cpp $Y/*.cpp; do "$BIN/clang++" -std=c++17 "${F[@]}" -c "$f" -o "$O/$(basename "$f").o" & jobs+=($!); done
 	for j in "${jobs[@]}"; do wait "$j"; done
 	"$BIN/swiftc" -target arm64-apple-ios16.0 -sdk "$SDK" -O -parse-as-library -module-name mididos -module-cache-path $O/modules -Iengine \
-		-import-objc-header app/bridge.h app/*.swift $O/*.o -lc++ -o $O/mididos
+		-import-objc-header app/bridge.h app/*.swift $O/*.o build/rust/libmidi-ios.a -framework CoreMIDI -lc++ -o $O/mididos
 	echo "compiled and linked for iPhone and iPad: $O/mididos"; exit 0
 fi
 mkdir -p build/ios
+echo "The sound bank, 148 MB: fetched once"; sh scripts/fetch-soundfont.sh
 # the team chosen in Xcode is kept when the project is made again
 P=build/ios/mididos-ios.xcodeproj/project.pbxproj
 export MIDIDOS_TEAM=${MIDIDOS_TEAM:-$(sed -n 's/.*DEVELOPMENT_TEAM = "\{0,1\}\([A-Z0-9]\{10\}\).*/\1/p' $P 2>/dev/null | head -1)}
