@@ -43,6 +43,7 @@ targets:
       OTHER_LDFLAGS: ["-lmidi-ios"]
       PRODUCT_BUNDLE_IDENTIFIER: com.scorelessmusic.mididos
       PRODUCT_NAME: MIDIDOS
+      INFOPLIST_FILE: "$(PROJECT_DIR)/Info.plist"
       DEVELOPMENT_TEAM: "${MIDIDOS_TEAM}"
       MARKETING_VERSION: "0.1.0"
       CURRENT_PROJECT_VERSION: "1"
