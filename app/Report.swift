@@ -15,7 +15,7 @@ final class Report {
 
     static let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Reports")
 
-    init?(program: String, options: Options) {                            // on the main thread
+    init?(program: String, options: Options, midi: String, keyboards: Int) {                            // on the main thread
         told = began
         let stamp = DateFormatter(); stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.dateFormat = "yyyy-MM-dd-HHmmss"
         file = Self.folder.appendingPathComponent("\(stamp.string(from: Date()))-\((program as NSString).deletingPathExtension).txt")
@@ -40,6 +40,7 @@ final class Report {
         system=\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)
         cores=\(info.activeProcessorCount) memory_mb=\(info.physicalMemory >> 20) low_power=\(info.isLowPowerModeEnabled ? 1 : 0)
         program=\(program) options=\(options.arguments.isEmpty ? 0 : 1) speed=\(options.speed.rawValue)
+        midi_out=\(midi) midi_keyboards=\(keyboards)
         sound_out=\(s.currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")) rate=\(Int(s.sampleRate)) block_ms=\(String(format: "%.1f", s.ioBufferDuration * 1000)) latency_ms=\(String(format: "%.1f", s.outputLatency * 1000))
         # load: the machine's thread, of one core. halted and waited: its rests. sound: the sound thread, of one core. late: blocks that took longer than they last.
         # app: every thread of the app together, of one core. power: 1 on battery, 2 charging, 3 full (charging warms a device by itself).

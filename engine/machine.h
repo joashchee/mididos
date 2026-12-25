@@ -15,7 +15,8 @@ typedef struct {
     double mips;                       // the most million instructions a second; 0: no limit
     bool synth;                        // the built-in MIDI synthesizer
     const char *bank;                  // its SoundFont; NULL: its own instruments
-    void (*midi_out)(void *user, const uint8_t *bytes, int count);
+    void (*midi_out)(void *user, const uint8_t *bytes, int count);     // one whole message; on machine_run's thread
+    bool midi_out_off;                 // begin with the synthesizer alone (machine_midi_to)
     void (*text)(void *user, const char *line);   // what a developer may want to read
     void *user;
 } MachineSetup;
@@ -38,6 +39,8 @@ bool machine_picture_to(Machine *m, void *bgra, int row_bytes, int *w, int *h); 
 void machine_names(const char *folder, void (*each)(void *user, const char *host, const char *dos), void *user);
 void machine_key(Machine *m, int scancode, bool down);          // set 1; 0xE0xx for the grey keys
 void machine_mouse(Machine *m, int x, int y, int buttons);      // 0..65535 across the picture
+// where MIDI goes from now on; what sounds there and is left is silenced. The same thread as machine_run.
+void machine_midi_to(Machine *m, bool synth, bool out);
 void machine_midi_in(Machine *m, const uint8_t *bytes, int count);
 void machine_one(Machine *m);                           // one instruction, for the same
 void machine_where(Machine *m, char *text, int size);   // the place in the program and its bytes, for finding faults

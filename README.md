@@ -6,11 +6,12 @@ A DOS machine for sound and MIDI. This branch shares no code and no history with
 
 - A 486 with 16 MB, the VGA's text and picture modes and the CGA's and EGA's before them, VESA 640x400 and 640x480; Sound Blaster 16 (220h, IRQ 7,
   DMA 1 and 5), OPL3, UltraSound with 1 MB (240h, IRQ 5, DMA 3), PC speaker, MPU-401 in UART mode (330h, IRQ 9) with a
-  General MIDI synthesizer behind it (Fluid (R3) GM); in the app, connected MIDI keyboards play into it.
+  General MIDI synthesizer behind it (Fluid (R3) GM); in the app, MIDI can go to a connected
+  device instead, and connected keyboards play into the program.
 - Its own BIOS, mouse driver, XMS and DOS 5: C: and D: are folders. Nothing outside them can be reached.
 
 Not there yet: long file names, EMS, files by control block (DOS 1), a command interpreter, recording sound, the MPU-401's intelligent mode,
-MIDI out to other devices.
+the Sound Blaster's own MIDI port.
 
     scripts/fetch-parts.sh       # the parts, at the hashes in parts/PIN
     make                         # build/host/run, the test runner
@@ -23,7 +24,7 @@ MIDI out to other devices.
 The app has a button for the mouse: Direct Touch (the pointer is under the finger) or Touch Pad (a finger moves it, a tap clicks, a tap
 and a drag holds the button, two fingers tapping are the right button).
 
-It keeps two drives in the Files app: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them. A `.mDOS` file installs a program on
+It needs iOS or iPadOS 15. It keeps two drives in the Files app: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them. A `.mDOS` file installs a program on
 C: when it is opened (`docs/MDOS.md`; `scripts/make-mdos.py` makes one). A folder can also be opened and its programs run from there.
 
 The button beside a program's name opens its options: what DOS gets after the name, and how fast the processor is.

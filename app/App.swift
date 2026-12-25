@@ -5,12 +5,15 @@ import UniformTypeIdentifiers
 @main struct MididosApp: App {
     @StateObject private var session = Session()
     @StateObject private var library = Library()
-    var body: some Scene { WindowGroup { Root().environmentObject(session).environmentObject(library).onOpenURL { library.open($0) }.preferredColorScheme(.dark) } }
+    @StateObject private var midi = MIDIDevices()
+    var body: some Scene { WindowGroup { Root().environmentObject(session).environmentObject(library).environmentObject(midi).onAppear { session.midi = midi }.onOpenURL { library.open($0) }.preferredColorScheme(.dark) } }
 }
 
 struct Root: View {
     @EnvironmentObject var session: Session
     @EnvironmentObject var library: Library
+    @EnvironmentObject var midi: MIDIDevices
+    @State private var devices = false
     @State private var choosing = false
     @State private var notices = false
     @State private var chosen: Program?                 // whose options are open
@@ -30,6 +33,7 @@ struct Root: View {
             switch result { case .success(let url): library.open(url); case .failure(let e): library.problem = e.localizedDescription }
         }
         .sheet(isPresented: $notices) { Notices() }
+        .sheet(isPresented: $devices) { MIDIView() }
         .sheet(item: $chosen) { p in OptionsView(program: p) { session.start(p) } }
         .confirmationDialog(leaving.map { "Remove \($0.name)?" } ?? "", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { m in
             Button("Remove", role: .destructive) { library.remove(m.id) }
@@ -44,7 +48,7 @@ struct Root: View {
         }
     }
     private var chooser: some View {
-        NavigationStack {
+        Pages {
             List {
                 if library.programs.isEmpty && library.loose.isEmpty && library.opened.isEmpty {
                     Text("Open a .mDOS file to install a program, or a folder with DOS programs to run them from there.")
@@ -52,7 +56,8 @@ struct Root: View {
                 if !library.programs.isEmpty { Section("Programs") { ForEach(library.programs) { row($0) } } }
                 if !library.loose.isEmpty { Section("Also on C:") { ForEach(library.loose) { row($0) } } }
                 if !library.opened.isEmpty { Section("In the folder you opened") { ForEach(library.opened) { row($0) } } }
-                if let last = session.lastRun { Section("Last run") { Text(last).font(.footnote.monospaced()); if let file = session.lastReport { ShareLink("Share the report", item: file) } } }
+                Section { Button { devices = true } label: { HStack { Text("MIDI plays on").foregroundStyle(.primary); Spacer(); Text(midi.playing?.name ?? "Built-in synthesizer").foregroundStyle(.secondary).lineLimit(1) } } }
+                if let last = session.lastRun { Section("Last run") { Text(last).font(.footnote.monospaced()); if let file = session.lastReport { ShareButton(title: "Share the report", file: file) } } }
                 Section { } footer: { Text("Your drives are in the Files app, under On My \(UIDevice.current.model), MIDIDOS: C: is DOSBOOT, for programs, and D: is DOSDATA, for what you make.") }
             }
             .refreshable { library.refresh() }
@@ -84,6 +89,7 @@ struct Root: View {
 // On its side: the picture over the whole height, the controls and figures to its left and right.
 struct Playing: View {
     @EnvironmentObject var session: Session
+    @State private var devices = false
     @FocusState private var typing: Bool
     @State private var text = ""
     @AppStorage("touchPad") private var pad = false       // both ways up
@@ -98,8 +104,8 @@ struct Playing: View {
                 .statusBarHidden(wide)
                 .onChange(of: wide) { now in if !now { typing = false } }          // upright has its own keyboard
         }
-        .persistentSystemOverlays(.hidden)
-        .defersSystemGestures(on: .vertical)
+        .undisturbed()
+        .sheet(isPresented: $devices) { MIDIView() }
         .background { typed }                           // outside both layouts, so turning the device keeps the keyboard
     }
 
@@ -107,7 +113,7 @@ struct Playing: View {
         GeometryReader { area in
             VStack(spacing: 0) {
                 screen(in: CGSize(width: area.size.width, height: max(1, area.size.height - 44 - Keyboard.least)), pad: pad)
-                HStack { figures; Spacer(); touchMode(" "); Spacer(); stop }.padding(.horizontal, 10).frame(height: 44)
+                HStack { figures; Spacer(); midiButton; touchMode(" "); Spacer(); stop }.padding(.horizontal, 10).frame(height: 44)
                 Spacer(minLength: 0)
                 Keyboard().frame(maxHeight: Keyboard.most)
             }
@@ -119,7 +125,7 @@ struct Playing: View {
             let picture = fitted(CGSize(width: max(1, area.size.width - 2 * Self.column), height: area.size.height))
             let side = (area.size.width - picture.width) / 2
             HStack(spacing: 0) {
-                column(side, area.size.height) { ForEach(Key.bar.dropLast(), id: \.name) { key($0) } }
+                column(side, area.size.height) { ForEach(Key.bar.dropLast(), id: \.name) { key($0) }; Spacer(minLength: 8); midiButton }
                 screen(in: picture, pad: pad).frame(height: area.size.height)
                 column(side, area.size.height) { figures; key(Key.bar.last!); keyboard; touchMode("\n"); Spacer(minLength: 8); stop }
             }
@@ -151,6 +157,9 @@ struct Playing: View {
     }
     private var keyboard: some View {
         Button { typing.toggle() } label: { Image(systemName: "keyboard").frame(minWidth: 24, minHeight: 28) }.buttonStyle(.bordered).accessibilityLabel("Keyboard")
+    }
+    private var midiButton: some View {
+        Button { devices = true } label: { Text("MIDI").font(.caption2).frame(minWidth: 24, minHeight: 28) }.buttonStyle(.bordered).accessibilityLabel("MIDI devices")
     }
     private func touchMode(_ between: String) -> some View {       // it says what is on now
         Button { pad.toggle() } label: { Text(pad ? "Touch" + between + "Pad" : "Direct" + between + "Touch").font(.caption2).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).frame(minWidth: 24, minHeight: 28) }
@@ -241,7 +250,7 @@ struct Notices: View {
     @Environment(\.dismiss) private var dismiss
     private let lines = (Bundle.main.url(forResource: "LICENCES", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "The licences file is missing from this copy.").components(separatedBy: "\n")
     var body: some View {
-        NavigationStack {
+        Pages {
             ScrollView { LazyVStack(alignment: .leading) { ForEach(lines.indices, id: \.self) { Text(lines[$0].isEmpty ? " " : lines[$0]) } }.font(.caption.monospaced()).padding() }
                 .navigationTitle("Licences").toolbar { Button("Done") { dismiss() } }
         }

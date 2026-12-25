@@ -11,14 +11,14 @@ if [ "${1:-}" = check ]; then
 	X=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}; BIN=$X/Toolchains/XcodeDefault.xctoolchain/usr/bin
 	SDK=$X/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk; O=build/ios-check; mkdir -p $O
 	T=build/parts/tiny386; Y=build/parts/ymfm/src
-	F=(-target arm64-apple-ios16.0 -isysroot "$SDK" -O2 -w -Iengine -I$T -I$T/fast -I$Y -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST -DFAST_PD)
+	F=(-target arm64-apple-ios15.0 -isysroot "$SDK" -O2 -w -Iengine -I$T -I$T/fast -I$Y -DI386_ENABLE_FPU -DI386_ENABLE_MMX -DUSE_FAST -DFAST_PD)
 	jobs=()
 	"$BIN/clang" "${F[@]}" -include unistd.h -Dusleep=machine_rest -c $T/fast/fast.c -o $O/fast.c.o & jobs+=($!)
 	for f in engine/*.c $(ls $T/*.c | grep -v /i386.c); do "$BIN/clang" "${F[@]}" -c "$f" -o "$O/$(basename "$f").o" & jobs+=($!); done
 	for f in engine/*.cpp $Y/*.cpp; do "$BIN/clang++" -std=c++17 "${F[@]}" -c "$f" -o "$O/$(basename "$f").o" & jobs+=($!); done
 	for j in "${jobs[@]}"; do wait "$j"; done
-	"$BIN/swiftc" -target arm64-apple-ios16.0 -sdk "$SDK" -O -parse-as-library -module-name mididos -module-cache-path $O/modules -Iengine \
-		-import-objc-header app/bridge.h app/*.swift $O/*.o build/rust/libmidi-ios.a -framework CoreMIDI -lc++ -o $O/mididos
+	"$BIN/swiftc" -target arm64-apple-ios15.0 -sdk "$SDK" -O -parse-as-library -module-name mididos -module-cache-path $O/modules -Iengine \
+		-import-objc-header app/bridge.h app/*.swift $O/*.o build/rust/libmidi-ios.a -framework CoreMIDI -framework CoreAudioKit -lc++ -o $O/mididos
 	echo "compiled and linked for iPhone and iPad: $O/mididos"; exit 0
 fi
 mkdir -p build/ios

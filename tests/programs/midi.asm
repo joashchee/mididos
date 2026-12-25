@@ -16,7 +16,7 @@ got: mov dx,330h
  mov ax,4c02h
  jne out_
  mov si,notes
- mov cx,8
+ mov cx,end_-notes
 send: lodsb
  out dx,al
  loop send
@@ -29,4 +29,6 @@ wait_: hlt
  jne wait_
  mov ax,4c00h
 out_: int 21h
-notes db 0c0h,0,90h,60,100,64,100,0f8h          ; the second note by running status, and a clock byte
+; the second note by running status; a clock byte inside a note and inside a SysEx; a SysEx cut short; two data bytes that belong to nothing
+notes db 0c0h,0,90h,60,100,64,0f8h,100,0f0h,7eh,0f8h,7fh,0f7h,1,2,0f0h,7eh,0f1h,5,0e0h,0,40h
+end_:

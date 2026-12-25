@@ -15,10 +15,9 @@ final class Session: ObservableObject {
     private let gate = NSLock()                 // held for a moment only: the machine's thread takes `waiting` between two slices
     private var waiting: [(OpaquePointer) -> Void] = []
     private var stopping = false
-    private lazy var keyboards = MIDIInput { [weak self] bytes in
-        guard let self else { return }
-        gate.withLock { if self.playing { self.waiting.append { m in bytes.withUnsafeBufferPointer { machine_midi_in(m, $0.baseAddress, Int32($0.count)) } } } }
-    }
+    var midi: MIDIDevices? { didSet { midi?.changed = { [weak self] in self?.route() } } }     // the main thread's
+    /// To the device when it is chosen and here, to the synthesizer when not.
+    private func route() { let out = midi?.playing != nil; gate.withLock { if playing { waiting.append { machine_midi_to($0, !out, out) } } } }
     private var playing = false                 // as `running`, for other threads
     private let sound = UnsafeMutablePointer<SoundCounts>.allocate(capacity: 1)
     private var report: Report?
@@ -30,15 +29,20 @@ final class Session: ObservableObject {
         do { try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true) } catch { problem = error.localizedDescription; return }
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
-                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\(keyboards.count > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=0"]
+                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\((midi?.keyboards ?? 0) > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=0"]
         machine = make(c: p.drive, d: data.path, env: env, mips: options.speed.mips)
         guard let machine, machine_start(machine, p.path, options.arguments) else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
         }
         sound.initialize(to: SoundCounts())
         do { try startSound(machine) } catch { machine_free(machine); self.machine = nil; problem = "There is no sound: \(error.localizedDescription)"; return }
-        running = true; gate.withLock { stopping = false; waiting = []; playing = true }; size = nil; display.clear(); lastReport = nil
-        report = Report(program: program, options: options)
+        running = true; gate.withLock { stopping = false; waiting = []; playing = true }; route()
+        midi?.wire.onInput { [weak self] bytes in
+            guard let self else { return }
+            gate.withLock { if self.playing { self.waiting.append { m in bytes.withUnsafeBufferPointer { machine_midi_in(m, $0.baseAddress, Int32($0.count)) } } } }
+        }
+        size = nil; display.clear(); lastReport = nil
+        report = Report(program: program, options: options, midi: midi?.playing == nil ? "synth" : "device", keyboards: midi?.keyboards ?? 0)
         UIApplication.shared.isIdleTimerDisabled = true
         let thread = Thread { [self] in work(machine) }
         thread.qualityOfService = .userInteractive; thread.name = "mididos machine"; thread.start()
@@ -55,6 +59,14 @@ final class Session: ObservableObject {
         setup.synth = true; setup.mips = mips
         let bank = Bundle.main.path(forResource: "FluidR3_GM", ofType: "sf2").flatMap { strdup($0) }; defer { free(bank) }      // the machine keeps its own copy
         setup.bank = UnsafePointer(bank)
+        if let wire = midi?.wire {                          // it lives as long as the app
+            setup.midi_out = { user, bytes, count in
+                guard let user, let bytes else { return }
+                Unmanaged<MIDIWire>.fromOpaque(user).takeUnretainedValue().send(bytes, Int(count))
+            }
+            setup.user = Unmanaged.passUnretained(wire).toOpaque()
+            setup.midi_out_off = true
+        }
         return machine_new(&setup)
     }
     private func work(_ m: OpaquePointer) {
@@ -73,7 +85,7 @@ final class Session: ObservableObject {
         }
         let code = machine_exit_code(m)
         DispatchQueue.main.async { [self] in
-            engine?.stop(); engine = nil; gate.withLock { playing = false }; machine_free(m); machine = nil; running = false
+            engine?.stop(); engine = nil; midi?.wire.onInput(nil); gate.withLock { playing = false }; machine_free(m); machine = nil; running = false
             UIApplication.shared.isIdleTimerDisabled = false
 lastRun = report?.end(code: code, stopped: stopped, sound: sound.pointee) ?? "No report could be written."
             lastReport = report?.file; report = nil

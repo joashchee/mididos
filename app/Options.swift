@@ -48,7 +48,7 @@ struct OptionsView: View {
         _options = State(initialValue: Options.of(program))
     }
     var body: some View {
-        NavigationStack {
+        Pages {
             Form {
                 Section { TextField("For example /H or SONG.MID", text: $options.arguments).font(.body.monospaced()).autocorrectionDisabled().textInputAutocapitalization(.characters)
                         .onChange(of: options.arguments) { new in
@@ -73,7 +73,7 @@ struct OptionsView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button("Save") { options.keep(for: program); dismiss() }
-                    Button("Run") { options.keep(for: program); dismiss(); start() }.bold()
+                    Button { options.keep(for: program); dismiss(); start() } label: { Text("Run").bold() }
                 }
             }
         }

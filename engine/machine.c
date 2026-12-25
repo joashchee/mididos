@@ -86,8 +86,21 @@ int read_key_port(Machine *m) {
     return m->key_byte;
 }
 static void midi_byte(Machine *m, uint8_t v) {
-    if (m->player) player_byte(m->player, v, micros());
-    if (m->setup.midi_out) m->setup.midi_out(m->setup.user, &v, 1);
+    if (m->player && m->to_synth) player_byte(m->player, v, micros());
+    if (m->to_out) messages_byte(&m->messages, v, m->setup.midi_out, m->setup.user);
+}
+void machine_midi_to(Machine *m, bool synth, bool out) {
+    synth = synth && m->player; out = out && m->setup.midi_out;
+    for (int c = 0; c < 16; c++) {
+        static const uint8_t quiet[3][2] = {{64, 0}, {123, 0}, {120, 0}};        // the pedal up, notes off, sound off
+        for (int k = 0; k < 3; k++) {
+            uint8_t b[3] = {(uint8_t)(0xB0 | c), quiet[k][0], quiet[k][1]};
+            if (m->to_synth && !synth) for (int i = 0; i < 3; i++) player_byte(m->player, b[i], micros());
+            if (m->to_out && !out) m->setup.midi_out(m->setup.user, b, 3);
+        }
+    }
+    if (out != m->to_out) m->messages.have = 0, m->messages.exclusive = false;
+    m->to_synth = synth; m->to_out = out;
 }
 static uint8_t in8(void *o, int p) {
     Machine *m = o;
@@ -224,6 +237,7 @@ Machine *machine_new(const MachineSetup *setup) {
     m->fm = fm_new();
     m->gus = gus_new(m->dma, m->hdma, 3, gus_irq, m);
     if (setup->synth) m->player = player_new(MACHINE_RATE, setup->bank);
+    m->to_synth = m->player != NULL; m->to_out = setup->midi_out && !setup->midi_out_off;
     m->port92 = 2; m->mpu.ack = -1;
     *cb = (CPU_CB){ .pic = m, .pic_read_irq = read_irq, .io = m, .io_read8 = in8, .io_write8 = out8, .io_read16 = in16,
         .io_write16 = out16, .io_read32 = in32, .io_write32 = out32, .io_read_string = in_many, .io_write_string = out_many,
@@ -323,6 +337,7 @@ void machine_where(Machine *m, char *t, int size) {
 }
 void machine_free(Machine *m) {
     if (!m) return;
+    machine_midi_to(m, false, false);                                // nothing goes on sounding on a device
     dos_free(m->dos); player_free(m->player); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
     munmap(m->mem, m->mem_size); munmap(m->vram, m->vram_size); munmap(m->picture, MACHINE_W * MACHINE_H * 4);
     free(m);            // tiny386's devices have no way to be freed: a few kilobytes a run

@@ -15,6 +15,7 @@
 #include "vga.h"
 #include "fm.h"
 #include "gus.h"
+#include "message.h"
 #include "midi.h"
 
 enum { AX, CX, DX, BX, SP, BP, SI, DI };
@@ -43,7 +44,7 @@ struct Machine {
     uint32_t *picture;
     PicState2 *pic; PITState *pit; CMOS *cmos; VGAState *vga;
     KBDState *i8042; PS2KbdState *kbd; PS2MouseState *ps2mouse;
-    I8257State *dma, *hdma; SB16State *sb16; PCSpkState *speaker; Fm *fm; Gus *gus; Player *player;
+    I8257State *dma, *hdma; SB16State *sb16; PCSpkState *speaker; Fm *fm; Gus *gus; Player *player; bool to_synth, to_out; Messages messages;
     uint8_t port92;
     uint64_t looked; int looks; bool rested; unsigned reads_3da;        // a program going round while it waits (machine_look)
     MachineCounts counts;
