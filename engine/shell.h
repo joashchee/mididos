@@ -181,6 +181,7 @@ static bool run_line(Machine *m, Shell *s, char *line) {
     size_t l = strlen(f);
     if (l > 4 && !strcasecmp(f + l - 4, ".BAT")) { Batch *was = s->batch; if (batch_start(m, s, f, p) && was) { s->batch->under = was->under; free(was->text); free(was); } return false; }
     uint8_t tail[128] = {0}; int q = snprintf((char *)tail + 1, 126, "%s", p); if (q > 125) q = 125; tail[0] = (uint8_t)q; tail[1 + q] = 13;
+    fcb_words(m, at(m, (unsigned)s->psp, 0), (const char *)tail + 1);
     uint8_t *block = at(m, (unsigned)s->psp, 0xC0);         // in the shell's own first 256 bytes
     memcpy(at(m, (unsigned)s->psp, 0x80), tail, 64); memset(block, 0, 14); put16(block + 2, 0x80); put16(block + 4, (unsigned)s->psp); put16(block + 6, 0x5C); put16(block + 8, (unsigned)s->psp); put16(block + 10, 0x6C); put16(block + 12, (unsigned)s->psp);
     if (q > 62) { block = at(m, (unsigned)s->psp, 0x200); memcpy(at(m, (unsigned)s->psp, 0x180), tail, 128); memset(block, 0, 14); put16(block + 2, 0x180); put16(block + 4, (unsigned)s->psp); put16(block + 6, 0x5C); put16(block + 8, (unsigned)s->psp); put16(block + 10, 0x6C); put16(block + 12, (unsigned)s->psp); }

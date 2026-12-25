@@ -57,7 +57,7 @@ static void long_next(Machine *m, int slot, int none) {
     Search *s = &m->dos->search[slot]; Name *l; int n = list(s->folder, &l), i; uint8_t *o = m->mem + (m->r.seg[ES] & 0xFFFF) * 16 + r16(m, DI);
     if (n < 0) { s->used = false; fail(m, NO_PATH); return; }
     bool top = false; for (int d = 0; d < 26; d++) top |= !strcmp(s->folder, m->dos->root[d]);
-    for (i = s->next; i < n + 2; i++) {
+    for (i = first_left(s, l, n); i < n + 2; i++) {
         static const Name dots[2] = {{(char *)".", "."}, {(char *)"..", ".."}}; const Name *f = i < 2 ? &dots[i] : &l[i - 2]; char h[1400]; struct stat st;
         if ((i < 2 && top) || !f->dos[0] || !long_match(s->wanted, f)) continue;
         snprintf(h, sizeof h, "%s/%s", s->folder, i < 2 ? "." : f->host);
@@ -69,7 +69,7 @@ static void long_next(Machine *m, int slot, int none) {
         if (attr != 0x10) { put32(o + 28, (uint32_t)((uint64_t)st.st_size >> 32)); put32(o + 32, (uint32_t)st.st_size); }
         const char *name = long_ok(f->host) ? f->host : f->dos; snprintf((char *)o + 44, 260, "%s", name);
         if (strcmp(name, f->dos)) snprintf((char *)o + 304, 14, "%s", f->dos);
-        s->next = i + 1; unlist(l, n); set16(m, CX, 0); return;
+        went_past(s, l, i); unlist(l, n); set16(m, CX, 0); return;
     }
     unlist(l, n); if (none == NO_FILE) s->used = false;
     fail(m, none);

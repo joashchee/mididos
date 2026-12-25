@@ -24,6 +24,13 @@ echo "PASS long file names"
 nasm -f bin tests/programs/ems.asm -o $T/c/EMS.COM
 build/host/run -t 10 $T/c 'C:\EMS.COM' || { echo "FAIL expanded memory: check $?"; exit 1; }
 echo "PASS expanded memory"
+mkdir -p $T/fcb/FOLDER; for i in 1 2 3 4 5; do echo $i > $T/fcb/N$i.TMP; done; nasm -f bin tests/programs/fcb.asm -o $T/fcb/FCB.COM
+build/host/run -t 10 -d $T/d $T/fcb 'C:\FCB.COM' 'one.txt d:*.dat' || { echo "FAIL control blocks: check $?"; exit 1; }
+printf 'aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbcccccccc' | cmp -s - $T/fcb/ONE.TXT && [ "$(ls $T/fcb | tr '\n' ' ')" = "FCB.COM FOLDER ONE.TXT " ] || { echo "FAIL control blocks: the files"; ls $T/fcb; exit 1; }
+rm $T/fcb/ONE.TXT; for i in 1 2 3 4 5; do echo $i > $T/fcb/N$i.TMP; done; printf 'FCB one.txt d:*.dat\r\nif errorlevel 1 md BAD\r\n' > $T/fcb/F.BAT
+build/host/run -t 10 -d $T/d $T/fcb 'C:\F.BAT' > /dev/null 2>&1 || true
+[ -f $T/fcb/ONE.TXT ] && [ ! -e $T/fcb/BAD ] || { echo "FAIL control blocks from COMMAND.COM"; exit 1; }
+echo "PASS files by control block"
 mkdir -p $T/bat; cp tests/batch/*.BAT $T/bat/; printf '\270\007\114\315\041' > $T/bat/CODE.COM          # ends with 7
 build/host/run -t 10 $T/bat 'C:\T.BAT' "one two" >/dev/null 2>&1 || true
 tr -d '\r' < $T/bat/OUT.TXT | cmp -s - tests/batch/EXPECTED.TXT || { echo "FAIL batch"; cat $T/bat/OUT.TXT; exit 1; }

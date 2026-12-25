@@ -9,9 +9,9 @@ A DOS machine for sound and MIDI. This branch shares no code and no history with
   the intelligent mode) and the Sound Blaster's own MIDI port, with a
   General MIDI synthesizer behind it (Fluid (R3) GM); in the app, MIDI can go to a connected
   device instead, and connected keyboards play into the program.
-- Its own BIOS, mouse driver, XMS, EMS (8 MB) and DOS 5 with long file names, COMMAND.COM and batch files: C: and D: are folders. Nothing outside them can be reached.
+- Its own BIOS, mouse driver, XMS, EMS (8 MB) and DOS 5 with long file names, control blocks, COMMAND.COM and batch files: C: and D: are folders. Nothing outside them can be reached.
 
-Not there yet: files by control block (DOS 1), recording sound, CDs. The MPU-401's intelligent mode has recording,
+Not there yet: recording sound, CDs. The MPU-401's intelligent mode has recording,
 but no sequencer that needs it has been tried.
 
 `docs/COMPATIBILITY.md` says which DOS programs were tried, where, and what was not tried (`compat/README.md` has the rules).

@@ -16,19 +16,21 @@
 #define TOP_SEG 0x9FC0
 #define FILES 64
 #define SEARCHES 32
+#define BLOCKS 32                   // files open by control block
 enum { BAD_FUNCTION = 1, NO_FILE, NO_PATH, NO_HANDLES, DENIED, BAD_HANDLE, MCB_GONE, NO_MEMORY, BAD_BLOCK, BAD_FORMAT = 11, BAD_DRIVE = 15, NO_MORE = 18, EXISTS = 80 };
 enum { IN = 1, OUT = 2, NUL = 3, EMM = 4 };          // devices; 0 is a file
 
 #define SHELL (FIRST_MCB + 1)
 typedef struct { int used, fd, device, owner, mode; char host[1024]; } File;
-typedef struct { bool used; char folder[1024], pattern[11], wanted[260]; int attr, next, dta; unsigned stamp; } Search;
+typedef struct { bool used; char folder[1024], pattern[11], wanted[260], past[260]; int attr, next; unsigned stamp; } Search;      // past: the last one found, by the host's name: files may go meanwhile
+typedef struct { bool used; int fd, device; unsigned stamp; } Block;
 typedef struct Shell Shell;
 struct Dos {
     Shell *shell;                           // our COMMAND.COMs, the running one first (shell.h)
     char root[26][1024]; char cwd[26][128];
     int drive, psp, error, code, code_kind, strategy;
     uint32_t dta;                           // linear
-    File file[FILES]; Search search[SEARCHES]; unsigned stamp;
+    File file[FILES]; Search search[SEARCHES]; Block block[BLOCKS]; unsigned stamp;
     struct { uint32_t gpr[8], seg[8]; int psp; uint32_t dta; } parent[16]; int depth;
     int extended;                           // the second half of a grey key, still to be read
     char last[256], line[256]; int line_n;             // buffered input being typed
@@ -224,39 +226,54 @@ static void to11(const char *s, char *o) {
     if (*s == '.') { s++; for (int i = 8; *s; s++) { if (*s == '*') { while (i < 11) o[i++] = '?'; } else if (i < 11) o[i++] = (char)upper((unsigned char)*s); } }
 }
 static bool fits(const char *pattern, const char *name) { char n[11]; to11(name, n); for (int i = 0; i < 11; i++) if (pattern[i] != '?' && pattern[i] != n[i]) return false; return true; }
-static void next_match(Machine *m, int slot, int none) {
-    Search *s = &m->dos->search[slot]; Name *l; uint8_t *dta = m->mem + m->dos->dta;
-    int n = list(s->folder, &l), i;
-    if (n < 0) { s->used = false; fail(m, NO_PATH); return; }
+static int first_left(Search *s, const Name *l, int n) {      // where the search goes on: 0 and 1 are "." and "..", then the list
+    int i = s->next > 2 ? 2 : s->next;
+    if (i == 2 && *s->past) while (i < n + 2 && strcmp(l[i - 2].host, s->past) <= 0) i++;
+    return i;
+}
+static void went_past(Search *s, const Name *l, int i) { s->next = i + 1; if (i >= 2) snprintf(s->past, sizeof s->past, "%s", l[i - 2].host); }
+static int match(Machine *m, Search *s, char *found, struct stat *st) {      // the next one's attributes; -1: no more, -2: the folder is gone
+    Name *l; int n = list(s->folder, &l), i;
+    if (n < 0) { s->used = false; return -2; }
     int drive_root = 0; for (int d = 0; d < 26; d++) drive_root |= !strcmp(s->folder, m->dos->root[d]);
-    for (i = s->next; i < n + 2; i++) {                     // "." and ".." first, but in a drive's root
-        const char *name = i == 0 ? "." : i == 1 ? ".." : l[i - 2].dos; char h[1400]; struct stat st;
+    for (i = first_left(s, l, n); i < n + 2; i++) {         // "." and ".." first, but in a drive's root
+        const char *name = i == 0 ? "." : i == 1 ? ".." : l[i - 2].dos; char h[1400];
         if (i < 2 && drive_root) continue;
         if (!*name || !fits(s->pattern, name)) continue;
         snprintf(h, sizeof h, "%s/%s", s->folder, i < 2 ? "." : l[i - 2].host);
-        if (stat(h, &st)) continue;
-        int attr = S_ISDIR(st.st_mode) ? 0x10 : 0x20;
+        if (stat(h, st)) continue;
+        int attr = S_ISDIR(st->st_mode) ? 0x10 : 0x20;
         if (attr == 0x10 && !(s->attr & 0x10)) continue;
-        if (attr != 0x10 && !S_ISREG(st.st_mode)) continue;
-        dta[0] = 3; memcpy(dta + 1, s->pattern, 11); dta[12] = (uint8_t)s->attr; put16(dta + 13, (unsigned)slot); put16(dta + 15, s->stamp & 0xFFFF);
-        dta[21] = (uint8_t)attr; put16(dta + 22, dos_time(st.st_mtime)); put16(dta + 24, dos_date(st.st_mtime));
-        put32(dta + 26, attr == 0x10 ? 0 : (uint32_t)st.st_size); memset(dta + 30, 0, 13); strcpy((char *)dta + 30, name);
-        s->next = i + 1; s->stamp = s->stamp;
-        unlist(l, n); set16(m, AX, 0);
-        return;
+        if (attr != 0x10 && !S_ISREG(st->st_mode)) continue;
+        strcpy(found, name); went_past(s, l, i); unlist(l, n);
+        return attr;
     }
-    unlist(l, n); s->used = false; fail(m, none);
+    unlist(l, n); s->used = false;
+    return -1;
+}
+static void next_match(Machine *m, int slot, int none) {
+    Search *s = &m->dos->search[slot]; uint8_t *dta = m->mem + m->dos->dta; char name[13]; struct stat st; int attr = match(m, s, name, &st);
+    if (attr < 0) { fail(m, attr == -2 ? NO_PATH : none); return; }
+    dta[0] = 3; memcpy(dta + 1, s->pattern, 11); dta[12] = (uint8_t)s->attr; put16(dta + 13, (unsigned)slot); put16(dta + 15, s->stamp & 0xFFFF);
+    dta[21] = (uint8_t)attr; put16(dta + 22, dos_time(st.st_mtime)); put16(dta + 24, dos_date(st.st_mtime));
+    put32(dta + 26, attr == 0x10 ? 0 : (uint32_t)st.st_size); memset(dta + 30, 0, 13); strcpy((char *)dta + 30, name);
+    set16(m, AX, 0);
+}
+static Search *new_search(Dos *d) {                         // a free one, or the oldest
+    int slot = 0;
+    for (int i = 0; i < SEARCHES; i++) { if (!d->search[i].used) { slot = i; break; } if (d->search[i].stamp < d->search[slot].stamp) slot = i; }
+    memset(&d->search[slot], 0, sizeof d->search[slot]);
+    return &d->search[slot];
 }
 static void find_first(Machine *m, const char *path) {
-    Dos *d = m->dos; char dir[160], h[1200]; bool there; int slot = 0, e;
+    Dos *d = m->dos; char dir[160], h[1200]; bool there; int e;
     const char *b = path; for (const char *p = path; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') b = p + 1;
     snprintf(dir, sizeof dir, "%.*s.", (int)(b - path), path);
     if ((e = host(m, dir, h, sizeof h, &there)) || !there) { fail(m, NO_PATH); return; }
     if ((r16(m, CX) & 0x3F) == 8) { fail(m, NO_MORE); return; }                         // a volume label: none
-    for (int i = 0; i < SEARCHES; i++) { if (!d->search[i].used) { slot = i; break; } if (d->search[i].stamp < d->search[slot].stamp) slot = i; }
-    Search *s = &d->search[slot]; memset(s, 0, sizeof *s);
+    Search *s = new_search(d);
     s->used = true; s->stamp = ++d->stamp; s->attr = (int)r16(m, CX); snprintf(s->folder, sizeof s->folder, "%s", h); to11(b, s->pattern);
-    next_match(m, slot, NO_FILE);
+    next_match(m, (int)(s - d->search), NO_FILE);
 }
 
 static const uint8_t SHELL_COM[8] = { 0xCD, 0x2E, 0x74, 0xFC, 0xB4, 0x4C, 0xCD, 0x21 };      // again: int 2Eh; jz again; mov ah,4Ch; int 21h
@@ -286,6 +303,7 @@ static void make_psp(Machine *m, unsigned seg, unsigned parent, unsigned env, un
     } else { p[0x18] = p[0x1C] = 0; p[0x19] = p[0x1A] = p[0x1B] = 1; m->dos->file[0].used += 2; m->dos->file[1].used += 3; }
 }
 // loads and enters a program (kind 0), only loads it (1), or an overlay (3)
+static void fcb_words(Machine *m, uint8_t *psp, const char *s);
 static int load(Machine *m, const char *name, int kind, uint8_t *block, const char *const *env, const uint8_t *tail) {
     Dos *d = m->dos; char h[1200], path[160]; bool there = false; int e, drive, fd = -1; uint8_t head[28]; struct stat st; unsigned most; ssize_t got = 0;
     const char *last = name; for (const char *q = name; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') last = q + 1;
@@ -324,7 +342,7 @@ static int load(Machine *m, const char *name, int kind, uint8_t *block, const ch
         uint8_t *p = at(m, psp, 0);
         if (block) { const uint8_t *t = at(m, get16(block + 4), get16(block + 2)); memcpy(p + 0x80, t, 128);
             memcpy(p + 0x5C, at(m, get16(block + 8), get16(block + 6)), 16); memcpy(p + 0x6C, at(m, get16(block + 12), get16(block + 10)), 16); }
-        else if (tail) memcpy(p + 0x80, tail, 128);
+        else if (tail) { memcpy(p + 0x80, tail, 128); fcb_words(m, p, (const char *)tail + 1); }
     }
     uint32_t lin = image * 16;
     if (ours) { memset(m->mem + lin, 0, size); memcpy(m->mem + lin, SHELL_COM, sizeof SHELL_COM); }
@@ -420,6 +438,9 @@ static void put_out(Machine *m, unsigned h, int c) {
     if (f && !f->device) { uint8_t b = (uint8_t)c; if (write(f->fd, &b, 1) != 1) return; }
     else if (f && f->device != NUL) bios_putc(m, c);
 }
+static void to_memory(Machine *m, uint32_t to, const uint8_t *b, size_t n) {
+    for (size_t i = 0; i < n; i++) if (to + i >= 0xA0000 && to + i < 0xC0000) vga_mem_write(m->vga, (uint32_t)(to + i - 0xA0000), b[i]); else m->mem[to + i] = b[i];
+}
 static void read_file(Machine *m) {
     File *f = file(m, r16(m, BX)); unsigned n = r16(m, CX); uint32_t to = m->r.seg[DS] * 16 + r16(m, DX);
     if (!f) { fail(m, BAD_HANDLE); return; }
@@ -434,7 +455,7 @@ static void read_file(Machine *m) {
     if (to + n > m->mem_size) { fail(m, DENIED); return; }
     if (to + n > 0xA0000 && to < 0xC0000) {                  // straight into video memory
         uint8_t *b = malloc(n); ssize_t k = read(f->fd, b, n);
-        for (ssize_t i = 0; i < k; i++) if (to + i >= 0xA0000 && to + i < 0xC0000) vga_mem_write(m->vga, (uint32_t)(to + i - 0xA0000), b[i]); else m->mem[to + i] = b[i];
+        if (k > 0) to_memory(m, to, b, (size_t)k);
         free(b); if (k < 0) fail(m, DENIED); else set16(m, AX, (unsigned)k); return;
     }
     ssize_t k = read(f->fd, m->mem + to, n);
@@ -457,6 +478,7 @@ static void directory(Machine *m, int what) {
     int drive; char p[160]; full(m, s, &drive, p, sizeof p); snprintf(m->dos->cwd[drive], sizeof m->dos->cwd[0], "%s", p);
 }
 #include "lfn.h"
+#include "fcb.h"
 static void int21(Machine *m) {
     Dos *d = m->dos; unsigned f = hi(m, AX), most; int k; char h[1200], h2[1200]; bool there; struct stat st; File *fl;
     if (f >= 0x2F) flag(m, CF, false);
@@ -483,17 +505,8 @@ static void int21(Machine *m) {
         if (!lo(m, AX)) put32(at(m, ROM_SEG, DIVIDE_TARGET), 0);
         put16(m->mem + lo(m, AX) * 4, r16(m, DX)); put16(m->mem + lo(m, AX) * 4 + 2, m->r.seg[DS]); break;
     case 0x26: memcpy(at(m, r16(m, DX), 0), at(m, (unsigned)d->psp, 0), 256); break;
-    case 0x29: {                                                      // a name into a file control block
-        const char *s = name_at(m, DS, SI), *from = s; uint8_t *b = at(m, m->r.seg[ES], r16(m, DI)); unsigned how = lo(m, AX), wild = 0; char n[11];
-        if (how & 1) while (*s && strchr(" \t;,=+:.", *s)) s++;
-        if (!(how & 2)) b[0] = 0;
-        if (isalpha((unsigned char)s[0]) && s[1] == ':') { b[0] = (uint8_t)(upper((unsigned char)s[0]) - 'A' + 1); wild = b[0] <= 26 && d->root[b[0] - 1][0] ? 0 : 0xFF; s += 2; }
-        char name[14]; int k2 = 0; while (*s && !strchr(" \t;,=+:/\\\"[]<>|\r\n", *s)) { if (k2 < 13) name[k2++] = *s; s++; } name[k2] = 0;
-        to11(name, n);
-        if (k2 || !(how & 4)) memcpy(b + 1, n, 8);
-        if (strchr(name, '.') || !(how & 8)) memcpy(b + 9, n + 8, 3);
-        if (!wild) for (int i = 0; i < 11; i++) if (n[i] == '?') wild = 1;
-        memset(b + 12, 0, 4); set16(m, SI, r16(m, SI) + (unsigned)(s - from)); setlo(m, AX, wild); break; }
+    case 0x29: set16(m, SI, r16(m, SI) + (unsigned)fcb_name(m, name_at(m, DS, SI), at(m, m->r.seg[ES], r16(m, DI)), lo(m, AX), &most)); setlo(m, AX, most); break;
+    case 0x0F: case 0x10: case 0x11: case 0x12: case 0x13: case 0x14: case 0x15: case 0x16: case 0x17: case 0x21: case 0x22: case 0x23: case 0x24: case 0x27: case 0x28: fcb_call(m, f); break;
     case 0x2A: { time_t t = time(NULL); struct tm x; localtime_r(&t, &x); set16(m, CX, (unsigned)x.tm_year + 1900); set16(m, DX, (unsigned)((x.tm_mon + 1) << 8 | x.tm_mday)); setlo(m, AX, (unsigned)x.tm_wday); break; }
     case 0x2C: { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); struct tm x; localtime_r(&t.tv_sec, &x); set16(m, CX, (unsigned)(x.tm_hour << 8 | x.tm_min)); set16(m, DX, (unsigned)(x.tm_sec << 8 | t.tv_nsec / 10000000)); break; }
     case 0x2B: case 0x2D: setlo(m, AX, 0xFF); break;                  // the device's own clock is not set
@@ -607,4 +620,6 @@ Dos *dos_new(Machine *m) {
     make_psp(m, SHELL, SHELL, 0, LOW_END); d->psp = SHELL; d->dta = SHELL * 16 + 0x80;
     return d;
 }
-void dos_free(Dos *d) { if (!d) return; shells_free(d); for (int i = 0; i < FILES; i++) if (d->file[i].used && !d->file[i].device) close(d->file[i].fd); free(d); }
+void dos_free(Dos *d) { if (!d) return; shells_free(d); for (int i = 0; i < FILES; i++) if (d->file[i].used && !d->file[i].device) close(d->file[i].fd);
+    for (int i = 0; i < BLOCKS; i++) if (d->block[i].used && !d->block[i].device) close(d->block[i].fd);
+    free(d); }

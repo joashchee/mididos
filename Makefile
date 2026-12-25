@@ -26,7 +26,7 @@ $B/t/%.o: $T/%.c Makefile
 $B/ymfm_%.o: $Y/ymfm_%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -std=c++17 -O2 -w -I$Y -c $< -o $@
-$B/dos.o: engine/shell.h engine/lfn.h
+$B/dos.o: engine/shell.h engine/lfn.h engine/fcb.h
 $B/%.o: engine/%.c engine/inside.h engine/machine.h engine/fm.h engine/gus.h engine/midi.h engine/message.h engine/mpu.h engine/speaker.h
 	@mkdir -p $(@D)
 	$(CC) -O2 $(WARN) -Iengine -I$T -c $< -o $@
