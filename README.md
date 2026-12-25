@@ -20,8 +20,10 @@ MIDI out to other devices.
 
     scripts/pull-reports.sh      # copies the app's reports from a connected device to build/reports
 
-On its side, the app has a button for the mouse: Direct Touch (the pointer is under the finger) or Touch Pad (a finger moves it, a tap clicks, a tap
+The app has a button for the mouse: Direct Touch (the pointer is under the finger) or Touch Pad (a finger moves it, a tap clicks, a tap
 and a drag holds the button, two fingers tapping are the right button).
+
+The button beside a program's name opens its options: what DOS gets after the name, and how fast the processor is.
 
 The app writes a report of each run (Files, On My iPhone, MIDIDOS, Reports): the device's model, load, sound and heat, second by second.
 

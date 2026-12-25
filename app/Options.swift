@@ -1,0 +1,76 @@
+// What a program is started with: its options as typed after its name in DOS, and how fast its processor is. Kept for each program.
+import SwiftUI
+
+struct DosFile: Hashable, Identifiable {
+    var id: String { dos }
+    let host: String, dos: String, isFolder: Bool
+    var isProgram: Bool { !isFolder && (dos.hasSuffix(".EXE") || dos.hasSuffix(".COM")) }
+    static func list(_ folder: String) -> [DosFile] {
+        final class Box { var all: [(String, String)] = [] }
+        let box = Box()
+        machine_names(folder, { user, host, dos in
+            guard let user, let host, let dos else { return }
+            Unmanaged<Box>.fromOpaque(user).takeUnretainedValue().all.append((String(cString: host), String(cString: dos)))
+        }, Unmanaged.passUnretained(box).toOpaque())
+        return box.all.map { host, dos in
+            var folderThere: ObjCBool = false
+            FileManager.default.fileExists(atPath: folder + "/" + host, isDirectory: &folderThere)
+            return DosFile(host: host, dos: dos, isFolder: folderThere.boolValue)
+        }.sorted { $0.dos < $1.dos }
+    }
+}
+enum Speed: String, CaseIterable, Codable {
+    case full, fast486, slow486, pc386, pc286, xt
+    var name: String {
+        switch self { case .full: return "As fast as it needs"; case .fast486: return "Fast 486"; case .slow486: return "486"; case .pc386: return "386"; case .pc286: return "286 AT"; case .xt: return "PC XT" }
+    }
+    var mips: Double { switch self { case .full: return 0; case .fast486: return 50; case .slow486: return 25; case .pc386: return 8; case .pc286: return 2; case .xt: return 0.4 } }
+}
+struct Options: Codable, Equatable {
+    var arguments = "", speed = Speed.full
+    static func of(_ program: String) -> Options { UserDefaults.standard.data(forKey: "options." + program).flatMap { try? JSONDecoder().decode(Options.self, from: $0) } ?? Options() }
+    func keep(for program: String) { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: "options." + program) }
+    var summary: String { [arguments, speed == .full ? "" : speed.name].filter { !$0.isEmpty }.joined(separator: "  \u{00B7}  ") }
+}
+
+struct OptionsView: View {
+    let program: DosFile, files: [DosFile], start: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var options: Options
+    private static let most = 120                       // DOS takes 126 after a program's name
+    init(program: DosFile, files: [DosFile], start: @escaping () -> Void) {
+        self.program = program; self.files = files; self.start = start
+        _options = State(initialValue: Options.of(program.dos))
+    }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section { TextField("For example /H or SONG.MID", text: $options.arguments).font(.body.monospaced()).autocorrectionDisabled().textInputAutocapitalization(.characters)
+                        .onChange(of: options.arguments) { new in
+                            let good = String(new.filter { $0.isASCII && $0 >= " " }.prefix(Self.most)); if good != new { options.arguments = good }
+                        }
+                    if !options.arguments.isEmpty { Button("Clear", role: .destructive) { options.arguments = "" } }
+                } header: { Text("Options") } footer: { Text("What you would type after \(program.dos) in DOS.") }
+                Section { Picker("Speed", selection: $options.speed) { ForEach(Speed.allCases, id: \.self) { Text($0.name) } } }
+                    footer: { Text("Choose a slower one when a program runs too fast, or keeps the processor busy for nothing.") }
+                if !files.isEmpty {
+                    Section("Add a file") {
+                        ForEach(files, id: \.self) { f in
+                            Button { options.arguments += (options.arguments.isEmpty || options.arguments.hasSuffix(" ") ? "" : " ") + f.dos } label: {
+                                HStack { Text(f.dos).font(.body.monospaced()); if f.host.uppercased() != f.dos { Text(f.host).font(.caption).foregroundStyle(.secondary).lineLimit(1) } }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(program.dos).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("Save") { options.keep(for: program.dos); dismiss() }
+                    Button("Run") { options.keep(for: program.dos); dismiss(); start() }.bold()
+                }
+            }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-// Fingers on the picture as the DOS mouse. Direct: the pointer is where the finger is, and the finger is the button. Pad: the picture is a
+// The view that shows the picture (Display), and fingers on it as the DOS mouse. Direct: the pointer is where the finger is, and the finger is the button. Pad: the picture is a
 // laptop's touch pad: a finger moves the pointer from where it was, a tap is a click, a tap and then a drag holds the button, and two
 // fingers tapping are the right button.
 import SwiftUI
@@ -7,7 +7,7 @@ import UIKit
 struct TouchSurface: UIViewRepresentable {
     let pad: Bool
     let session: Session
-    func makeUIView(context: Context) -> Surface { let v = Surface(); v.isMultipleTouchEnabled = true; v.isExclusiveTouch = false; v.session = session; v.pad = pad; return v }
+    func makeUIView(context: Context) -> Surface { let v = Surface(); v.isMultipleTouchEnabled = true; v.isExclusiveTouch = false; v.session = session; v.pad = pad; session.display.view = v; return v }
     func updateUIView(_ v: Surface, context: Context) { if v.pad != pad { v.letGo(); v.pad = pad } }
 
     final class Surface: UIView {

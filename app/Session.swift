@@ -3,9 +3,11 @@ import AVFoundation
 import SwiftUI
 
 final class Session: ObservableObject {
-    @Published private(set) var programs: [String] = []
+    @Published private(set) var programs: [DosFile] = []
+    @Published private(set) var files: [DosFile] = []      // everything else in the folder, to name in a program's options
     @Published private(set) var running = false
-    @Published private(set) var image: CGImage?
+    @Published private(set) var size: CGSize?              // the picture's; nil until there is one
+    let display = Display()
     @Published private(set) var load = ""
     @Published private(set) var lastRun: String?
     @Published var problem: String?
@@ -30,53 +32,55 @@ final class Session: ObservableObject {
         guard url.startAccessingSecurityScopedResource() else { problem = "This folder cannot be opened."; return }
         folder = url
         do {
-            programs = try FileManager.default.contentsOfDirectory(atPath: url.path)
-                .filter { ["exe", "com"].contains(($0 as NSString).pathExtension.lowercased()) && ($0 as NSString).deletingPathExtension.count <= 8 }.map { $0.uppercased() }.sorted()
+            _ = try FileManager.default.contentsOfDirectory(atPath: url.path)
+            let all = DosFile.list(url.path)
+            programs = all.filter { $0.isProgram }; files = all.filter { !$0.isProgram && !$0.isFolder }
             if programs.isEmpty { problem = "There is no DOS program (.EXE or .COM) in this folder." }
         } catch { problem = error.localizedDescription }
     }
 
-    func start(_ program: String) {
+    func start(_ file: DosFile) {
+        let program = file.dos, options = Options.of(program)
         guard !running, let folder else { return }
         let data = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("DOSDATA")
         do { try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true) } catch { problem = error.localizedDescription; return }
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
                    "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\(keyboards.count > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=0"]
-        machine = make(c: folder.path, d: data.path, env: env)
-        guard let machine, machine_start(machine, "C:\\\(program)", "") else {
+        machine = make(c: folder.path, d: data.path, env: env, mips: options.speed.mips)
+        guard let machine, machine_start(machine, "C:\\\(program)", options.arguments) else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
         }
         sound.initialize(to: SoundCounts())
         do { try startSound(machine) } catch { machine_free(machine); self.machine = nil; problem = "There is no sound: \(error.localizedDescription)"; return }
-        running = true; gate.withLock { stopping = false; waiting = []; playing = true }; image = nil; lastReport = nil
-        report = Report(program: program)
+        running = true; gate.withLock { stopping = false; waiting = []; playing = true }; size = nil; display.clear(); lastReport = nil
+        report = Report(program: program, options: options)
         UIApplication.shared.isIdleTimerDisabled = true
         let thread = Thread { [self] in work(machine) }
         thread.qualityOfService = .userInteractive; thread.name = "mididos machine"; thread.start()
     }
     func stop() { gate.withLock { stopping = true } }
 
-    private func make(c: String, d: String, env: [String]) -> OpaquePointer? {
+    private func make(c: String, d: String, env: [String], mips: Double) -> OpaquePointer? {
         let strings = env.map { strdup($0) }, cc = strdup(c), dd = strdup(d)                    // kept while the app runs: a few hundred bytes a start
         let list = UnsafeMutablePointer<UnsafePointer<CChar>?>.allocate(capacity: strings.count + 1)
         for (i, s) in strings.enumerated() { list[i] = UnsafePointer(s) }
         list[strings.count] = nil
         var setup = MachineSetup()
         setup.drive_c = UnsafePointer(cc); setup.drive_d = UnsafePointer(dd); setup.env = UnsafePointer(list)
-        setup.synth = true
+        setup.synth = true; setup.mips = mips
         let bank = Bundle.main.path(forResource: "FluidR3_GM", ofType: "sf2").flatMap { strdup($0) }; defer { free(bank) }      // the machine keeps its own copy
         setup.bank = UnsafePointer(bank)
         return machine_new(&setup)
     }
     private func work(_ m: OpaquePointer) {
-        let began = CACurrentMediaTime(); var shown = began, told = began, more = true, pictures = 0, stopped = false
+        let began = CACurrentMediaTime(); var shown = began, told = began, more = true, pictures = 0, stopped = false, drawn = CGSize.zero
         while more {
             gate.lock(); let todo = waiting; waiting.removeAll(); let end = stopping; gate.unlock()
             todo.forEach { $0(m) }
             more = machine_run(m) && !end; stopped = end
             let now = CACurrentMediaTime()
-            if now - shown >= 1.0 / 60, machine_picture_changed(m) { shown = now; pictures += 1; let p = picture(m); DispatchQueue.main.async { self.image = p } }
+            if now - shown >= 1.0 / 60, machine_picture_changed(m) { shown = now; pictures += 1; if let new = display.take(m), new != drawn { drawn = new; DispatchQueue.main.async { self.size = new } } }
             if now - told >= 1 {
                 told = now
                 let percent = report?.second(cpu: cpu(), counts: machine_counts(m), pictures: pictures, sound: sound) ?? 0
@@ -92,15 +96,6 @@ lastRun = report?.end(code: code, stopped: stopped, sound: sound.pointee) ?? "No
         }
     }
     private func cpu() -> Double { var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
-    private func picture(_ m: OpaquePointer) -> CGImage? {
-        var w: Int32 = 0, h: Int32 = 0
-        guard let p = machine_picture(m, &w, &h) else { return nil }
-        let row = Int(MACHINE_W) * 4, data = Data(bytes: p, count: row * (Int(h) - 1) + Int(w) * 4)
-        guard let from = CGDataProvider(data: data as CFData) else { return nil }
-        return CGImage(width: Int(w), height: Int(h), bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row, space: CGColorSpaceCreateDeviceRGB(),
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
-                       provider: from, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
-    }
     private func startSound(_ m: OpaquePointer) throws {
         let s = AVAudioSession.sharedInstance()
         try s.setCategory(.playback); try s.setPreferredSampleRate(Double(MACHINE_RATE)); try s.setPreferredIOBufferDuration(0.01); try s.setActive(true)

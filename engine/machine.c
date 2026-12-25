@@ -241,7 +241,16 @@ bool machine_run(Machine *m) {
     i8257_dma_run(m->dma);
     i8257_dma_run(m->hdma);
     m->rested = false;
-    if (!m->ended) cpui386_step(m->cpu, waiting(m) ? 256 : 10240);
+    double mips = m->setup.mips;
+    int slice = waiting(m) ? 256 : 10240;
+    if (mips > 0 && slice > mips * 200) slice = mips * 200 < 64 ? 64 : (int)(mips * 200);        // a fifth of a millisecond's
+    if (mips > 0) {                                                  // in debt for what ran ahead of the clock: rest until it is paid
+        uint64_t now = micros(); long done = cpui386_get_cycle(m->cpu);
+        m->owed += (double)(done - m->done) / mips - (double)(now - m->paced); m->done = done; m->paced = now;
+        if (m->owed < -2000) m->owed = -2000;
+        if (m->owed > 200) { struct timespec t = {0, m->owed > 300 ? 300000 : 200000}; nanosleep(&t, NULL); slice = 0; }
+    }
+    if (!m->ended && slice) cpui386_step(m->cpu, slice);
     vga_step(m->vga);
     return !m->ended;
 }
@@ -257,6 +266,15 @@ const uint32_t *machine_picture(Machine *m, int *w, int *h) {
     *w = text && m->cols == 80 ? MACHINE_W : 640;                    // drawn in the middle; 200 lines are drawn twice
     *h = m->vbe_mode ? m->mouse_h : text ? 400 : m->high == 200 ? 400 : m->high;
     return m->picture + (MACHINE_H - *h) / 2 * MACHINE_W + (MACHINE_W - *w) / 2;
+}
+bool machine_picture_to(Machine *m, void *to, int row_bytes, int *w, int *h) {
+    if (row_bytes < MACHINE_W * 4) return false;
+    const uint32_t *p = machine_picture(m, w, h);
+    for (int y = 0; y < *h; y++, p += MACHINE_W) {
+        uint32_t *o = (uint32_t *)((char *)to + (size_t)y * (size_t)row_bytes);
+        for (int x = 0; x < *w; x++) o[x] = p[x] | 0xFF000000u;
+    }
+    return true;
 }
 void machine_audio(Machine *m, int16_t *out, int frames) {
     memset(out, 0, (size_t)frames * 4);

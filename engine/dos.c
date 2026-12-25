@@ -74,6 +74,13 @@ static int list(const char *folder, Name **out) {           // "." files are lef
     free(v); *out = l;
     return n;
 }
+static void unlist(Name *l, int n);
+void machine_names(const char *folder, void (*each)(void *, const char *, const char *), void *user) {
+    Name *l; int n = list(folder, &l);
+    if (n < 0) return;
+    for (int i = 0; i < n; i++) if (l[i].dos[0]) each(user, l[i].host, l[i].dos);
+    unlist(l, n);
+}
 static void unlist(Name *l, int n) { for (int i = 0; i < n; i++) free(l[i].host); free(l); }
 
 // A DOS path as a full one without the drive ("GAME\FILE.TXT"), then as the host's. The last part need not be there.

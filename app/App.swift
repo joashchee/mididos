@@ -11,6 +11,7 @@ struct Root: View {
     @EnvironmentObject var session: Session
     @State private var choosing = false
     @State private var notices = false
+    @State private var chosen: DosFile?                 // whose options are open
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
@@ -25,12 +26,22 @@ struct Root: View {
             switch result { case .success(let url): session.open(url); case .failure(let e): session.problem = e.localizedDescription }
         }
         .sheet(isPresented: $notices) { Notices() }
+        .sheet(item: $chosen) { p in OptionsView(program: p, files: session.files) { session.start(p) } }
     }
     private var chooser: some View {
         NavigationStack {
             List {
                 if session.programs.isEmpty { Text("Choose a folder with DOS programs. It becomes drive C:.") }
-                ForEach(session.programs, id: \.self) { p in Button(p) { session.start(p) } }
+                ForEach(session.programs, id: \.self) { p in
+                    HStack {
+                        Button { session.start(p) } label: {
+                            VStack(alignment: .leading) { Text(p.dos); let s = Options.of(p.dos).summary; if !s.isEmpty { Text(s).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1) } }
+                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }
+                        Button { chosen = p } label: { Image(systemName: "slider.horizontal.3").frame(minWidth: 44, minHeight: 32) }.accessibilityLabel("Options for \(p.dos)")
+                    }
+                    .buttonStyle(.borderless)
+                }
                 if let last = session.lastRun { Section("Last run") { Text(last).font(.footnote.monospaced()); if let file = session.lastReport { ShareLink("Share the report", item: file) } } }
             }
             .navigationTitle("MIDIDOS")
@@ -48,7 +59,7 @@ struct Playing: View {
     @EnvironmentObject var session: Session
     @FocusState private var typing: Bool
     @State private var text = ""
-    @AppStorage("touchPad") private var pad = false       // on its side only: upright the finger is always the pointer
+    @AppStorage("touchPad") private var pad = false       // both ways up
     private static let column: CGFloat = 72             // the narrowest a side may be
     var body: some View {
         GeometryReader { area in
@@ -68,8 +79,8 @@ struct Playing: View {
     private var upright: some View {
         GeometryReader { area in
             VStack(spacing: 0) {
-                screen(in: CGSize(width: area.size.width, height: max(1, area.size.height - 40 - Keyboard.least)))
-                HStack { figures; Spacer(); stop }.padding(.horizontal, 10).frame(height: 40)
+                screen(in: CGSize(width: area.size.width, height: max(1, area.size.height - 44 - Keyboard.least)), pad: pad)
+                HStack { figures; Spacer(); touchMode(" "); Spacer(); stop }.padding(.horizontal, 10).frame(height: 44)
                 Spacer(minLength: 0)
                 Keyboard().frame(maxHeight: Keyboard.most)
             }
@@ -83,7 +94,7 @@ struct Playing: View {
             HStack(spacing: 0) {
                 column(side, area.size.height) { ForEach(Key.bar.dropLast(), id: \.name) { key($0) } }
                 screen(in: picture, pad: pad).frame(height: area.size.height)
-                column(side, area.size.height) { figures; key(Key.bar.last!); keyboard; touchMode; Spacer(minLength: 8); stop }
+                column(side, area.size.height) { figures; key(Key.bar.last!); keyboard; touchMode("\n"); Spacer(minLength: 8); stop }
             }
         }
     }
@@ -97,14 +108,13 @@ struct Playing: View {
     // ---- the picture, as large as it fits, on whole device pixels
     @Environment(\.displayScale) private var density
     private func fitted(_ area: CGSize) -> CGSize {
-        let w = CGFloat(session.image?.width ?? 640), h = CGFloat(session.image?.height ?? 480), scale = min(area.width / w, area.height / h)
+        let w = session.size?.width ?? 640, h = session.size?.height ?? 480, scale = min(area.width / w, area.height / h)
         return CGSize(width: (w * scale * density).rounded(.down) / density, height: (h * scale * density).rounded(.down) / density)
     }
     @ViewBuilder private func screen(in area: CGSize, pad: Bool = false) -> some View {
         let size = fitted(area)
-        if let image = session.image {
-            Image(decorative: image, scale: 1).resizable().interpolation(.none).frame(width: size.width, height: size.height)
-                .overlay { TouchSurface(pad: pad, session: session) }
+        if session.size != nil {
+            TouchSurface(pad: pad, session: session).frame(width: size.width, height: size.height)
         } else { ProgressView("Starting").frame(width: size.width, height: size.height) }
     }
 
@@ -115,8 +125,8 @@ struct Playing: View {
     private var keyboard: some View {
         Button { typing.toggle() } label: { Image(systemName: "keyboard").frame(minWidth: 24, minHeight: 28) }.buttonStyle(.bordered).accessibilityLabel("Keyboard")
     }
-    private var touchMode: some View {                  // it says what is on now
-        Button { pad.toggle() } label: { Text(pad ? "Touch\nPad" : "Direct\nTouch").font(.caption2).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).frame(minWidth: 24, minHeight: 28) }
+    private func touchMode(_ between: String) -> some View {       // it says what is on now
+        Button { pad.toggle() } label: { Text(pad ? "Touch" + between + "Pad" : "Direct" + between + "Touch").font(.caption2).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).frame(minWidth: 24, minHeight: 28) }
             .buttonStyle(.bordered).accessibilityLabel("Mouse").accessibilityValue(pad ? "Touch Pad" : "Direct Touch")
     }
     private var figures: some View { Text(session.load).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).accessibilityLabel("Processor \(session.load)") }

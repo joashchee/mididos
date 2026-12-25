@@ -12,6 +12,7 @@ typedef struct {
     const char *drive_c, *drive_d;     // host folders; drive_d may be NULL
     const char *const *env;            // "NAME=value" strings, NULL at the end; may be NULL
     int memory_mb;                     // 0: 16
+    double mips;                       // the most million instructions a second; 0: no limit
     bool synth;                        // the built-in MIDI synthesizer
     const char *bank;                  // its SoundFont; NULL: its own instruments
     void (*midi_out)(void *user, const uint8_t *bytes, int count);
@@ -32,6 +33,9 @@ MachineCounts machine_counts(Machine *m);           // the same thread as machin
 void machine_audio(Machine *m, int16_t *stereo, int frames);    // any one thread; adds up to 512 frames a call
 bool machine_picture_changed(Machine *m);            // since the last machine_picture; the same thread as machine_run
 const uint32_t *machine_picture(Machine *m, int *w, int *h);    // rows are MACHINE_W pixels apart; 0x00RRGGBB
+bool machine_picture_to(Machine *m, void *bgra, int row_bytes, int *w, int *h);     // opaque BGRA; false: it needs 720 by 480
+// each file and folder of a host folder with the 8.3 name DOS has for it
+void machine_names(const char *folder, void (*each)(void *user, const char *host, const char *dos), void *user);
 void machine_key(Machine *m, int scancode, bool down);          // set 1; 0xE0xx for the grey keys
 void machine_mouse(Machine *m, int x, int y, int buttons);      // 0..65535 across the picture
 void machine_midi_in(Machine *m, const uint8_t *bytes, int count);
