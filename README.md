@@ -10,7 +10,7 @@ A DOS machine for sound and MIDI. This branch shares no code and no history with
   General MIDI synthesizer behind it (Fluid (R3) GM); in the app, MIDI can go to a connected
   device instead, and connected keyboards play into the program.
 - Its own BIOS, mouse driver, XMS, EMS (8 MB) and DOS 5 with long file names, control blocks, COMMAND.COM and batch files: C: and D: are folders. Nothing outside them can be reached.
-  Long names with accents are given and taken in code page 437; a file keeps its short name (`NAME~1.TXT`) as long as the program runs.
+  Names with accents, 8.3 ones too, are given and taken in code page 437; a file keeps its short name (`NAME~1.TXT`) as long as the program runs.
 
 Not there yet: CDs. The MPU-401's intelligent mode has recording,
 but no sequencer that needs it has been tried.

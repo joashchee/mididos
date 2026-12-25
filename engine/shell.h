@@ -20,7 +20,7 @@ static bool env_set(Machine *m, const char *name, const char *value) {
     if (!seg) return false;
     size_t room = get16(mcb(m, seg - 1) + 3) * 16u;
     for (const char *e = env_of(m); *e; e += strlen(e) + 1) if (strncasecmp(e, name, k) || e[k] != '=') { size_t l = strlen(e) + 1; if (n + l < sizeof all) { memcpy(all + n, e, l); n += l; } }
-    if (*value) { if (n + k + strlen(value) + 3 > room || n + k + strlen(value) + 3 > sizeof all) return false; n += (size_t)sprintf(all + n, "%s=%s", name, value) + 1; for (char *c = all + n - strlen(value) - k - 2; *c != '='; c++) *c = (char)upper((unsigned char)*c); }
+    if (*value) { if (n + k + strlen(value) + 3 > room || n + k + strlen(value) + 3 > sizeof all) return false; n += (size_t)sprintf(all + n, "%s=%s", name, value) + 1; for (char *c = all + n - strlen(value) - k - 2; *c != '='; c++) *c = (char)upper437((uint8_t)*c); }
     all[n++] = 0;
     memcpy(env_of(m), all, n);
     return true;
@@ -80,7 +80,7 @@ static void dir_one(Machine *m, const char *h, const char *dos, struct stat *st,
     char t[100]; struct tm k; localtime_r(&st->st_mtime, &k); const char *e = strchr(dos, '.'); int n = e ? (int)(e - dos) : (int)strlen(dos);
     if (S_ISDIR(st->st_mode)) snprintf(t, sizeof t, "%-8.*s %-3s  <DIR>       %02d-%02d-%02d %2d:%02d", n, dos, e ? e + 1 : "", k.tm_mon + 1, k.tm_mday, k.tm_year % 100, k.tm_hour, k.tm_min);
     else snprintf(t, sizeof t, "%-8.*s %-3s %12lld  %02d-%02d-%02d %2d:%02d", n, dos, e ? e + 1 : "", (long long)st->st_size, k.tm_mon + 1, k.tm_mday, k.tm_year % 100, k.tm_hour, k.tm_min);
-    out_text(m, t); const char *l = strrchr(h, '/') + 1;                 // and its long name, when it is another
+    out_text(m, t); char ln[260]; Name f = {.host = strrchr(h, '/') + 1}; snprintf(f.dos, sizeof f.dos, "%s", dos); const char *l = long_name(&f, ln);                 // and its long name, when it is another
     if (strcmp(l, dos)) { out_text(m, "  "); snprintf(t, sizeof t, "%.36s", l); out_text(m, t); }
     out_line(m, ""); ++*(int *)o;
 }

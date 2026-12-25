@@ -76,7 +76,7 @@ static bool fcb_folder(Machine *m, const uint8_t *b, Search *s, int attr) {
     snprintf(p, sizeof p, "%c:.", 'A' + fcb_drive(m, b));
     if (host(m, p, h, sizeof h, &there) || !there) return false;
     memset(s, 0, sizeof *s); s->used = true; s->attr = attr; snprintf(s->folder, sizeof s->folder, "%s", h);
-    for (int i = 0; i < 11; i++) s->pattern[i] = (char)upper(b[1 + i]);
+    for (int i = 0; i < 11; i++) s->pattern[i] = (char)upper437(b[1 + i]);
     return true;
 }
 static void fcb_call(Machine *m, unsigned f) {
@@ -101,7 +101,7 @@ static void fcb_call(Machine *m, unsigned f) {
         while (!bad && match(m, &s, name, &st) >= 0) {
             snprintf(h, sizeof h, "%s/%s", s.folder, s.past);
             if (f == 0x13) { if (unlink(h)) bad = true; else some = true; continue; }
-            char old[11], new_[11]; to11(name, old); for (int i = 0; i < 11; i++) new_[i] = (char)(b[17 + i] == '?' ? old[i] : (char)upper(b[17 + i]));
+            char old[11], new_[11]; to11(name, old); for (int i = 0; i < 11; i++) new_[i] = (char)(b[17 + i] == '?' ? old[i] : (char)upper437(b[17 + i]));
             if (fcb_host(m, b, new_, h2, sizeof h2, &there, NULL) || there || !moved(d, h, h2)) bad = true; else some = true;
         }
         setlo(m, AX, some && !bad ? 0 : 0xFF); break; }

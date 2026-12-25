@@ -21,7 +21,7 @@ org 100h
  mov bx,ax
  mov si,data+44               ; the first by the host's order: Cafe with a grave accent
  mov di,grave
- mov cx,9
+ mov cx,11
  repe cmpsb
  mov cl,2
  jne near bad
@@ -46,7 +46,7 @@ org 100h
  try 8
  mov si,buffer+3
  mov di,acute
- mov cx,9
+ mov cx,11
  repe cmpsb
  mov cl,9
  jne near bad
@@ -103,11 +103,11 @@ org 100h
 bad: mov al,cl
  mov ah,4ch
  int 21h
-wild db '*.mid',0
-one db 'CAF~1.MID',0
-two db 'CAF~2.MID',0
-grave db 'Caf',8Ah,'.mid',0
-acute db 'Caf',82h,'.mid',0
+wild db '*x.mid',0
+one db 'CAFX~1.MID',0
+two db 'CAFX~2.MID',0
+grave db 'Caf',8Ah,' x.mid',0
+acute db 'Caf',82h,' x.mid',0
 made db 'Cr',8Ah,'me ',90h,'t',82h,'.text',0
 again db 'CR',8Ah,'ME ',82h,'T',90h,'.TEXT',0
 apart db 'Zo',89h,'.mid',0

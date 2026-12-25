@@ -52,7 +52,7 @@ struct OptionsView: View {
             Form {
                 Section { TextField("For example /H or SONG.MID", text: $options.arguments).font(.body.monospaced()).autocorrectionDisabled().textInputAutocapitalization(.characters)
                         .onChange(of: options.arguments) { new in
-                            let good = String(new.filter { $0.isASCII && $0 >= " " }.prefix(Self.most)); if good != new { options.arguments = good }
+                            let good = String(new.filter { $0 >= " " && machine_letters(String($0)) }.prefix(Self.most)); if good != new { options.arguments = good }
                         }
                     if !options.arguments.isEmpty { Button("Clear", role: .destructive) { options.arguments = "" } }
                 } header: { Text("Options") } footer: { Text("What you would type after \(program.name) in DOS.") }

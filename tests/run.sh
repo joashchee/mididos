@@ -21,11 +21,17 @@ echo "PASS parent"
 nasm -f bin tests/programs/lfn.asm -o $T/c/LFN.COM; rm -rf "$T/c/A new folder"
 build/host/run -t 10 $T/c 'C:\LFN.COM' || { echo "FAIL long names: check $?"; exit 1; }
 echo "PASS long file names"
-N=$T/names; mkdir -p $N/SUB; printf 1 > "$N/Cafè.mid"; printf 2 > "$N/Café.mid"; printf 3 > "$N/$(printf 'Zoe\314\210').mid"; printf 4 > "$N/日本.txt"; printf 5 > "$N/SUB/a è.txt"; printf 6 > "$N/SUB/a é.txt"
+N=$T/names; mkdir -p $N/SUB; printf 1 > "$N/Cafè x.mid"; printf 2 > "$N/Café x.mid"; printf 3 > "$N/$(printf 'Zoe\314\210').mid"; printf 4 > "$N/日本.txt"; printf 5 > "$N/SUB/a è.txt"; printf 6 > "$N/SUB/a é.txt"
 nasm -f bin tests/programs/names.asm -o $N/NAMES.COM
 build/host/run -t 10 $N 'C:\NAMES.COM' || { echo "FAIL names with accents: check $?"; exit 1; }
-[ "$(cat "$N/Niño.mid" "$N/Süb 2/a é.txt" "$N/日本.txt")" = 264 ] && [ -f "$N/Crème Été.text" ] && [ ! -e "$N/Cafè.mid" ] && [ ! -e "$N/Süb 2/a è.txt" ] || { echo "FAIL names with accents: the files"; ls -R $N; exit 1; }
+[ "$(cat "$N/Niño.mid" "$N/Süb 2/a é.txt" "$N/日本.txt")" = 264 ] && [ -f "$N/Crème Été.text" ] && [ ! -e "$N/Cafè x.mid" ] && [ ! -e "$N/Süb 2/a è.txt" ] || { echo "FAIL names with accents: the files"; ls -R $N; exit 1; }
 echo "PASS names with accents, and short names that stay"
+N=$T/names83; mkdir -p "$N/ñandú"; nasm -f bin tests/programs/names83.asm -o "$N/Übér.com"; printf 7 > "$N/$(printf 'de\314\201ja\314\200').txt"
+build/host/run -t 10 $N 'C:\übér.com' 'déjà.txt' || { echo "FAIL 8.3 names with accents: check $?"; exit 1; }
+[ -f "$N/ÅS.TXT" ] && [ ! -e "$N/MÜS.TXT" ] || { echo "FAIL 8.3 names with accents: the files"; ls $N; exit 1; }
+printf 'dir > OUT.TXT\r\ncopy *.txt d:\\\r\n' > $N/D.BAT; build/host/run -t 10 -d $T/d $N 'C:\D.BAT' > /dev/null 2>&1 || true
+iconv -f CP437 -t UTF-8 $N/OUT.TXT | grep -q '^DÉJà.*déjà.txt' && [ -f "$T/d/ÅS.TXT" ] && [ "$(cat "$T/d/DÉJà.TXT")" = 7 ] || { echo "FAIL 8.3 names with accents in COMMAND.COM"; ls $T/d; iconv -f CP437 -t UTF-8 $N/OUT.TXT; exit 1; }
+echo "PASS 8.3 names with accents"
 nasm -f bin tests/programs/ems.asm -o $T/c/EMS.COM
 build/host/run -t 10 $T/c 'C:\EMS.COM' || { echo "FAIL expanded memory: check $?"; exit 1; }
 echo "PASS expanded memory"

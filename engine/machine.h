@@ -29,7 +29,8 @@ enum { MACHINE_W = 720, MACHINE_H = 480, MACHINE_RATE = 44100 };
 typedef struct { long long instructions, halted_us, waited_us; long waits, interrupts, traps, paced; } MachineCounts;
 
 Machine *machine_new(const MachineSetup *setup);
-bool machine_start(Machine *m, const char *program, const char *arguments);   // a DOS path, as C:\GAME\GAME.EXE
+bool machine_start(Machine *m, const char *program, const char *arguments);   // a DOS path, as C:\GAME\GAME.EXE; both in UTF-8
+bool machine_letters(const char *text);             // DOS has all its letters (code page 437)
 bool machine_run(Machine *m);                       // a short slice; false when the program has ended
 bool machine_crashed(const Machine *m);             // it ended by a fault no computer could go on from
 int  machine_exit_code(const Machine *m);

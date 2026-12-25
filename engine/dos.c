@@ -43,6 +43,8 @@ static unsigned upper(unsigned c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
 static void fail(Machine *m, int e) { m->dos->error = e; set16(m, AX, (unsigned)e); flag(m, CF, true); }
 static int from_errno(void) { return errno == ENOENT ? NO_FILE : errno == ENOTDIR ? NO_PATH : errno == EEXIST ? EXISTS : errno == EMFILE ? NO_HANDLES : DENIED; }
 
+#include "cp437.h"
+
 // ---- names. A host name that is not 8.3 gets one, NAME~1, by its place among those like it in its folder,
 // and keeps it while the machine runs: another file's going must not hand its name on to the next.
 static bool plain83(const char *s) {
@@ -50,16 +52,22 @@ static bool plain83(const char *s) {
     if (*s == '.') return false;
     for (; *s; s++) {
         if (*s == '.') { if (e >= 0) return false; e = 0; continue; }
-        if ((unsigned char)*s <= ' ' || (unsigned char)*s >= 127 || strchr("\"*+,/:;<=>?[\\]|", *s)) return false;
+        if ((unsigned char)*s <= ' ' || *s == 127 || (unsigned char)*s == 255 || strchr("\"*+,/:;<=>?[\\]|", *s)) return false;
         if (e >= 0) { if (++e > 3) return false; } else if (++n > 8) return false;
     }
     return n > 0;
 }
+// the host's name as DOS has it, when it is 8.3 in code page 437
+static bool own83(const char *host, char out[13]) {
+    char t[260]; if (!to437(host, t, sizeof t) || !plain83(t)) return false;
+    int k = 0; for (; t[k]; k++) out[k] = (char)upper437((uint8_t)t[k]);
+    out[k] = 0; return true;
+}
 static int by_name(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
 static void unlist(Name *l, int n) { for (int i = 0; i < n; i++) free(l[i].host); free(l); }
 static void remember(Dos *d, Folder *f, const char *folder, const Name *l, int n) {
-    Name *k = NULL; int c = 0;
-    for (int i = 0; i < n; i++) if (l[i].dos[0] && !plain83(l[i].host)) { k = realloc(k, sizeof *k * (size_t)(c + 1)); k[c] = l[i]; k[c++].host = strdup(l[i].host); }
+    Name *k = NULL; int c = 0; char own[13];
+    for (int i = 0; i < n; i++) if (l[i].dos[0] && !own83(l[i].host, own)) { k = realloc(k, sizeof *k * (size_t)(c + 1)); k[c] = l[i]; k[c++].host = strdup(l[i].host); }
     if (!f) { if (!c) return; f = calloc(1, sizeof *f); f->path = strdup(folder); f->next = d->folders; d->folders = f; }
     unlist(f->name, f->n); f->name = k; f->n = c;
 }
@@ -79,7 +87,7 @@ static int list(Dos *dos, const char *folder, Name **out) {       // "." files a
     if (n) qsort(v, (size_t)n, sizeof *v, by_name);
     Name *l = calloc((size_t)n + 1, sizeof *l);
     Folder *was = dos ? dos->folders : NULL; while (was && strcmp(was->path, folder)) was = was->next;
-    for (int i = 0; i < n; i++) { l[i].host = v[i]; if (plain83(v[i])) for (int k = 0; v[i][k]; k++) l[i].dos[k] = (char)upper((unsigned char)v[i][k]); }
+    for (int i = 0; i < n; i++) { l[i].host = v[i]; own83(v[i], l[i].dos); }
     for (int i = 0, k = 0; was && i < n; i++) {             // both are sorted
         int c = -1; while (k < was->n && (c = strcmp(was->name[k].host, v[i])) < 0) k++;
         if (k == was->n) break;
@@ -105,10 +113,11 @@ static int list(Dos *dos, const char *folder, Name **out) {       // "." files a
     free(v); *out = l;
     return n;
 }
+bool machine_letters(const char *text) { size_t n = strlen(text) + 1; char *t = malloc(n + 1); bool ok = to437(text, t, n + 1); free(t); return ok; }
 void machine_names(const char *folder, void (*each)(void *, const char *, const char *), void *user) {
     Name *l; int n = list(NULL, folder, &l);
     if (n < 0) return;
-    for (int i = 0; i < n; i++) if (l[i].dos[0]) each(user, l[i].host, l[i].dos);
+    for (int i = 0; i < n; i++) if (l[i].dos[0]) { char t[40]; from437(l[i].dos, t, sizeof t); each(user, l[i].host, t); }
     unlist(l, n);
 }
 
@@ -132,7 +141,7 @@ static int full(Machine *m, const char *s, int *drive, char *out, size_t size) {
     while (*s) {
         size_t k = 0;
         while (*s == '\\' || *s == '/') s++;
-        while (*s && *s != '\\' && *s != '/') { if (k < sizeof part - 1) part[k++] = (char)upper((unsigned char)*s); s++; }
+        while (*s && *s != '\\' && *s != '/') { if (k < sizeof part - 1) part[k++] = (char)upper437((uint8_t)*s); s++; }
         while (k && part[k - 1] == ' ') k--;
         part[k] = 0;
         if (!k || !strcmp(part, ".")) continue;
@@ -155,8 +164,8 @@ static int host(Machine *m, const char *dos, char *out, size_t size, bool *there
         if (end) *end = 0;
         if (!*there || (n = list(m->dos, out, &l)) < 0) return NO_PATH;
         for (i = 0; i < n && strcmp(l[i].dos, s); i++) ;
-        size_t at_ = strlen(out);
-        snprintf(out + at_, size - at_, "/%s", i < n ? l[i].host : s);
+        size_t at_ = strlen(out); char fresh[64]; from437(s, fresh, sizeof fresh);
+        snprintf(out + at_, size - at_, "/%s", i < n ? l[i].host : fresh);
         *there = i < n;
         unlist(l, n);
         if (!end) break;
@@ -247,8 +256,8 @@ static unsigned dos_date(time_t t) { struct tm k; localtime_r(&t, &k); return k.
 static void to11(const char *s, char *o) {
     memset(o, ' ', 11);
     if (s[0] == '.') { for (int i = 0; s[i] && i < 2; i++) o[i] = '.'; return; }
-    for (int i = 0; *s && *s != '.'; s++) { if (*s == '*') { while (i < 8) o[i++] = '?'; } else if (i < 8) o[i++] = (char)upper((unsigned char)*s); }
-    if (*s == '.') { s++; for (int i = 8; *s; s++) { if (*s == '*') { while (i < 11) o[i++] = '?'; } else if (i < 11) o[i++] = (char)upper((unsigned char)*s); } }
+    for (int i = 0; *s && *s != '.'; s++) { if (*s == '*') { while (i < 8) o[i++] = '?'; } else if (i < 8) o[i++] = (char)upper437((uint8_t)*s); }
+    if (*s == '.') { s++; for (int i = 8; *s; s++) { if (*s == '*') { while (i < 11) o[i++] = '?'; } else if (i < 11) o[i++] = (char)upper437((uint8_t)*s); } }
 }
 static bool fits(const char *pattern, const char *name) { char n[11]; to11(name, n); for (int i = 0; i < 11; i++) if (pattern[i] != '?' && pattern[i] != n[i]) return false; return true; }
 static int first_left(Search *s, const Name *l, int n) {      // where the search goes on: 0 and 1 are "." and "..", then the list
@@ -414,6 +423,9 @@ static void leave(Machine *m, int code, int kind, unsigned keep) {
     flag(m, CF, false);                                               // and the one that started it goes on
 }
 bool dos_start(Machine *m, const char *program, const char *arguments) {
+    char ours[300], given[300];                             // in DOS's letters from here on
+    if (to437(program, ours, sizeof ours)) program = ours;
+    if (arguments && to437(arguments, given, sizeof given)) arguments = given;
     Dos *d = m->dos; uint8_t tail[128] = {0}; const char *c = strrchr(program, '\\'), *asked = program; size_t pl = strlen(program);
     int n = arguments && *arguments ? snprintf((char *)tail + 1, 126, " %s", arguments) : 0;
     if (pl > 4 && !strcasecmp(program + pl - 4, ".BAT")) { n = snprintf((char *)tail + 1, 126, " /C %s %s", program, arguments ? arguments : ""); program = "C:\\COMMAND.COM"; }
@@ -502,7 +514,6 @@ static void directory(Machine *m, int what) {
     if (what == 0x3A) { if (rmdir(h)) fail(m, DENIED); return; }
     int drive; char p[160]; full(m, s, &drive, p, sizeof p); snprintf(m->dos->cwd[drive], sizeof m->dos->cwd[0], "%s", p);
 }
-#include "cp437.h"
 #include "lfn.h"
 #include "fcb.h"
 static void int21(Machine *m) {
