@@ -27,7 +27,7 @@ $B/ymfm_%.o: $Y/ymfm_%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -std=c++17 -O2 -w -I$Y -c $< -o $@
 $B/dos.o: engine/shell.h engine/lfn.h engine/fcb.h engine/cp437.h
-$B/%.o: engine/%.c engine/inside.h engine/machine.h engine/fm.h engine/gus.h engine/midi.h engine/message.h engine/mpu.h engine/speaker.h engine/record.h
+$B/%.o: engine/%.c engine/inside.h engine/machine.h engine/fm.h engine/gus.h engine/midi.h engine/message.h engine/mpu.h engine/speaker.h engine/steady.h engine/record.h
 	@mkdir -p $(@D)
 	$(CC) -O2 $(WARN) -Iengine -I$T -c $< -o $@
 $B/libmidi.a: synth/src/lib.rs synth/Cargo.toml $(shell find vendor/neumetik-midi/src -name '*.rs')
@@ -44,6 +44,8 @@ $B/again: $(OBJ) tests/again_test.c
 	$(CXX) $(OBJ) $B/again.o -lpthread -lm -o $@
 $B/speaker_test: tests/speaker_test.c $B/speaker.o
 	$(CC) -O2 $(WARN) -Iengine $^ -lm -o $@
+$B/midi_time_test: tests/midi_time_test.c $B/midi.o
+	$(CC) -O2 $(WARN) -Iengine $^ -lpthread -lm -o $@
 $B/sst386: tests/sst386.c engine/cpu.c $B/t/fpu.o $(wildcard $T/fast/*.h) $T/i386.c
 	$(CC) $(PART) $(REST) tests/sst386.c $B/t/fpu.o -lz -lm -o $@
 .PHONY: all

@@ -1,4 +1,5 @@
 #include "midi.h"
+#include "steady.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -19,7 +20,7 @@ struct Player {
     Midi *midi; int rate; char *bank; pthread_t reader; bool reading;
     struct { uint64_t at; uint8_t b; } ring[RING]; _Atomic uint32_t head, tail;
     int heard; float gain;                                  // frames until the synthesizer may rest; the limiter's
-    float level;
+    float level; Steady clock;
 };
 static void *read_bank(void *o) { Player *p = o; midi_bank(p->midi, p->bank); return NULL; }
 Player *player_new(int rate, const char *bank, int voices) {
@@ -46,13 +47,14 @@ void player_add(Player *p, int16_t *out, int frames, uint64_t now) {
     uint32_t t = atomic_load_explicit(&p->tail, memory_order_relaxed), h = atomic_load_explicit(&p->head, memory_order_acquire);
     if (frames > 512) frames = 512;
     if (t != h) p->heard = p->rate * 12;                    // the longest release and the reverb after it
-    if (!p->heard && p->gain == 1) return;
-    // one block late, each byte at its own place in the block: the distance between two notes is as the program played them
-    uint64_t start = now - (uint64_t)frames * 1000000 / (uint64_t)p->rate;
+    bool silent = !p->heard && p->gain == 1;
+    double length, start = steady(&p->clock, p->rate, frames, now, silent, &length);
+    if (silent) return;
+    // a little over a block late, each byte at its own place in the block: the distance between two notes is as the program played them
     for (int at = 0; at < frames; at += STEP) {
         int n = frames - at < STEP ? frames - at : STEP;
-        uint64_t until = start + (uint64_t)(at + n) * 1000000 / (uint64_t)p->rate;
-        for (; t != h && p->ring[t % RING].at < until; t++) midi_take(p->midi, p->ring[t % RING].b);
+        double until = start + length * (at + n) / frames;
+        for (; t != h && (double)p->ring[t % RING].at < until; t++) midi_take(p->midi, p->ring[t % RING].b);
         midi_render(p->midi, l + at, r + at, (size_t)n);
         float peak = 0;
         for (int i = at; i < at + n; i++) {

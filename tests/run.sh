@@ -63,6 +63,8 @@ od -An -v -t d2 $T/midi.raw | awk '{for (i=1;i<=NF;i++) {x=$i<0?-$i:$i; if (x>m)
 [ "$(head -9 $T/midi.txt | tr '\n' ',')" = "C0 00,90 3C 64,F8,90 40 64,F8,F0 7E 7F F7,F1 05,E0 00 40,B0 40 00," ] || { echo "FAIL midi: the messages"; cat $T/midi.txt; exit 1; }
 [ "$(tail -1 $T/midi.txt)" = "BF 78 00" ] || { echo "FAIL midi: notes are left sounding"; exit 1; }
 echo "PASS midi"
+make -s build/host/midi_time_test; build/host/midi_time_test || exit 1
+echo "PASS notes in time, however late the sound is asked for"
 make -s build/host/speaker_test; build/host/speaker_test || exit 1
 nasm -f bin tests/programs/speaker.asm -o $T/c/SPEAKER.COM; build/host/run -t 10 -w $T/speaker.raw $T/c 'C:\SPEAKER.COM' || { echo "FAIL speaker"; exit 1; }
 python3 -I tests/speaker.py $T/speaker.raw || exit 1
