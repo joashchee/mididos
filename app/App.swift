@@ -42,7 +42,7 @@ struct Root: View {
     }
 }
 
-// Upright: the picture at the top, under the system's own strip (clock, island), and the controls below it.
+// Upright: the picture at the top, under the system's own strip (clock, island), and our keyboard always at the bottom.
 // On its side: the picture over the whole height, the controls and figures to its left and right.
 struct Playing: View {
     @EnvironmentObject var session: Session
@@ -57,6 +57,7 @@ struct Playing: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea(.container, edges: wide ? .vertical : [])
                 .statusBarHidden(wide)
+                .onChange(of: wide) { now in if !now { typing = false } }          // upright has its own keyboard
         }
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .vertical)
@@ -66,13 +67,10 @@ struct Playing: View {
     private var upright: some View {
         GeometryReader { area in
             VStack(spacing: 0) {
-                screen(in: CGSize(width: area.size.width, height: max(1, area.size.height - 108)))
-                VStack(spacing: 8) {                     // two rows: one is too wide for an iPhone
-                    HStack(spacing: 6) { ForEach(Key.bar, id: \.name) { key($0) } }
-                    HStack { keyboard; Spacer(); figures; Spacer(); stop }
-                }
-                .padding(8)
+                screen(in: CGSize(width: area.size.width, height: max(1, area.size.height - 40 - Keyboard.least)))
+                HStack { figures; Spacer(); stop }.padding(.horizontal, 10).frame(height: 40)
                 Spacer(minLength: 0)
+                Keyboard().frame(maxHeight: Keyboard.most)
             }
             .frame(width: area.size.width)
         }
@@ -133,6 +131,71 @@ struct Playing: View {
 struct Key {
     let name: String, code: Int32
     static let bar = [Key(name: "Esc", code: 0x01), Key(name: "\u{2190}", code: 0xE04B), Key(name: "\u{2191}", code: 0xE048), Key(name: "\u{2193}", code: 0xE050), Key(name: "\u{2192}", code: 0xE04D), Key(name: "Enter", code: 0x1C)]
+}
+
+// A PC's keys. One is down for as long as the finger is, and several may be; Shift, Ctrl and Alt stay on for the next key.
+struct Keyboard: View {
+    @EnvironmentObject var session: Session
+    @State private var on: Set<Int32> = []
+    static let least: CGFloat = 266, most: CGFloat = 420
+    struct Cap { let name: String, shifted: String, code: Int32, width: CGFloat }
+    private static func cap(_ n: String, _ c: Int32, _ w: CGFloat = 1, _ s: String? = nil) -> Cap { Cap(name: n, shifted: s ?? n, code: c, width: w) }
+    private static func run(_ names: String, _ shifted: String, _ from: Int32) -> [Cap] {
+        zip(names, shifted).enumerated().map { Cap(name: String($1.0), shifted: String($1.1), code: from + Int32($0), width: 1) }
+    }
+    private static let held: Set<Int32> = [0x2A, 0x1D, 0x38]
+    private static let rows: [[Cap]] = [
+        [cap("Esc", 0x01)] + (1...10).map { cap("F\($0)", 0x3A + Int32($0)) },
+        run("1234567890", "!@#$%^&*()", 0x02),
+        run("qwertyuiop", "QWERTYUIOP", 0x10),
+        run("asdfghjkl;", "ASDFGHJKL:", 0x1E),
+        [cap("Shift", 0x2A, 1.5)] + run("zxcvbnm", "ZXCVBNM", 0x2C) + [cap("\u{232B}", 0x0E, 1.5)],
+        [cap("`", 0x29, 1, "~"), cap("-", 0x0C, 1, "_"), cap("=", 0x0D, 1, "+"), cap("[", 0x1A, 1, "{"), cap("]", 0x1B, 1, "}"), cap("\\", 0x2B, 1, "|"),
+         cap("'", 0x28, 1, "\""), cap(",", 0x33, 1, "<"), cap(".", 0x34, 1, ">"), cap("/", 0x35, 1, "?")],
+        [cap("Ctrl", 0x1D, 1.2), cap("Alt", 0x38, 1.1), cap("Tab", 0x0F, 1.1), cap("Space", 0x39, 2), cap("\u{2190}", 0xE04B), cap("\u{2191}", 0xE048), cap("\u{2193}", 0xE050),
+         cap("\u{2192}", 0xE04D), cap("Enter", 0x1C, 1.5)]]
+
+    var body: some View {
+        GeometryReader { area in
+            let height = area.size.height / CGFloat(Self.rows.count)
+            VStack(spacing: 0) {
+                ForEach(Self.rows.indices, id: \.self) { r in
+                    let row = Self.rows[r], unit = area.size.width / row.reduce(0) { $0 + $1.width }
+                    HStack(spacing: 0) {
+                        ForEach(row, id: \.code) { c in
+                            CapView(name: on.contains(0x2A) ? c.shifted : c.name, lit: on.contains(c.code)) { change(c.code, $0) }.frame(width: unit * c.width, height: height)
+                        }
+                    }
+                }
+            }
+        }
+        .background(Color(white: 0.1))
+        .onDisappear { on.forEach { session.key($0, false) }; on = [] }
+    }
+    private func change(_ code: Int32, _ down: Bool) {
+        if Self.held.contains(code) {
+            guard down else { return }
+            if on.remove(code) == nil { on.insert(code); session.key(code, true) } else { session.key(code, false) }
+        } else {
+            session.key(code, down)
+            if !down { on.forEach { session.key($0, false) }; on = [] }
+        }
+    }
+}
+struct CapView: View {
+    let name: String, lit: Bool, change: (Bool) -> Void
+    @GestureState private var down = false              // it falls back by itself when the system takes the touch away, so no key sticks
+    var body: some View {
+        Text(name).font(.system(size: name.count > 1 ? 13 : 19)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 5).fill(down || lit ? Color.accentColor : Color(white: 0.27)))
+            .padding(2).contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).updating($down) { _, state, _ in state = true })
+            .onChange(of: down) { change($0) }
+            .onDisappear { if down { change(false) } }
+            .accessibilityLabel(name).accessibilityAddTraits(.isKeyboardKey)
+            .accessibilityAction { change(true); DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { change(false) } }
+    }
 }
 
 struct Notices: View {

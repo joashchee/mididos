@@ -110,7 +110,7 @@ final class Session: ObservableObject {
 
     // ---- what the person does
     func tap(_ code: Int32) { key(code, true); DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.key(code, false) } }
-    private func key(_ code: Int32, _ down: Bool) { gate.withLock { if running { waiting.append { machine_key($0, code, down) } } } }
+    func key(_ code: Int32, _ down: Bool) { gate.withLock { if running { waiting.append { machine_key($0, code, down) } } } }
     func touch(_ p: CGPoint, in size: CGSize, down: Bool) {
         let x = Int32(max(0, min(65535, p.x / size.width * 65536))), y = Int32(max(0, min(65535, p.y / size.height * 65536)))
         gate.withLock { if running { waiting.append { machine_mouse($0, x, y, down ? 1 : 0) } } }
