@@ -2,6 +2,12 @@
 import AVFoundation
 import SwiftUI
 
+/// What the machine's C calls are given: they come on its thread.
+private final class Calls {
+    let wire: MIDIWire?; weak var session: Session?
+    init(_ wire: MIDIWire?, _ session: Session) { self.wire = wire; self.session = session }
+}
+
 final class Session: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var size: CGSize?              // the picture's; nil until there is one
@@ -12,6 +18,8 @@ final class Session: ObservableObject {
 
     private var machine: OpaquePointer?
     private var engine: AVAudioEngine?
+    private let ear = SoundIn()
+    private var calls: Calls?, watching: NSObjectProtocol?
     private let gate = NSLock()                 // held for a moment only: the machine's thread takes `waiting` between two slices
     private var waiting: [(OpaquePointer) -> Void] = []
     private var stopping = false
@@ -32,7 +40,7 @@ final class Session: ObservableObject {
         let level = self.device?.level ?? .full; fastest = level == .light ? 30 : 60; current = (p, options)
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
-                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\((midi?.keyboards ?? 0) > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=1"] + (level == .light ? ["AH_MIXER=0"] : [])
+                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\((midi?.keyboards ?? 0) > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=1", "AH_SOUNDIN=\(SoundIn.allowed ? 1 : 0)"] + (level == .light ? ["AH_MIXER=0"] : [])
         machine = make(c: p.drive, d: data.path, env: env, mips: options.speed.mips, voices: level == .light ? 32 : 0)
         guard let machine, machine_start(machine, p.path, options.arguments) else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
@@ -62,13 +70,19 @@ final class Session: ObservableObject {
         setup.synth = true; setup.mips = mips; setup.voices = voices
         let bank = Bundle.main.path(forResource: "FluidR3_GM", ofType: "sf2").flatMap { strdup($0) }; defer { free(bank) }      // the machine keeps its own copy
         setup.bank = UnsafePointer(bank)
-        if let wire = midi?.wire {                          // it lives as long as the app
+        let calls = Calls(midi?.wire, self); self.calls = calls          // kept until the next machine is made
+        setup.user = Unmanaged.passUnretained(calls).toOpaque()
+        if calls.wire != nil {
             setup.midi_out = { user, bytes, count in
                 guard let user, let bytes else { return }
-                Unmanaged<MIDIWire>.fromOpaque(user).takeUnretainedValue().send(bytes, Int(count))
+                Unmanaged<Calls>.fromOpaque(user).takeUnretainedValue().wire?.send(bytes, Int(count))
             }
-            setup.user = Unmanaged.passUnretained(wire).toOpaque()
             setup.midi_out_off = true
+        }
+        setup.sound_in = { user, on in
+            guard let user else { return }
+            let calls = Unmanaged<Calls>.fromOpaque(user).takeUnretainedValue()
+            DispatchQueue.main.async { calls.session?.soundIn(on) }
         }
         return machine_new(&setup)
     }
@@ -88,6 +102,7 @@ final class Session: ObservableObject {
         }
         let code = machine_exit_code(m)
         DispatchQueue.main.async { [self] in
+            ear.stop(); if let w = watching { NotificationCenter.default.removeObserver(w); watching = nil }
             engine?.stop(); engine = nil; midi?.wire.onInput(nil); gate.withLock { playing = false }; machine_free(m); machine = nil; running = false
             UIApplication.shared.isIdleTimerDisabled = false
 let r = report?.end(code: code, stopped: stopped, sound: sound.pointee); lastRun = r?.line ?? "No report could be written."
@@ -119,6 +134,24 @@ let r = report?.end(code: code, stopped: stopped, sound: sound.pointee); lastRun
         }
         engine.attach(node); engine.connect(node, to: engine.mainMixerNode, format: format)
         try engine.start(); self.engine = engine
+        // the system stops it when the way out changes: headphones, or the first recording
+        watching = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in self?.again() }
+    }
+    private func again() {
+        guard running, let engine, !engine.isRunning else { return }
+        do { try engine.start() } catch { problem = "The sound stopped: \(error.localizedDescription)" }
+    }
+    /// A program begins to record, or has left off. The session goes on being one that records, so that the sound does not break off a second time.
+    private func soundIn(_ on: Bool) {
+        guard on, running, let machine else { if !on { ear.stop() }; return }
+        ear.start(machine, prepare: { [weak self] in
+            let s = AVAudioSession.sharedInstance()
+            if s.category != .playAndRecord {
+                self?.engine?.pause()
+                try s.setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothA2DP]); try s.setPreferredIOBufferDuration(0.01); try s.setActive(true)
+            }
+            self?.again()
+        }, problem: { [weak self] in self?.again(); self?.problem = $0 })
     }
 
     // ---- what the person does

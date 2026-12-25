@@ -2,7 +2,7 @@
 // -l gives the load after so many seconds, as the app shows it: the machine's thread, its pictures taken 60 times a second.
 // -i: MIDI that comes in after so many seconds. The keys may be written with a wait, as 1C,2.5 : half a second or what is said until the next.
 //   run bench FOLDER      how fast this computer is
-//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] [-m SOUNDFONT|own] [-x MIPS] [-o MIDI.txt] [-v VOICES] [-i "SECONDS HEX..."]... FOLDER_C PROGRAM [ARGUMENTS]
+//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] [-m SOUNDFONT|own] [-x MIPS] [-o MIDI.txt] [-v VOICES] [-r SOUND_IN.raw] [-i "SECONDS HEX..."]... FOLDER_C PROGRAM [ARGUMENTS]
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,11 +17,16 @@ static double cpu(void) { struct timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_
 static void text(void *u, const char *s) { (void)u; fprintf(stderr, "machine: %s\n", s); }
 static long midi_bytes; static FILE *midi_file;              // a message a line
 static void midi(void *u, const uint8_t *b, int n) { (void)u; midi_bytes += n; if (midi_file) for (int i = 0; i < n; i++) fprintf(midi_file, "%02X%c", b[i], i == n - 1 ? '\n' : ' '); }
+// -r: a file of 16-bit samples, one channel at 48000, is the microphone: from a tenth of a second after a program asks, as a device would, until it is told to stop
+static int16_t *heard; static long heard_n; static volatile double ear;
+static void wanted(void *u, bool on) { (void)u; ear = on ? now() + 0.1 : 0; fprintf(stderr, "sound in %s\n", on ? "asked for" : "no longer needed"); }
 static double sound_cpu; static volatile bool running = true; static FILE *sound;
 static void *audio(void *p) {                               // in real time, as a device's sound thread
     int16_t b[1024]; double at = now();
     while (running) {
         machine_audio(p, b, 512); if (sound) fwrite(b, 1, sizeof b, sound);
+        static long given; double e = ear;
+        if (heard && e && now() > e) for (long due = (long)((now() - e) * 48000); given < due && given < heard_n;) { long n = heard_n - given < 480 ? heard_n - given : 480; machine_sound_in(p, heard + given, (int)n, 48000); given += n; }
         at += 512.0 / MACHINE_RATE; double d = at - now();
         if (d > 0) usleep((useconds_t)(d * 1e6));
     }
@@ -31,8 +36,9 @@ static void *audio(void *p) {                               // in real time, as 
 int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "bench")) { Bench b; bool ok = bench_run(argv[2], &b); printf("processor %.0f million instructions a second, synthesizer %.0f times real time\n", b.mips, b.synth); return !ok; }
     const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; const char *come[16]; int comes = 0; int envs = 4, o; double limit = 60, before = 0.5, from = 0; const char *picture = NULL, *keys = "";
-    MachineSetup s = { .text = text, .midi_out = midi };
-    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:l:m:x:o:v:i:")) != -1) switch (o) {
+    MachineSetup s = { .text = text, .midi_out = midi, .sound_in = wanted };
+    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:l:m:x:o:v:i:r:")) != -1) switch (o) {
+        case 'r': { FILE *f = fopen(optarg, "rb"); if (!f) return 2; fseek(f, 0, SEEK_END); heard_n = ftell(f) / 2; rewind(f); heard = malloc((size_t)heard_n * 2 + 2); heard_n = (long)fread(heard, 2, (size_t)heard_n, f); fclose(f); break; }
         case 't': limit = atof(optarg); break; case 'd': s.drive_d = optarg; break; case 'w': sound = fopen(optarg, "wb"); break;
         case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; case 'm': s.synth = true; s.bank = strcmp(optarg, "own") ? optarg : NULL; break; case 'o': midi_file = fopen(optarg, "w"); break; case 'i': if (comes < 16) come[comes++] = optarg; break; case 'v': s.voices = atoi(optarg); break; case 'x': s.mips = atof(optarg); break; case 'l': from = atof(optarg); break; case 's': before = atof(optarg); break; default: return 2; }
     if (argc - optind < 2) { fprintf(stderr, "run: a folder and a program are needed\n"); return 2; }

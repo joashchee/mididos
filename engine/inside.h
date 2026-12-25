@@ -19,6 +19,7 @@
 #include "midi.h"
 #include "mpu.h"
 #include "speaker.h"
+#include "record.h"
 
 enum { AX, CX, DX, BX, SP, BP, SI, DI };
 enum { ES, CS, SS, DS, FS, GS };
@@ -47,7 +48,7 @@ struct Machine {
     uint32_t *picture;
     PicState2 *pic; PITState *pit; CMOS *cmos; VGAState *vga;
     KBDState *i8042; PS2KbdState *kbd; PS2MouseState *ps2mouse;
-    I8257State *dma, *hdma; SB16State *sb16; PCSpkState *speaker; Speaker *cone; Fm *fm; Gus *gus; Player *player; bool to_synth, to_out; Messages messages;
+    I8257State *dma, *hdma; SB16State *sb16; PCSpkState *speaker; Speaker *cone; Record *record; Fm *fm; Gus *gus; Player *player; bool to_synth, to_out; Messages messages;
     uint8_t port92;
     uint64_t looked; int looks; bool rested; unsigned reads_3da;        // a program going round while it waits (machine_look)
     MachineCounts counts;
@@ -67,7 +68,7 @@ struct Machine {
              struct { int n, x, y; } press[3], release[3]; } mouse;
     Mpu *mpu;
     // the Sound Blaster's MIDI port, in front of tiny386's card: the command being read, its bytes to come, and the UART mode
-    struct { int args; bool byte, uart, input, irq, up; uint8_t in[1024]; unsigned head, tail; } dsp;
+    struct { int args; bool byte, uart, input, irq, up; uint8_t in[1024]; unsigned head, tail; int number; uint8_t mixer; } dsp;       // number: the interrupt the card is set to; mixer: the register chosen
     struct { uint32_t at, size; int locks; bool used; } xms[64];
     Dos *dos; Ems *ems;
 };

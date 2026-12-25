@@ -95,7 +95,7 @@ static int dsp_args(uint8_t c) {
     }
     return 0;
 }
-static void dsp_irq(Machine *m, bool up) { up = up && m->dsp.irq && m->dsp.head != m->dsp.tail; if (up != m->dsp.up) { m->dsp.up = up; set_irq(m->pic, 7, up); } }       // as the MPU-401's (mpu.c)
+static void dsp_irq(Machine *m, bool up) { up = up && m->dsp.irq && m->dsp.head != m->dsp.tail; if (up != m->dsp.up) { m->dsp.up = up; set_irq(m->pic, m->dsp.number, up); } }       // as the MPU-401's (mpu.c)
 static bool dsp_midi(Machine *m, uint8_t v) {                // true: it was ours
     if (m->dsp.uart) { midi_byte(m, v); return true; }
     if (m->dsp.byte) { m->dsp.byte = false; midi_byte(m, v); return true; }
@@ -111,6 +111,22 @@ static uint8_t dsp_uart_read(Machine *m, int p) {
     if (p == 0x22E) return m->dsp.head != m->dsp.tail ? 0x80 : 0x00;
     return 0x00;                                             // 22Ch: it can be written to
 }
+// The card and its recording share one interrupt line: what is new is a new edge, and it stays up while one of them waits.
+static int card_waiting(Machine *m) { sb16_mixer_write_indexb(m->sb16, 0x224, 0x82); int w = (int)sb16_mixer_read(m->sb16, 0x225) & 3; sb16_mixer_write_indexb(m->sb16, 0x224, m->dsp.mixer); return w; }
+static void record_irq(void *o) { Machine *m = o; set_irq(m->pic, m->dsp.number, 0); set_irq(m->pic, m->dsp.number, 1); }
+static uint8_t dsp_read(Machine *m, int p) {
+    int which = p == 0x22E ? 1 : p == 0x22F ? 2 : 0, a;
+    if (p == 0x22A && (a = record_answer(m->record, true)) >= 0) return (uint8_t)a;
+    int was = record_waiting(m->record); uint8_t v = (uint8_t)sb16_dsp_read(m->sb16, (uint32_t)p);
+    if (which && was) {
+        record_acknowledge(m->record, which);
+        if (record_waiting(m->record) || card_waiting(m)) record_irq(m); else set_irq(m->pic, m->dsp.number, 0);
+    }
+    if (p == 0x22E && record_answer(m->record, false) >= 0) v |= 0x80;
+    return v;
+}
+static void sound_wanted(void *o, bool on) { Machine *m = o; if (m->setup.sound_in) m->setup.sound_in(m->setup.user, on); }
+void machine_sound_in(Machine *m, const int16_t *mono, int frames, int rate) { record_give(m->record, mono, frames, rate); }
 static void mpu_out(void *m, uint8_t b) { midi_byte(m, b); }
 static void mpu_irq(void *m, int level) { set_irq(((Machine *)m)->pic, 9, level); }
 
@@ -152,8 +168,8 @@ static uint8_t in8(void *o, int p) {
     case 0x70: case 0x71: return cmos_ioport_read(m->cmos, p);
     case 0x92: return m->port92;
     case 0x330: case 0x331: { uint8_t b = mpu_read(m->mpu, p - 0x330, micros()); if (traced()) fprintf(stderr, "mpu read %s %02X\n", p & 1 ? "status" : "data", b); return b; }
-    case 0x225: return (uint8_t)sb16_mixer_read(m->sb16, (uint32_t)p);
-    case 0x226: case 0x22A: case 0x22C: case 0x22D: case 0x22E: case 0x22F: if (p != 0x226 && (m->dsp.uart || (m->dsp.input && p != 0x22C && (!m->dsp.irq || m->dsp.head != m->dsp.tail)))) return dsp_uart_read(m, p); return (uint8_t)sb16_dsp_read(m->sb16, (uint32_t)p);
+    case 0x225: return (uint8_t)(sb16_mixer_read(m->sb16, (uint32_t)p) | (m->dsp.mixer == 0x82 ? (unsigned)record_waiting(m->record) : 0));
+    case 0x226: case 0x22A: case 0x22C: case 0x22D: case 0x22E: case 0x22F: if (p != 0x226 && (m->dsp.uart || (m->dsp.input && p != 0x22C && (!m->dsp.irq || m->dsp.head != m->dsp.tail)))) return dsp_uart_read(m, p); return dsp_read(m, p);
     case 0x220: case 0x222: case 0x228: case 0x388: case 0x38A: return fm_status(m->fm, micros());
     }
     if (p < 0x08) return (uint8_t)i8257_read_chan(m->dma, (uint32_t)p, 1);
@@ -180,10 +196,10 @@ static void out8(void *o, int p, uint8_t v) {
     case 0x70: case 0x71: cmos_ioport_write(m->cmos, p, v); return;
     case 0x92: m->port92 = v; return;
     case 0x330: case 0x331: if (traced()) fprintf(stderr, "mpu %s %02X\n", p & 1 ? "command" : "data", v); mpu_write(m->mpu, p - 0x330, v, micros()); return;
-    case 0x224: sb16_mixer_write_indexb(m->sb16, (uint32_t)p, v); return;
-    case 0x225: sb16_mixer_write_datab(m->sb16, (uint32_t)p, v); return;
-    case 0x226: m->dsp.args = 0; m->dsp.byte = m->dsp.uart = m->dsp.input = m->dsp.irq = false; m->dsp.head = m->dsp.tail; sb16_dsp_write(m->sb16, (uint32_t)p, v); return;
-    case 0x22C: if (dsp_midi(m, v)) return; sb16_dsp_write(m->sb16, (uint32_t)p, v); return;
+    case 0x224: m->dsp.mixer = v; sb16_mixer_write_indexb(m->sb16, (uint32_t)p, v); return;
+    case 0x225: if (m->dsp.mixer == 0x80 && v & 15) m->dsp.number = v & 1 ? 9 : v & 2 ? 5 : v & 4 ? 7 : 10; sb16_mixer_write_datab(m->sb16, (uint32_t)p, v); return;
+    case 0x226: m->dsp.args = 0; m->dsp.byte = m->dsp.uart = m->dsp.input = m->dsp.irq = false; m->dsp.head = m->dsp.tail; record_reset(m->record); sb16_dsp_write(m->sb16, (uint32_t)p, v); return;
+    case 0x22C: if ((!m->dsp.uart && record_byte(m->record, v, dsp_args(v), micros())) || dsp_midi(m, v)) return; sb16_dsp_write(m->sb16, (uint32_t)p, v); return;
     case 0x220: case 0x221: case 0x222: case 0x223: fm_write(m->fm, p - 0x220, v, micros()); return;
     case 0x228: case 0x229: fm_write(m->fm, p - 0x228, v, micros()); return;
     case 0x388: case 0x389: case 0x38A: case 0x38B: fm_write(m->fm, p - 0x388, v, micros()); return;
@@ -262,6 +278,8 @@ Machine *machine_new(const MachineSetup *setup) {
     m->dma = i8257_new((char *)m->mem, m->mem_size, 0x00, 0x80, 0x480, 0);
     m->hdma = i8257_new((char *)m->mem, m->mem_size, 0xC0, 0x88, 0x488, 1);
     m->sb16 = sb16_new(0x220, 7, m->dma, m->hdma, m->pic, set_irq);
+    m->dsp.number = 7;
+    m->record = record_new((RecordWires){m->dma, m->hdma, record_irq, sound_wanted, m});
     m->speaker = pcspk_init(m->pit);
     m->cone = speaker_new(MACHINE_RATE);
     m->fm = fm_new();
@@ -289,6 +307,7 @@ bool machine_run(Machine *m) {
     gus_poll(m->gus, micros());
     mpu_poll(m->mpu, micros());
     if (m->dsp.irq) dsp_irq(m, true);
+    record_poll(m->record, micros());
     i8257_dma_run(m->dma);
     i8257_dma_run(m->hdma);
     m->rested = false;
@@ -368,7 +387,7 @@ void machine_where(Machine *m, char *t, int size) {
 void machine_free(Machine *m) {
     if (!m) return;
     machine_midi_to(m, false, false);                                // nothing goes on sounding on a device
-    ems_free(m->ems); dos_free(m->dos); player_free(m->player); mpu_free(m->mpu); speaker_free(m->cone); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
+    ems_free(m->ems); dos_free(m->dos); player_free(m->player); mpu_free(m->mpu); speaker_free(m->cone); record_free(m->record); fm_free(m->fm); gus_free(m->gus); cpui386_delete(m->cpu);
     munmap(m->mem, m->mem_size); munmap(m->vram, m->vram_size); munmap(m->picture, MACHINE_W * MACHINE_H * 4);
     free(m);            // tiny386's devices have no way to be freed: a few kilobytes a run
 }

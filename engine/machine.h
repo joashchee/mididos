@@ -17,6 +17,7 @@ typedef struct {
     const char *bank;                  // its SoundFont; NULL: its own instruments
     int voices;                        // the most it plays at once; 0: as many as it has
     void (*midi_out)(void *user, const uint8_t *bytes, int count);     // one whole message; on machine_run's thread
+    void (*sound_in)(void *user, bool on);     // a program begins to record, or left off five seconds ago; on machine_run's thread. Then machine_sound_in
     bool midi_out_off;                 // begin with the synthesizer alone (machine_midi_to)
     void (*text)(void *user, const char *line);   // what a developer may want to read
     void *user;
@@ -33,6 +34,7 @@ bool machine_run(Machine *m);                       // a short slice; false when
 int  machine_exit_code(const Machine *m);
 MachineCounts machine_counts(Machine *m);           // the same thread as machine_run
 void machine_audio(Machine *m, int16_t *stereo, int frames);    // any one thread; adds up to 512 frames a call
+void machine_sound_in(Machine *m, const int16_t *mono, int frames, int rate);     // what the microphone hears, at its own rate; any one thread
 bool machine_picture_changed(Machine *m);            // since the last machine_picture; the same thread as machine_run
 const uint32_t *machine_picture(Machine *m, int *w, int *h);    // rows are MACHINE_W pixels apart; 0x00RRGGBB
 bool machine_picture_to(Machine *m, void *bgra, int row_bytes, int *w, int *h);     // opaque BGRA; false: it needs 720 by 480

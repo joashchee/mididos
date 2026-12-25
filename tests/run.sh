@@ -49,6 +49,12 @@ nasm -f bin tests/programs/midi2.asm -o $T/c/MIDI2.COM
 build/host/run -t 10 -o $T/midi2.txt -i "1.5 F0 7E 01 F7 90 3C 64" -i "3 F0 7E 01 F7 90 3C 64" $T/c 'C:\MIDI2.COM' || { echo "FAIL midi2: check $?"; exit 1; }
 [ "$(grep -v '^B' $T/midi2.txt | tr '\n' ',')" = "C1 05,FA,91 3C 64,91 3C 00,91 40 5A,91 40 00,90 3C 64,C5 07,95 40 41," ] || { echo "FAIL midi2: the messages"; cat $T/midi2.txt; exit 1; }
 echo "PASS midi2 (intelligent mode, SysEx in, the Sound Blaster's port)"
+nasm -f bin tests/programs/record.asm -o $T/c/RECORD.COM; python3 -I tests/record.py make $T/heard.raw
+build/host/run -t 10 -r $T/heard.raw -d $T/d $T/c 'C:\RECORD.COM' || { echo "FAIL recording: check $?"; exit 1; }
+python3 -I tests/record.py check $T/d || exit 1
+build/host/run -t 10 -d $T/d $T/c 'C:\RECORD.COM' || { echo "FAIL recording with no microphone: check $?"; exit 1; }
+[ "$(tr -d '\000' < $T/d/R16.RAW | wc -c | tr -d ' ')" = 0 ] || { echo "FAIL recording with no microphone: not silent"; exit 1; }
+echo "PASS recording"
 nasm -f bin tests/programs/bench.asm -o $T/BENCH.COM; python3 scripts/bench-com.py $T/BENCH.COM | cmp -s - engine/bench_com.h || { echo "FAIL bench: engine/bench_com.h is not tests/programs/bench.asm's"; exit 1; }
 build/host/run bench $T > $T/bench.txt 2>/dev/null || { echo "FAIL bench"; exit 1; }
 echo "PASS bench ($(cat $T/bench.txt))"

@@ -20,6 +20,7 @@ targets:
       properties:
         CFBundleDisplayName: MIDIDOS
         NSBluetoothAlwaysUsageDescription: To connect Bluetooth MIDI keyboards and instruments.
+        NSMicrophoneUsageDescription: For DOS programs that record sound, only while they do.
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
