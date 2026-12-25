@@ -5,7 +5,8 @@ targets:
     type: application
     platform: iOS
     sources:
-      - { path: ../app, excludes: ["*.yml", "*.xcprivacy"] }
+      - { path: ../app, excludes: ["*.yml", "*.xcprivacy", "*.txt"] }
+      - { path: ../app/PRIVACY.txt, buildPhase: resources }
       - { path: ../app/PrivacyInfo.xcprivacy, buildPhase: resources }
       - { path: ../engine, excludes: ["cpu.c"] }
       - { path: ../engine/cpu.c, compilerFlags: "-w -include unistd.h -Dusleep=machine_rest" }

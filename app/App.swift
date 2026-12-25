@@ -21,6 +21,7 @@ struct Root: View {
     @State private var picked: URL?                     // opened once the browser is gone: a window that comes while another goes is lost
     @State private var allowing = false
     @State private var notices = false
+    @State private var privacy = false
     @State private var chosen: Program?                 // whose options are open
     var body: some View {
         ZStack {
@@ -55,6 +56,7 @@ struct Root: View {
         } message: { Text("\(library.asking?.lastPathComponent ?? "") needs the other files beside it. In the next window tap Open: its folder is C: for this program.") }
         .onChange(of: allowing) { open in if !open { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { library.asking = nil } } }
         .sheet(isPresented: $notices) { Notices() }
+        .sheet(isPresented: $privacy) { PrivacyView() }
         .sheet(isPresented: $devices) { MIDIView() }
         .sheet(isPresented: $about) { DeviceView() }
         .sheet(item: $chosen) { p in OptionsView(program: p) { session.start(p) } }
@@ -111,6 +113,7 @@ struct Root: View {
             .navigationTitle("MIDIDOS")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Licences") { notices = true } }
+                ToolbarItem(placement: .primaryAction) { Button("Privacy") { privacy = true } }
             }
         }
     }
@@ -290,6 +293,17 @@ struct CapView: View {
             .onDisappear { if down { change(false) } }
             .accessibilityLabel(name).accessibilityAddTraits(.isKeyboardKey)
             .accessibilityAction { change(true); DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { change(false) } }
+    }
+}
+
+struct PrivacyView: View {
+    @Environment(\.dismiss) private var dismiss
+    private let text = Bundle.main.url(forResource: "PRIVACY", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "The privacy policy is missing from this copy."
+    var body: some View {
+        Pages {
+            ScrollView { PolicyText(text: text).padding() }
+                .navigationTitle("Privacy").toolbar { Button("Done") { dismiss() } }
+        }
     }
 }
 

@@ -52,6 +52,8 @@ At its first start the app measures the device, two seconds, and chooses full or
 
 The button beside a program's name opens its options: a name of the person's own for the list (else the file's, without folder and extension), what DOS gets after the name, and how fast the processor is.
 
+The app's Privacy page shows `app/PRIVACY.txt`; what the app does with data and that text change together.
+
 The app writes a report of each run (Files, On My iPhone, MIDIDOS, Reports): the device's model, load, sound and heat, second by second.
 
 `engine/` is the machine, `synth/` its MIDI synthesizer, `host/` the test runner, `app/` the app. `scripts/check-licences.sh` fails on any GPL or LGPL source.

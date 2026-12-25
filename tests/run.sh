@@ -16,6 +16,7 @@ within() {
 }
 sh scripts/fetch-parts.sh; sh scripts/check-licences.sh; python3 -I scripts/compat-list.py --check; python3 -I scripts/draw-icon.py --check & icon=$!; make -s -j4; wait $icon
 sh scripts/take-shipped.sh; sh scripts/licences.sh > build/LICENCES.txt; [ "$(grep -c '^====' build/LICENCES.txt)" -ge 10 ]
+[ "$(grep -c '^# ' app/PRIVACY.txt)" -ge 8 ] && ! grep -n '\[\[' app/PRIVACY.txt || { echo "FAIL the privacy policy: not whole, or with a gap in it"; exit 1; }
 T=build/test; rm -rf $T; mkdir -p $T/c $T/d "$T/c/A long folder name"
 nasm -f bin tests/programs/basics.asm -o $T/c/BASICS.COM
 build/host/run -t 20 -d $T/d -p $T/basics.ppm $T/c 'C:\BASICS.COM' || { echo "FAIL basics: check $?"; exit 1; }

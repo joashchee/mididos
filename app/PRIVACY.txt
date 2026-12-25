@@ -1,0 +1,36 @@
+For MIDIDOS on iPhone and iPad, by Scoreless Music. Last changed on 25 December 2026.
+
+**We collect no data about you.** MIDIDOS has no accounts, no ads, no analytics and no tracking, and it makes no network connections. What you do in it stays on your device unless you send it somewhere yourself.
+
+# What is kept on your device
+- **Your DOS programs and files**, on the app's two drives. You can see them in the Files app, in the MIDIDOS folder.
+- **Your settings**: your list of programs and their options, the MIDI device you chose, and how fast the app found your device to be.
+- **Reports.** Each time a program runs, the app writes a text file about how well it ran: the program's file name, the date and time, the model of your device and its system version, the kind of sound output, whether MIDI devices were used, and, second by second, processor use, sound, heat, battery level and screen brightness. It does not contain your name or your device's name. The newest 40 are kept, in the Reports folder. We never receive one unless you share it with us.
+
+# Microphone
+The app asks to use the microphone only when a DOS program begins to record, and lets go of it about five seconds after the recording ends. The sound goes to that program, which may save it as a file on your device. We never receive it. If you say no, the program records silence.
+
+# Bluetooth and MIDI devices
+Bluetooth is used only to connect MIDI instruments. Notes and other MIDI messages go between the DOS program and the instruments you connect.
+
+# Folders you open
+If you run a program from a folder outside the app, that program can read, change and delete the files in that folder. It cannot reach anything else on your device, apart from the app's own D: drive.
+
+# Who else receives data
+Nobody receives data from us, as we have none. The app contains no advertising, analytics or other code that sends data to anyone.
+Apple runs the App Store and your device, and has its own privacy policy. If you back up your device, the backup may include the app's files. If you have chosen in your device's settings to share analytics with app developers, Apple may give us crash reports and usage figures that do not identify you.
+
+# Deleting your data
+Delete any file or report in the Files app. Deleting MIDIDOS removes its settings, reports and both drives from the device, so copy out anything you want to keep first. Files in folders outside the app stay. You can withdraw the microphone or Bluetooth permission at any time in Settings.
+
+# If you write to us
+We use your address and what you send, reports included, only to answer you and to fix the problem. We do not pass it on. Ask us and we will delete it.
+
+# Children
+The app collects no data from anyone, children included.
+
+# Changes
+If the app changes what it does with data, we will change this text and its date before that version is released.
+
+# Contact
+Scoreless Music, by the support link on MIDIDOS's page in the App Store.
