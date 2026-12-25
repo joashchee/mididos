@@ -83,7 +83,7 @@ make -s build/host/again; build/host/again $T/c $T/d 2>/dev/null || exit 1
 echo "PASS 24 machines one after another"
 if command -v swiftc >/dev/null 2>&1; then
 	rm -rf $T/bundles; python3 tests/make_bundles.py $T/bundles
-	X=/Applications/Xcode.app/Contents/Developer; S=$X/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc
+	X=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}; S=$X/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc
 	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library app/Zip.swift app/Bundles.swift tests/install_test.swift -o $T/bundles-test
 	$T/bundles-test $T/bundles > $T/bundles.log || { grep FAIL $T/bundles.log; exit 1; }
 	echo "PASS bundles ($(grep -c PASS $T/bundles.log) checks)"

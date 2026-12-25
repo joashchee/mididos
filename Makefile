@@ -1,6 +1,6 @@
 # The engine and its headless runner, for this computer. The iPhone and iPad app builds the same files (app/project.yml).
 # Xcode's own compiler where it is there: the command line tools' clang 16 does not finish fast.c with FAST_PD
-X = /Applications/Xcode.app/Contents/Developer
+X = $(or $(DEVELOPER_DIR),/Applications/Xcode.app/Contents/Developer)
 ifneq ($(wildcard $X/Toolchains),)
 SDK = -isysroot $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
 CC = $X/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang $(SDK)

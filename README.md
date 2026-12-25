@@ -27,6 +27,8 @@ but no sequencer that needs it has been tried.
 
     scripts/pull-reports.sh      # copies the app's reports from a connected device to build/reports
 
+GitHub runs the three tests and compiles the app at each push (`.github/workflows/test.yml`). `DEVELOPER_DIR` names another Xcode than `/Applications/Xcode.app`.
+
 The app has a button for the mouse: Direct Touch (the pointer is under the finger) or Touch Pad (a finger moves it, a tap clicks, a tap
 and a drag holds the button, two fingers tapping are the right button).
 

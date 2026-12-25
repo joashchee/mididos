@@ -1,0 +1,48 @@
+# The engine's tests on a Mac, and the app compiled and linked for a device. Nothing is signed or shipped here, and nothing has a screen or a listener.
+name: test
+on:
+  push:
+    branches: [ios]
+  pull_request:
+    branches: [ios]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  HOMEBREW_NO_AUTO_UPDATE: 1
+jobs:
+  engine:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install nasm
+      - run: tests/run.sh
+  x86-validation-suite:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install nasm
+      - run: tests/x86val.sh
+  real-386:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: build/sst386
+          key: sst386-${{ hashFiles('tests/sst386.sh') }}
+      - run: tests/sst386.sh
+  app:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-ios
+      - run: scripts/build-app.sh check
