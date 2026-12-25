@@ -21,6 +21,7 @@ targets:
       TARGETED_DEVICE_FAMILY: "1,2"
       SWIFT_OBJC_BRIDGING_HEADER: ../../app/bridge.h
       SWIFT_VERSION: "5.0"
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
       CLANG_CXX_LANGUAGE_STANDARD: c++17
       GCC_OPTIMIZATION_LEVEL: "2"
       HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../../engine", "$(PROJECT_DIR)/../parts/tiny386", "$(PROJECT_DIR)/../parts/tiny386/fast", "$(PROJECT_DIR)/../parts/ymfm/src"]

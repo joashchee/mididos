@@ -10,7 +10,7 @@ final class Report {
     let file: URL
     private let handle: FileHandle?
     private let began = CACurrentMediaTime()
-    private var told: Double, cpu = 0.0, counts = MachineCounts(), sound = SoundCounts(), pictures = 0
+    private var told: Double, cpu = 0.0, whole = Report.process(), counts = MachineCounts(), sound = SoundCounts(), pictures = 0
     private var loads: [Int] = []
 
     static let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Reports")
@@ -42,10 +42,15 @@ final class Report {
         program=\(program)
         sound_out=\(s.currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")) rate=\(Int(s.sampleRate)) block_ms=\(String(format: "%.1f", s.ioBufferDuration * 1000)) latency_ms=\(String(format: "%.1f", s.outputLatency * 1000))
         # load: the machine's thread, of one core. halted and waited: its rests. sound: the sound thread, of one core. late: blocks that took longer than they last.
+        # app: every thread of the app together, of one core. power: 1 on battery, 2 charging, 3 full (charging warms a device by itself).
         # gaps: blocks the system skipped. heat: 0 nominal, 1 fair, 2 serious, 3 critical.
-        second\tload\tmips\thalted\twaited\tpictures\tsound\tsound_longest_ms\tlate\tgaps\theat\tbattery
+        second\tload\tmips\thalted\twaited\tpictures\tsound\tsound_longest_ms\tlate\tgaps\theat\tbattery\tapp\tpower\tbrightness
 
         """)
+    }
+    private static func process() -> Double {
+        var r = rusage(); getrusage(RUSAGE_SELF, &r)
+        return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6
     }
     private func write(_ s: String) { try? handle?.write(contentsOf: Data(s.utf8)) }
     private static func tidy() {                        // the newest 40 are kept
@@ -56,12 +61,16 @@ final class Report {
     func second(cpu now_cpu: Double, counts c: MachineCounts, pictures p: Int, sound s: UnsafeMutablePointer<SoundCounts>) -> Int {
         let now = CACurrentMediaTime(), t = max(now - told, 0.001), a = s.pointee
         s.pointee.longest = 0
+        let all = Self.process()
         let load = Int((now_cpu - cpu) / t * 100)
         func share(_ x: Int64, _ y: Int64) -> Int { Int(Double(x - y) / 1e4 / t) }
-        write([String(Int(now - began)), String(load), String(Int(Double(c.instructions - counts.instructions) / 1e6 / t)), String(share(c.halted_us, counts.halted_us)),
-               String(share(c.waited_us, counts.waited_us)), String(p - pictures), String(Int((a.busy - sound.busy) / t * 100)), String(format: "%.2f", a.longest * 1000), String(a.late - sound.late),
-               String(a.gaps - sound.gaps), String(ProcessInfo.processInfo.thermalState.rawValue), String(Int(UIDevice.current.batteryLevel * 100))].joined(separator: "\t") + "\n")
-        told = now; cpu = now_cpu; counts = c; pictures = p; sound = a; loads.append(load)
+        let mips = Int(Double(c.instructions - counts.instructions) / 1e6 / t), sounding = Int((a.busy - sound.busy) / t * 100), app = Int((all - whole) / t * 100)
+        let d = UIDevice.current, battery = Int(d.batteryLevel * 100), bright = Int(UIScreen.main.brightness * 100)
+        var row: [Int] = [Int(now - began), load, mips, share(c.halted_us, counts.halted_us), share(c.waited_us, counts.waited_us), p - pictures, sounding]
+        let first = row.map(String.init).joined(separator: "\t"), longest = String(format: "%.2f", a.longest * 1000)
+        row = [a.late - sound.late, a.gaps - sound.gaps, ProcessInfo.processInfo.thermalState.rawValue, battery, app, d.batteryState.rawValue, bright]
+        write(first + "\t" + longest + "\t" + row.map(String.init).joined(separator: "\t") + "\n")
+        told = now; cpu = now_cpu; whole = all; counts = c; pictures = p; sound = a; loads.append(load)
         return load
     }
     func end(code: Int32, stopped: Bool, sound s: SoundCounts) -> String {

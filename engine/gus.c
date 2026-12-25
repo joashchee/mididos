@@ -67,7 +67,12 @@ static void step(Gus *g) {                          // one of the card's own fra
     g->was[0] = g->is[0]; g->was[1] = g->is[1];
     g->is[0] = on ? (int32_t)l : 0; g->is[1] = on ? (int32_t)r : 0;
 }
+static bool still(const Gus *g) {                    // no voice moves and none is heard
+    for (int i = 0; i < g->active; i++) if (!(g->v[i].ctrl & 3) || !(g->v[i].ramp & 3)) return false;
+    return !(g->was[0] | g->was[1] | g->is[0] | g->is[1]);
+}
 static void make(Gus *g, uint32_t frames) {
+    if (still(g)) { while (frames--) { uint32_t k = g->made++ % RING; g->left[k] = g->right[k] = 0; } return; }
     const double rate = 14.0 / (g->active < 14 ? 14 : g->active);      // 44100 Hz up to 14 voices, slower with more
     while (frames--) {
         for (g->phase += rate; g->phase >= 1; g->phase -= 1) step(g);

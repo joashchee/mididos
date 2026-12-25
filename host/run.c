@@ -13,7 +13,7 @@ static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
 static double cpu(void) { struct timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
 static void text(void *u, const char *s) { (void)u; fprintf(stderr, "machine: %s\n", s); }
 static long midi_bytes; static void midi(void *u, const uint8_t *b, int n) { (void)u; (void)b; midi_bytes += n; }
-static volatile bool running = true; static FILE *sound;
+static double sound_cpu; static volatile bool running = true; static FILE *sound;
 static void *audio(void *p) {                               // in real time, as a device's sound thread
     int16_t b[1024]; double at = now();
     while (running) {
@@ -21,6 +21,7 @@ static void *audio(void *p) {                               // in real time, as 
         at += 512.0 / MACHINE_RATE; double d = at - now();
         if (d > 0) usleep((useconds_t)(d * 1e6));
     }
+    sound_cpu = cpu();
     return NULL;
 }
 int main(int argc, char **argv) {
@@ -52,7 +53,7 @@ int main(int argc, char **argv) {
     struct rusage u; getrusage(RUSAGE_SELF, &u);
     fprintf(stderr, "%s after %.1f s, exit code %d, processor %.1f s, MIDI bytes %ld\n", more ? "stopped" : "ended", now() - start, machine_exit_code(m), (double)u.ru_utime.tv_sec + u.ru_utime.tv_usec / 1e6, midi_bytes);
     MachineCounts k = machine_counts(m);
-    fprintf(stderr, "%lld M instructions, halted %.1f s, waited %.1f s in %ld rests, %ld interrupts, %ld DOS and BIOS calls\n", k.instructions / 1000000, k.halted_us / 1e6, k.waited_us / 1e6, k.waits, k.interrupts, k.traps);
+    fprintf(stderr, "%lld M instructions, halted %.1f s, waited %.1f s in %ld rests, %ld interrupts, %ld DOS and BIOS calls, sound thread %.2f s\n", k.instructions / 1000000, k.halted_us / 1e6, k.waited_us / 1e6, k.waits, k.interrupts, k.traps, sound_cpu);
     int code = more ? 124 : machine_exit_code(m);
     machine_free(m);
     return code;
