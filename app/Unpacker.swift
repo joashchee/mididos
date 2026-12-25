@@ -7,9 +7,10 @@ struct Unpacker {
     enum Taken { case ask, replace, beside }                // when C: has a folder of that name
     /// C: has this folder already, and nothing was written.
     struct Exists: Error { let folder: String }
-    struct Unpacked { let folder: String, files: Int, programs: [String] }              // programs: below the folder, with /
+    struct Unpacked { let folder: String, files: Int, programs: [String], best: String?, known: Known.Match? }     // programs: below the folder, with /; best: the one to start
     let c: URL                                              // the folder that is C:
     let work: URL                                           // unpacked here first, and checked; on the same volume
+    var known: [Known] = []                                 // the look-up list
     static let mostBytes = 512 << 20
     private var files: FileManager { .default }
 
@@ -82,9 +83,34 @@ struct Unpacker {
                 }
             } else { try files.moveItem(at: stage, to: home) }
             progress(1)
-            let programs = made.filter { ["exe", "com"].contains(($0 as NSString).pathExtension.lowercased()) }
-            return Unpacked(folder: folder, files: made.count, programs: programs.sorted { ($0.filter { $0 == "/" }.count, $0) < ($1.filter { $0 == "/" }.count, $1) })
+            return look(folder, made, hint: (name as NSString).deletingPathExtension)
         }
+    }
+    /// The programs among a folder's files on C:, and which to start: a known one's, else the guess.
+    private func look(_ folder: String, _ made: [String], hint: String) -> Unpacked {
+        let home = c.appendingPathComponent(folder), k = Known.find(known, in: made)
+        let programs = made.filter { Guess.kinds.contains(($0 as NSString).pathExtension.lowercased()) }.sorted { ($0.filter { $0 == "/" }.count, $0) < ($1.filter { $0 == "/" }.count, $1) }
+        return Unpacked(folder: folder, files: made.count, programs: programs, best: k?.program ?? Guess.order(programs, in: home, hints: [folder, hint]).first, known: k)
+    }
+    /// A folder that is on C: already.
+    func look(_ folder: String) -> Unpacked { look(folder, inside(folder), hint: folder) }
+    private func inside(_ folder: String) -> [String] {
+        guard let all = files.enumerator(atPath: c.appendingPathComponent(folder).path) else { return [] }
+        var out: [String] = []
+        while let f = all.nextObject() as? String { if all.fileAttributes?[.type] as? FileAttributeType == .typeRegular { out.append(f) } }
+        return out
+    }
+    /// The folders at the top of C:, each with its programs: to see afterwards what an installer brought.
+    func folders() -> [String: Set<String>] {
+        var all: [String: Set<String>] = [:]
+        for f in (try? files.contentsOfDirectory(at: c, includingPropertiesForKeys: [.isDirectoryKey])) ?? [] where (try? f.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+            all[f.lastPathComponent] = Set(inside(f.lastPathComponent).filter { Guess.kinds.contains(($0 as NSString).pathExtension.lowercased()) })
+        }
+        return all
+    }
+    /// New folders with programs in them; `home`: the installer's own folder, when it was one that ran: programs that are new there count too.
+    static func brought(_ before: [String: Set<String>], _ after: [String: Set<String>], home: String?) -> [String] {
+        after.filter { f, now in !now.isEmpty && (before[f].map { f.uppercased() == home?.uppercased() && !now.subtracting($0).isEmpty } ?? true) }.keys.sorted()
     }
     private func there(_ folder: String) -> Bool { (try? files.contentsOfDirectory(atPath: c.path))?.contains { $0.uppercased() == folder } ?? false }
     /// No link and nothing of the wrong kind on the way to a file that is to be replaced.
@@ -99,10 +125,5 @@ struct Unpacker {
     private static func time(_ t: UInt32) -> Date? {
         guard t >> 16 != 0 else { return nil }
         let n = Int(t); return Calendar(identifier: .gregorian).date(from: DateComponents(year: 1980 + (n >> 25), month: n >> 21 & 15, day: n >> 16 & 31, hour: n >> 11 & 31, minute: n >> 5 & 63, second: (n & 31) * 2))
-    }
-    /// Those to tick at first: the only one, or those named as the folder is.
-    static func likely(_ u: Unpacked) -> Set<String> {
-        if u.programs.count == 1 { return Set(u.programs) }
-        return Set(u.programs.filter { p in let s = ((p as NSString).lastPathComponent as NSString).deletingPathExtension.uppercased(); return u.folder.hasPrefix(s) || s.hasPrefix(u.folder) })
     }
 }

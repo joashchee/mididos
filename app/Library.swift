@@ -16,8 +16,9 @@ struct Program: Identifiable, Hashable {
     var others: [DosFile] { DosFile.list(folder).filter { !$0.isProgram && !$0.isFolder } }
 }
 
-struct Taken { let url: URL, folder: String }
-struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { unpacked.folder } }
+struct Taken { let url: URL, folder: String, arrived: Bool }
+/// `listed`: the path in DOS of the one that went into the list by itself, when it was not there before.
+struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var arrived = false, installed = false, listed: String?; var id: String { unpacked.folder } }
 
 @MainActor final class Library: ObservableObject {
     @Published private(set) var added: [Program] = []
@@ -26,18 +27,24 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { u
     /// An archive that is a program too: to be unpacked, or run.
     @Published var either: URL?
     /// An archive whose folder C: has already.
-    @Published var taken: Taken?
+    @Published var taken: Taken? { didSet { next() } }
     /// What was unpacked, with its programs to choose from.
-    @Published var found: Found?
+    @Published var found: Found? { didSet { next() } }
+    /// An archive that came by AirDrop or from another app: unpacked, and its likeliest program in the list.
+    @Published var arrival: Found? { didSet { next() } }
     @Published private(set) var working: Double?               // the unpacking's progress
     @Published var problem: String?
     @Published var done: String?
     private var kept: [AddedProgram] = [] { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(kept), forKey: "added") } }
+    private var jobs: [() throws -> Void] = [], showing = false   // one after another, and each answered before the next
     private var folders: [Data: URL] = [:]                     // the outside folders that are open
 
     nonisolated static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     nonisolated static let c = documents.appendingPathComponent("DOSBOOT"), d = documents.appendingPathComponent("DOSDATA")
-    nonisolated static let unpacker = Unpacker(c: c, work: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Unpacking"))
+    nonisolated static let unpacker = Unpacker(c: c, work: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Unpacking"), known: known)
+    nonisolated static let known = Known.read(Bundle.main.url(forResource: "programs", withExtension: "tsv").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+    /// What an installer or a setup asks for.
+    nonisolated static let cards = "If it asks for a sound card: Sound Blaster 16 at 220, IRQ 7, DMA 1, high DMA 5; General MIDI at 330; UltraSound at 240, IRQ 5, DMA 3."
 
     init() {
         do { for f in [Self.c, Self.d] { try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true) } } catch { problem = "The drives could not be made: \(error.localizedDescription)" }
@@ -90,11 +97,11 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { u
         folders[b] = folder
         add(AddedProgram(path: path, bookmark: b))
     }
-    /// A file from the browser, or one opened with the app: a program, or an archive.
-    func open(_ url: URL) {
+    /// A file from the browser, or one sent to the app (AirDrop, Files, the share button; `arrived`): a program, or an archive.
+    func open(_ url: URL, arrived: Bool = false) {
         let kind = url.pathExtension.lowercased()
         if kind == "bat" { program(url); return }
-        guard ["exe", "com"].contains(kind) else { unpack(url); return }
+        guard ["exe", "com"].contains(kind) else { unpack(url, arrived: arrived); return }
         DispatchQueue.global(qos: .userInitiated).async {
             let both = (try? Self.read(url)).map(Unpacker.unpacksItself) ?? false
             DispatchQueue.main.async { if both { self.either = url } else { self.program(url) } }
@@ -109,20 +116,80 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { u
         guard (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) < Unpacker.mostBytes else { throw Unpacker.Problem("It is too large.") }
         return try Data(contentsOf: url)
     }
-    func unpack(_ url: URL, _ how: Unpacker.Taken = .ask) {
+    func unpack(_ url: URL, _ how: Unpacker.Taken = .ask, arrived: Bool = false) {
         work { [weak self] in
             do {
                 let u = try Self.unpacker.unpack(Self.read(url), name: url.lastPathComponent, taken: how) { p in DispatchQueue.main.async { if self?.working != nil { self?.working = p } } }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if u.programs.isEmpty { self?.done = "It is unpacked to C:\\\(u.folder). There is no .EXE or .COM in it." } else { self?.found = Found(unpacked: u) } }
-            } catch let e as Unpacker.Exists { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self?.taken = Taken(url: url, folder: e.folder) } }
+                if arrived { Self.dropCopy(url) }
+                self?.show { me in
+                    if u.programs.isEmpty { me.done = "It is unpacked to C:\\\(u.folder). There is no .EXE, .COM or .BAT in it." }
+                    else if arrived, let best = u.best { me.arrive(u, best) }
+                    else { me.found = Found(unpacked: u) }
+                }
+            } catch let e as Unpacker.Exists { self?.show { $0.taken = Taken(url: url, folder: e.folder, arrived: arrived) } }
         }
     }
-    /// The programs ticked, put in the list.
-    func list(_ programs: Set<String>, of u: Unpacker.Unpacked) {
-        let home = Self.c.appendingPathComponent(u.folder)
-        for p in u.programs where programs.contains(p) {
-            if let path = Self.dos(home.appendingPathComponent(p), below: Self.c) { add(AddedProgram(path: path, bookmark: nil)) }
+    /// What came by AirDrop from another app may be a copy in our own Inbox: not needed once it is unpacked.
+    nonisolated private static func dropCopy(_ url: URL) {
+        let inbox = documents.appendingPathComponent("Inbox").resolvingSymlinksInPath().path + "/"
+        if url.resolvingSymlinksInPath().path.hasPrefix(inbox) { try? FileManager.default.removeItem(at: url) }
+    }
+    /// A window for the person, once the one before it is gone; the next job waits until it is answered.
+    nonisolated private func show(_ what: @escaping @MainActor (Library) -> Void) {
+        DispatchQueue.main.async {
+            self.showing = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { what(self); self.showing = false; self.next() }
         }
+    }
+    /// Its likeliest program goes into the list, and with a known one what belongs to it (a sound setup).
+    private func arrive(_ u: Unpacker.Unpacked, _ best: String, installed: Bool = false) {
+        let new = list(Set([best] + (u.known?.extras.map(\.program) ?? [])), of: u), path = Self.dos(Self.c.appendingPathComponent(u.folder).appendingPathComponent(best), below: Self.c)
+        arrival = Found(unpacked: u, arrived: true, installed: installed, listed: new.first { $0 == path })
+    }
+    // ---- what a program that ran has installed on C:
+    private var before: [String: Set<String>]?, installer: String?
+    func began(_ p: Program?) {
+        before = nil; installer = nil
+        guard let p, p.drive == Self.c.path else { return }
+        if Guess.installs(p.path.replacingOccurrences(of: "\\", with: "/")) { installer = p.path.split(separator: "\\").dropFirst().first.map(String.init) }
+        DispatchQueue.global(qos: .utility).async { let all = Self.unpacker.folders(); DispatchQueue.main.async { self.before = all } }
+    }
+    func ended() {
+        guard let was = before else { return }
+        let home = installer; before = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            for f in Unpacker.brought(was, Self.unpacker.folders(), home: home) {
+                let u = Self.unpacker.look(f); guard let best = u.best, !Guess.installs(best) else { continue }
+                self.work { [weak self] in self?.show { $0.arrive(u, best, installed: true) } }
+            }
+        }
+    }
+    /// What is known of a program in the list.
+    func tip(_ p: Program) -> String? {
+        let m = Known.find(Self.known, in: DosFile.list(p.folder).filter { !$0.isFolder }.map(\.dos))
+        return m.flatMap { $0.program == p.name && !$0.known.tip.isEmpty ? $0.known.tip : nil } ?? (Guess.installs(p.name) || Guess.helper(p.plain) ? Self.cards : nil)
+    }
+    /// Another program than the one that was guessed.
+    func choose(_ programs: Set<String>, of f: Found) {
+        let now = list(programs, of: f.unpacked)
+        guard let was = f.listed, !now.contains(was), let i = kept.firstIndex(where: { $0.path == was && $0.bookmark == nil }) else { return }
+        if !programs.contains(where: { Self.dos(Self.c.appendingPathComponent(f.unpacked.folder).appendingPathComponent($0), below: Self.c) == was }) { kept.remove(at: i); refresh() }
+    }
+    /// The programs ticked, put in the list. Gives the DOS paths of those that were not in it.
+    @discardableResult func list(_ programs: Set<String>, of u: Unpacker.Unpacked) -> [String] {
+        let home = Self.c.appendingPathComponent(u.folder); var new: [String] = []
+        for p in u.programs where programs.contains(p) {
+            if let path = Self.dos(home.appendingPathComponent(p), below: Self.c) {
+                var a = AddedProgram(path: path, bookmark: nil)
+                if kept.contains(where: a.sameProgram) { continue }
+                new.append(path); a.name = p == u.known?.program ? u.known?.known.name : u.known?.extras.first { $0.program == p }?.name; add(a)
+                // a known one's speed, unless the person has set one for this program before
+                if p == u.known?.program, let speed = u.known.flatMap({ Speed(rawValue: $0.known.speed) }), let shown = added.first(where: { $0.path == path && $0.drive == Self.c.path }), !Options.kept(for: shown) {
+                    Options(speed: speed).keep(for: shown)
+                }
+            }
+        }
+        return new
     }
     /// What comes with the app: unpacked once, and again when an update brings another; not when the person took it away.
     private func ship() {
@@ -134,17 +201,20 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var id: String { u
                 if was == hash || (was != nil && !FileManager.default.fileExists(atPath: folder.path)) { continue }
                 let u = try Self.unpacker.unpack(d, name: f.lastPathComponent, taken: was == nil ? .beside : .replace)
                 UserDefaults.standard.set(hash, forKey: key)
-                if was == nil { DispatchQueue.main.async { self?.list(Unpacker.likely(u), of: u) } }
+                if was == nil { DispatchQueue.main.async { self?.list(Set([u.best].compactMap { $0 }), of: u) } }
             }
         }
     }
-    private func work(_ job: @escaping () throws -> Void) {
-        guard working == nil else { problem = "Something else is being unpacked. Try again when it is done."; return }
-        working = 0
+    nonisolated private func work(_ job: @escaping () throws -> Void) {
+        DispatchQueue.main.async { self.jobs.append(job); self.next() }
+    }
+    private func next() {
+        guard working == nil, !showing, taken == nil, found == nil, arrival == nil, !jobs.isEmpty else { return }
+        let job = jobs.removeFirst(); working = 0
         DispatchQueue.global(qos: .userInitiated).async {
             var why: String?
             do { try job() } catch { why = error.localizedDescription }
-            DispatchQueue.main.async { self.working = nil; if let why { self.problem = why }; self.refresh() }
+            DispatchQueue.main.async { self.working = nil; if let why { self.problem = [self.problem, why].compactMap { $0 }.joined(separator: "\n") }; self.refresh(); self.next() }
         }
     }
 }

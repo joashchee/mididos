@@ -31,6 +31,7 @@ struct Options: Codable, Equatable {
     static func of(_ p: Program) -> Options {
         UserDefaults.standard.data(forKey: "options." + p.key).flatMap { try? JSONDecoder().decode(Options.self, from: $0) } ?? Options()
     }
+    static func kept(for p: Program) -> Bool { UserDefaults.standard.object(forKey: "options." + p.key) != nil }
     func keep(for p: Program) { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: "options." + p.key) }
     var summary: String { [arguments, speed == .full ? "" : speed.name].filter { !$0.isEmpty }.joined(separator: "  \u{00B7}  ") }
 }
@@ -41,6 +42,7 @@ struct OptionsView: View {
     @EnvironmentObject private var library: Library
     @State private var options: Options
     @State private var name: String
+    @State private var tip: String?
     private static let most = 120                       // DOS takes 126 after a program's name
     init(program: Program, start: @escaping () -> Void) {
         self.program = program; files = program.others; self.start = start
@@ -50,6 +52,7 @@ struct OptionsView: View {
     var body: some View {
         Pages {
             Form {
+                if let tip { Section { Label(tip, systemImage: "lightbulb").font(.footnote) } }
                 Section { TextField(program.plain, text: $name).autocorrectionDisabled().textInputAutocapitalization(.words).submitLabel(.done)
                         .onChange(of: name) { new in if new.count > AddedProgram.longest { name = String(new.prefix(AddedProgram.longest)) } }
                     if !name.isEmpty { Button("Clear", role: .destructive) { name = "" } }
@@ -72,6 +75,7 @@ struct OptionsView: View {
                     }
                 }
             }
+            .onAppear { tip = library.tip(program) }
             .navigationTitle(program.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

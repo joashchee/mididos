@@ -24,7 +24,7 @@ struct FoundView: View {
     let found: Found, list: (Set<String>) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var ticked: Set<String>
-    init(_ f: Found, list: @escaping (Set<String>) -> Void) { found = f; self.list = list; _ticked = State(initialValue: Unpacker.likely(f.unpacked)) }
+    init(_ f: Found, list: @escaping (Set<String>) -> Void) { found = f; self.list = list; _ticked = State(initialValue: Set([f.unpacked.best].compactMap { $0 } + (f.arrived ? [] : f.unpacked.known?.extras.map(\.program) ?? []))) }
     var body: some View {
         Pages {
             List {
@@ -39,8 +39,8 @@ struct FoundView: View {
             }
             .navigationTitle(found.unpacked.folder)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("None") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add") { list(ticked); dismiss() }.disabled(ticked.isEmpty) }
+                ToolbarItem(placement: .cancellationAction) { Button(found.arrived ? "Cancel" : "None") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(found.arrived ? "Done" : "Add") { list(ticked); dismiss() }.disabled(ticked.isEmpty) }
             }
         }
     }

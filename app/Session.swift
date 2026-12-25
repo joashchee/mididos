@@ -25,6 +25,7 @@ final class Session: ObservableObject {
     private var stopping = false
     var device: Device?                                    // the main thread's
     private var current: (Program, Options)?, fastest = 60.0       // pictures a second
+    var program: Program? { current?.0 }                 // the one that runs, or ran last
     var midi: MIDIDevices? { didSet { midi?.changed = { [weak self] in self?.route() } } }     // the main thread's
     /// To the device when it is chosen and here, to the synthesizer when not.
     private func route() { let out = midi?.playing != nil; gate.withLock { if playing { waiting.append { machine_midi_to($0, !out, out) } } } }

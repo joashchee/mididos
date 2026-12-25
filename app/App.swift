@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
     @StateObject private var library = Library()
     @StateObject private var midi = MIDIDevices()
     @StateObject private var device = Device()
-    var body: some Scene { WindowGroup { Root().environmentObject(session).environmentObject(library).environmentObject(midi).environmentObject(device).onAppear { session.midi = midi; session.device = device }.onOpenURL { library.open($0) }.preferredColorScheme(.dark) } }
+    var body: some Scene { WindowGroup { Root().environmentObject(session).environmentObject(library).environmentObject(midi).environmentObject(device).onAppear { session.midi = midi; session.device = device }.onOpenURL { library.open($0, arrived: true) }.preferredColorScheme(.dark) } }
 }
 
 struct Root: View {
@@ -44,6 +44,7 @@ struct Root: View {
                 VStack(spacing: 12) { Text("Unpacking"); ProgressView(value: done).frame(width: 200) }.padding(24).background(Color(white: 0.15)).cornerRadius(12)
             }
             if let said = session.problem ?? library.problem { note(said, bad: true) { session.problem = nil; library.problem = nil } }      // over everything until it is acknowledged
+            else if let f = library.arrival, let best = f.unpacked.best { arrived(f, best) }
             else if let said = library.done { note(said, bad: false) { library.done = nil } }
         }
         .sheet(isPresented: $choosing, onDismiss: { if let u = picked { picked = nil; library.open(u) } }) { Browser(types: Browser.programs, start: Library.c) { picked = $0 }.ignoresSafeArea() }
@@ -57,24 +58,39 @@ struct Root: View {
         .sheet(isPresented: $devices) { MIDIView() }
         .sheet(isPresented: $about) { DeviceView() }
         .sheet(item: $chosen) { p in OptionsView(program: p) { session.start(p) } }
-        .sheet(item: $library.found) { f in FoundView(f) { library.list($0, of: f.unpacked) } }
+        .sheet(item: $library.found) { f in FoundView(f) { library.choose($0, of: f) } }
         .alert("It unpacks itself", isPresented: Binding(get: { library.either != nil }, set: { if !$0 { library.either = nil } }), presenting: library.either) { u in
             Button("Unpack it") { library.unpack(u) }
             Button("Add it as a program") { library.program(u) }
             Button("Cancel", role: .cancel) { }
         } message: { u in Text("\(u.lastPathComponent) is an archive and a program in one.") }
         .alert(library.taken.map { "C:\\\($0.folder) is there already" } ?? "", isPresented: Binding(get: { library.taken != nil }, set: { if !$0 { library.taken = nil } }), presenting: library.taken) { t in
-            Button("Replace its files") { library.unpack(t.url, .replace) }
-            Button("Keep both") { library.unpack(t.url, .beside) }
+            Button("Replace its files") { library.unpack(t.url, .replace, arrived: t.arrived) }
+            Button("Keep both") { library.unpack(t.url, .beside, arrived: t.arrived) }
             Button("Cancel", role: .cancel) { }
         } message: { _ in Text("Files of the same name are replaced, settings among them. Everything else in the folder stays.") }
-        .onChange(of: session.running) { on in if !on { library.refresh() } }
+        .onChange(of: session.running) { on in if on { library.began(session.program) } else { library.refresh(); library.ended() } }
     }
     private func note(_ said: String, bad: Bool, _ ok: @escaping () -> Void) -> some View {
         ZStack {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(spacing: 16) { Text(said).multilineTextAlignment(.center); Button("OK", action: ok).buttonStyle(.borderedProminent) }
                 .padding(24).background(bad ? Color(red: 0.55, green: 0.1, blue: 0.1) : Color(white: 0.15)).cornerRadius(12).padding()
+        }
+    }
+    private func arrived(_ f: Found, _ best: String) -> some View {
+        ZStack {
+            Color.black.opacity(0.6).ignoresSafeArea()
+            VStack(spacing: 16) {
+                let file = best.replacingOccurrences(of: "/", with: "\\"), known = f.unpacked.known.flatMap { $0.program == best ? $0.known : nil }
+                Text(Guess.installs(best) ? "\(f.unpacked.folder) has an installer, \(file). Run it from your Programs list: what it installs goes into the list when you leave it."
+                    : (f.installed ? "\(known?.name ?? f.unpacked.folder) was installed, and is" : "\(known?.name ?? f.unpacked.folder) is") + " in your Programs list. It starts \(file).").multilineTextAlignment(.center)
+                if let known, !known.tip.isEmpty { Text(known.tip).font(.footnote).multilineTextAlignment(.center) }
+                if Guess.installs(best) || known.map({ !$0.also.isEmpty }) == true { Text(Library.cards).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                Button("OK") { library.arrival = nil }.buttonStyle(.borderedProminent)
+                if f.unpacked.programs.count > 1 { Button("Choose another program\u{2026}") { library.found = f; library.arrival = nil } }
+            }
+            .padding(24).background(Color(white: 0.15)).cornerRadius(12).padding()
         }
     }
     private var chooser: some View {

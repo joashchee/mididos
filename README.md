@@ -35,9 +35,12 @@ The app has a button for the mouse: Direct Touch (the pointer is under the finge
 and a drag holds the button, two fingers tapping are the right button).
 
 It needs iOS or iPadOS 15. It keeps two drives in the Files app: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them.
-Add DOS Program unpacks an archive of the DOS days into a folder of its own on C: and offers the .EXE and .COM files in it for the list: ZIP (stored, shrunk, imploded, deflated), LZH
+Add DOS Program unpacks an archive of the DOS days into a folder of its own on C: and offers the .EXE, .COM and .BAT files in it for the list: ZIP (stored, shrunk, imploded, deflated), LZH
 (lh0, lh1, lh4 to lh7), ARJ, ARC and ZOO, and programs that unpack themselves and are one of these. Not RAR, not one in several parts or with a password. `engine/unpack.c` is our own;
 `tests/archives` has small ones made by the DOS programs themselves, and `MIDIDOS_ARCHIVES=FOLDER tests/run.sh` tries real ones. A folder can also be opened and its programs run from there.
+An archive sent to the app, by AirDrop or from Files and other apps, is unpacked at once and its likeliest program goes into the list by itself (`app/Guess.swift`: the archive's name, batch files
+that start a program, size; not installers, extenders and Windows programs); another can be chosen. Well-known programs are recognised by their files (`known/programs.tsv`)
+and get their name, their sound setup and what is good to know. When an installer has run, what it put in a new folder on C: goes into the list too.
 
 At its first start the app measures the device, two seconds, and chooses full or light sound by it; "This device" shows the result and the choice.
 `scripts/collect-bench.py` keeps what the reports say of each model in `bench/devices.tsv`.
