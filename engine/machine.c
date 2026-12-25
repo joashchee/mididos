@@ -369,7 +369,7 @@ bool machine_picture_to(Machine *m, void *to, int row_bytes, int *w, int *h) {
 void machine_audio(Machine *m, int16_t *out, int frames) {
     memset(out, 0, (size_t)frames * 4);
     sb16_audio_callback(m->sb16, (uint8_t *)out, frames * 4);
-    fm_add(m->fm, out, frames, MACHINE_RATE);
+    fm_add(m->fm, out, frames, MACHINE_RATE, micros());
     gus_add(m->gus, out, frames, micros());
     speaker_add(m->cone, out, frames, micros());
     if (m->player) player_add(m->player, out, frames, micros());

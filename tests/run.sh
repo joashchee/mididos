@@ -65,6 +65,8 @@ od -An -v -t d2 $T/midi.raw | awk '{for (i=1;i<=NF;i++) {x=$i<0?-$i:$i; if (x>m)
 echo "PASS midi"
 make -s build/host/midi_time_test; build/host/midi_time_test || exit 1
 echo "PASS notes in time, however late the sound is asked for"
+make -s build/host/fm_time_test; build/host/fm_time_test || exit 1
+echo "PASS FM notes in time, none lost, and the timers at once"
 make -s build/host/speaker_test; build/host/speaker_test || exit 1
 nasm -f bin tests/programs/speaker.asm -o $T/c/SPEAKER.COM; build/host/run -t 10 -w $T/speaker.raw $T/c 'C:\SPEAKER.COM' || { echo "FAIL speaker"; exit 1; }
 python3 -I tests/speaker.py $T/speaker.raw || exit 1

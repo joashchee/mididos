@@ -33,7 +33,7 @@ $B/%.o: engine/%.c engine/inside.h engine/machine.h engine/fm.h engine/gus.h eng
 $B/libmidi.a: synth/src/lib.rs synth/Cargo.toml $(shell find vendor/neumetik-midi/src -name '*.rs')
 	@mkdir -p $(@D)
 	sh scripts/build-synth.sh $$(uname -m | sed s/arm64/aarch64/)-apple-darwin $@
-$B/fm.o: engine/fm.cpp engine/fm.h
+$B/fm.o: engine/fm.cpp engine/fm.h engine/steady.h
 	@mkdir -p $(@D)
 	$(CXX) -std=c++17 -O2 -Wall -Iengine -I$Y -c $< -o $@
 $B/run.o: host/run.c engine/machine.h
@@ -46,6 +46,8 @@ $B/speaker_test: tests/speaker_test.c $B/speaker.o
 	$(CC) -O2 $(WARN) -Iengine $^ -lm -o $@
 $B/midi_time_test: tests/midi_time_test.c $B/midi.o
 	$(CC) -O2 $(WARN) -Iengine $^ -lpthread -lm -o $@
+$B/fm_time_test: tests/fm_time_test.cpp $B/fm.o $B/ymfm_opl.o $B/ymfm_adpcm.o $B/ymfm_pcm.o
+	$(CXX) -std=c++17 -O2 -Wall -Iengine $^ -lpthread -o $@
 $B/sst386: tests/sst386.c engine/cpu.c $B/t/fpu.o $(wildcard $T/fast/*.h) $T/i386.c
 	$(CC) $(PART) $(REST) tests/sst386.c $B/t/fpu.o -lz -lm -o $@
 .PHONY: all
