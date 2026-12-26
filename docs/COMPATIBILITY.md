@@ -91,7 +91,7 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Music Equalizer** FunPack 1 | Works | Mac | Showed a tone of 440 Hz as one peak | hearing it; an iPhone or iPad; changing the sample rate | type 15000 as the sample rate |
 | **Unreal (Future Crew)** 1992 | Works | Mac | Ran for 20 s with the Sound Blaster: pictures and music | hearing it; an iPhone or iPad; to its end | choose SoundBlaster in its first screen; needs 600000 bytes free |
 | **FREQ** 5.1 | Works | Mac | Showed a tone of 440 Hz as a peak, with its scales and numbers | hearing it; an iPhone or iPad; its settings | none needed |
-| **SPECGRAM** 2 (specgrm2) | Works | Mac | Drew the spectrogram of a tone of 440 Hz at 800x600 | hearing it; an iPhone or iPad; its settings | none needed |
+| **SPECGRAM** 2 (specgrm2) | Works | Mac | Drew the spectrogram of a tone of 440 Hz at 800x600 | hearing it; an iPhone or iPad; its settings | in SPECGRAM.INI, Soundcard: 3 (Sound Blaster 16) |
 | **Daqarta** 1.15 | Works | Mac | Its main screen, drawing the 500 Hz wave it makes itself | hearing it; an iPhone or iPad; the microphone | checks the date of its help file: unpack it so that files keep their dates, as the app does |
 | **Christmas Card 98** 1998 | Works | Mac | Its picture moved and its music played | hearing it; an iPhone or iPad; to its end | needs CWSDPMI.EXE beside it, as it comes; as LMUSe: cause not known |
 
