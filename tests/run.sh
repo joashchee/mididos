@@ -163,5 +163,8 @@ if command -v swiftc >/dev/null 2>&1; then
 	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library -D MIDIDOS_TESTING app/Trials.swift app/Statistics.swift tests/trials_test.swift -o $T/trials-test
 	within 60 $T/trials-test > $T/trials.log || { grep FAIL $T/trials.log; exit 1; }
 	echo "PASS the statistics, and the testing build's plan ($(grep -c PASS $T/trials.log) checks)"
+	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library app/Panels.swift tests/panels_test.swift -o $T/panels-test
+	within 60 $T/panels-test > $T/panels.log || { grep FAIL $T/panels.log; exit 1; }
+	echo "PASS the panels below the picture ($(grep -c PASS $T/panels.log) checks)"
 	echo "PASS a connected keyboard's keys, and breaks in the sound ($(grep -c PASS $T/keys.log) checks)"
 fi

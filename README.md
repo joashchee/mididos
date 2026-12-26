@@ -39,6 +39,9 @@ GitHub runs the three tests and compiles the app at each push (`.github/workflow
 The app has a button for the mouse: Direct Touch (the pointer is under the finger) or Touch Pad (a finger moves it, a tap clicks, a tap
 and a drag holds the button, two fingers tapping are the right button).
 
+On its side the picture is at the top, and what it leaves below is used: a keyboard when there is room, a piano that plays into the program as a MIDI keyboard does for a sequencer, a gamepad for a game
+(`known/programs.tsv`, `panel`), or a strip of useful keys. Any of them can be chosen for each program, also where there is no room: the picture is smaller then. The gamepad's buttons are keys, and may be others.
+
 A connected keyboard's keys go to the program as a PC's, by their place (the American layout), but for those with Command, which stay the system's. The number pad gives arrows until
 Num Lock (Clear) is pressed. While the on-screen keyboard is open, a connected one types text only.
 
@@ -61,7 +64,7 @@ The app's Privacy page shows `app/PRIVACY.txt`; what the app does with data and 
 Each program's options have its statistics: times run, total time, processor use, trouble keeping up, heat and battery. They stay on the device.
 
 MIDIDOS Test, the testing build, measures more: in every report the app's memory, the main thread, the longest slice and picture, how long sound blocks took, the loudest sample, the engine's and the system's messages, and a
-picture of the screen at the end; Apple's own figures and crash reports when they come. It runs every program by itself, once or at four speeds (25 seconds each, with the keys of `TESTS.tsv`'s seventh column; it waits for a hot device to cool,
+picture of the screen at the end; Apple's own figures and crash reports when they come. It runs every program by itself, once or at four speeds (25 seconds each, unpacked anew each time, with the keys of `TESTS.tsv`'s seventh column; it waits for a hot device to cool,
 and goes on after a crash), and measures the device one kind of work at a time and for 90 seconds on end. After a run by hand it asks how it was. Programs a person has run are green in its list, those run only by themselves blue.
 `FOLDER/TESTFILE.zip` is unpacked to D:. `scripts/baselines.py` makes of all reports the best speed for each program on each model, what each needs of a device, and what went wrong.
 

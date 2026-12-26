@@ -55,7 +55,7 @@ struct Plan: Codable, Equatable {
     var now: Run? { next < runs.count ? runs[next] : nil }
     var minutes: Int { minutes(runs.count) }
     var left: Int { minutes(runs.count - next) }
-    private func minutes(_ n: Int) -> Int { Int((Double(n) * (Plan.seconds + 4) / 60).rounded(.up)) }
+    private func minutes(_ n: Int) -> Int { Int((Double(n) * (Plan.seconds + 6) / 60).rounded(.up)) }
     mutating func start() { began = true }
     mutating func done() { began = false; next += 1 }
     /// After the app was ended in the middle of a run: that one is passed over.

@@ -52,7 +52,7 @@ final class Session: ObservableObject {
         let level = self.device?.level ?? .full; fastest = level == .light ? 30 : 60; current = (p, options)
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
-                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\((midi?.keyboards ?? 0) > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=1", "AH_SOUNDIN=\(SoundIn.allowed ? 1 : 0)"] + (level == .light ? ["AH_MIXER=0"] : [])
+                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=1", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=1", "AH_SOUNDIN=\(SoundIn.allowed ? 1 : 0)"] + (level == .light ? ["AH_MIXER=0"] : [])
         machine = make(c: p.drive, d: data.path, env: env, mips: options.speed.mips, noVesa: options.noVesa, voices: level == .light ? 32 : 0)
         guard let machine, machine_start(machine, p.path, options.arguments) else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
@@ -259,6 +259,8 @@ final class Session: ObservableObject {
 
     // ---- what the person does
     func tap(_ code: Int32) { key(code, true); DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.key(code, false) } }
+    /// Notes of our own piano, as if a connected keyboard had played them.
+    func midiIn(_ bytes: [UInt8]) { gate.withLock { if playing { waiting.append { m in bytes.withUnsafeBufferPointer { machine_midi_in(m, $0.baseAddress, Int32($0.count)) } } } } }
     func key(_ code: Int32, _ down: Bool) { gate.withLock { if playing { waiting.append { machine_key($0, code, down) } } } }
     /// The mouse, in shares of the picture: 0 to 1 across and down.
     private var pointer = CGPoint(x: 0.5, y: 0.5), pressed: Int32 = 0

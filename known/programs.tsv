@@ -1,65 +1,68 @@
 # Well-known DOS programs, so that an archive with one of them gets its name, its program and its settings (app/Known.swift). Tab-separated. The first in `files` is the
 # program to start; the others (with *) must be beside it. `start`: another file to start instead. `also`: more for the list, FILE=NAME. `speed`: a name from app/Options.swift.
-# `basis`: tried (used in MIDIDOS, compat/programs.tsv) or named (known by its files only; nobody has tried it here). Nothing here is a promise, and no program is provided.
-name	files	start	also	speed	tip	basis
-GSPLAY	GSPLAY.EXE,GSPLAY.CFG			pc386	Its option is the song's name, for example SONG.MID. It never rests, so 386 speed saves battery.	tried
-BeatMaster	BEATMAST.EXE					tried
-Composer's Work Bench	CWB.EXE,CWB.HLP				Its option is the song's name.	tried
-QSEQ	QSQ.EXE,QSQ.CFG					tried
-KaraDos	KARA.EXE,KDIR.EXE				Options: SONG.MID -po=m -hd=MPU401 plays a song by MIDI with its words.	tried
-MIDI Data Filer	MDF.EXE,MDF.INI					tried
-GetIt!	GETIT30.EXE				Options: r to receive, t FILE to send.	tried
-Real Tracker 2	RT2.EXE,DOS4GW.EXE					tried
-Dual Module Player/32	DMP32.EXE,DMP32.INI				Its option is the song's name.	tried
-Player Piano II	PPIANO.EXE,PPIANO.DOC					tried
-Nut Chords	NC.EXE,CHORDS.CFG					tried
-PLAYMUS	PLAYMUS.EXE,PLAYMUS1.SNG					tried
-ProMod	PROMOD.EXE,PROMOD.DOC			pc386	Its option is the song's name, then /E for English. Without a song it only says that it cannot read the file.	tried
-NuSound	NUSOUND.COM			pc386	Its option is a sound's name, for example BELL.WAV.	tried
-Impulse Tracker	IT.EXE,IT*.DRV					tried
-FastTracker 2	FT2.EXE					tried
-Scream Tracker 3	ST3.EXE					tried
-Adlib Tracker II	ADTRACK2.EXE					named
-Cubic Player	CP.EXE,CP.INI					named
-Inertia Player	IPLAY.EXE					named
-Band-in-a-Box	BB.EXE,*.STY					named
-Doom	DOOM.EXE,DOOM*.WAD		SETUP.EXE=Doom: sound setup		Run its sound setup once first.	tried
-Doom II	DOOM2.EXE,DOOM2.WAD		SETUP.EXE=Doom II: sound setup		Run its sound setup once first.	named
-Heretic	HERETIC.EXE,HERETIC*.WAD		SETUP.EXE=Heretic: sound setup		Run its sound setup once first.	tried
-Hexen	HEXEN.EXE,HEXEN.WAD		SETUP.EXE=Hexen: sound setup		Run its sound setup once first.	tried
-Wolfenstein 3-D	WOLF3D.EXE,VSWAP.*					named
-Spear of Destiny	SPEAR.EXE,VSWAP.*					named
-Commander Keen 1	KEEN1.EXE					named
-Commander Keen 4	KEEN4E.EXE					named
-Commander Keen 5	KEEN5E.EXE					named
-Commander Keen 6	KEEN6E.EXE					named
-Duke Nukem	DN1.EXE					named
-Duke Nukem II	NUKEM2.EXE					named
-Duke Nukem 3D	DUKE3D.EXE,DUKE3D.GRP		SETUP.EXE=Duke Nukem 3D: setup		Run its setup once first, for the sound.	named
-Shadow Warrior	SW.EXE,SW.GRP		SETUP.EXE=Shadow Warrior: setup		Run its setup once first, for the sound.	named
-Rise of the Triad	ROTT.EXE,*.WAD		SNDSETUP.EXE=Rise of the Triad: sound setup		Run its sound setup once first.	named
-Quake	QUAKE.EXE,ID1/PAK0.PAK					named
-Descent	DESCENT.EXE,DESCENT.HOG		SETUP.EXE=Descent: setup		Run its setup once first, for the sound.	named
-Prince of Persia	PRINCE.EXE,*.DAT					named
-The Secret of Monkey Island	MONKEY.EXE,*.LFL					named
-The Secret of Monkey Island	MONKEY.EXE,MONKEY.000					named
-Monkey Island 2	MONKEY2.EXE,MONKEY2.000					named
-Day of the Tentacle	TENTACLE.EXE,TENTACLE.000					named
-Indiana Jones and the Fate of Atlantis	ATLANTIS.EXE,ATLANTIS.000					named
-SimCity 2000	SC2000.EXE					named
-Civilization	CIV.EXE,*.PIC					named
-Warcraft II	WAR2.EXE					named
-Jazz Jackrabbit	JAZZ.EXE,*.0SC					named
-Raptor	RAP.EXE,FILE0000.GLB		SETUP.EXE=Raptor: setup		Run its setup once first, for the sound.	named
-SkyRoads	SKYROADS.EXE					named
-Scorched Earth	SCORCH.EXE					named
-ZZT	ZZT.EXE					named
-WordPerfect	WP.EXE,WP.FIL					named
-Lotus 1-2-3	123.EXE					named
-Norton Commander	NC.EXE,NCMAIN.EXE					named
-Volkov Commander	VC.COM,VC.INI					named
-XTreeGold	XTGOLD.EXE					named
-QBasic	QBASIC.EXE					named
-GW-BASIC	GWBASIC.EXE					named
-Turbo Pascal	TURBO.EXE,TURBO.TPL					named
-TheDraw	THEDRAW.EXE					named
+# `basis`: tried (used in MIDIDOS, compat/programs.tsv) or named (known by its files only; nobody has tried it here). `panel`: piano or pad, what is best below its picture on a device on its side. Nothing here is a promise, and no program is provided.
+name	files	start	also	speed	tip	basis	panel
+GSPLAY	GSPLAY.EXE,GSPLAY.CFG			pc386	Its option is the song's name, for example SONG.MID. It never rests, so 386 speed saves battery.	tried	
+BeatMaster	BEATMAST.EXE					tried	piano
+Composer's Work Bench	CWB.EXE,CWB.HLP				Its option is the song's name.	tried	piano
+QSEQ	QSQ.EXE,QSQ.CFG					tried	piano
+KaraDos	KARA.EXE,KDIR.EXE				Options: SONG.MID -po=m -hd=MPU401 plays a song by MIDI with its words.	tried	
+MIDI Data Filer	MDF.EXE,MDF.INI					tried	
+GetIt!	GETIT30.EXE				Options: r to receive, t FILE to send.	tried	
+Real Tracker 2	RT2.EXE,DOS4GW.EXE					tried	
+Dual Module Player/32	DMP32.EXE,DMP32.INI				Its option is the song's name.	tried	
+Player Piano II	PPIANO.EXE,PPIANO.DOC					tried	
+Nut Chords	NC.EXE,CHORDS.CFG					tried	
+PLAYMUS	PLAYMUS.EXE,PLAYMUS1.SNG					tried	
+ProMod	PROMOD.EXE,PROMOD.DOC			pc386	Its option is the song's name, then /E for English. Without a song it only says that it cannot read the file.	tried	
+NuSound	NUSOUND.COM			pc386	Its option is a sound's name, for example BELL.WAV.	tried	
+Impulse Tracker	IT.EXE,IT*.DRV					tried	
+FastTracker 2	FT2.EXE					tried	
+Scream Tracker 3	ST3.EXE					tried	
+Adlib Tracker II	ADTRACK2.EXE					named	
+Cubic Player	CP.EXE,CP.INI					named	
+Inertia Player	IPLAY.EXE					named	
+Sequencer Plus Gold	SPG.EXE,SPG_411.OV1	SEQ.BAT		slow486	Wait some 15 seconds for its screen. Space plays, R then Space records.	tried	piano
+Midget II	MIDGET.EXE,MIDGET2.INI					tried	piano
+MIDI BigBand	BIGBAND.EXE,BIGBAND.INI			slow486	Alt and F1 is its help.	tried	piano
+Band-in-a-Box	BB.EXE,*.STY					named	piano
+Doom	DOOM.EXE,DOOM*.WAD		SETUP.EXE=Doom: sound setup		Run its sound setup once first.	tried	pad
+Doom II	DOOM2.EXE,DOOM2.WAD		SETUP.EXE=Doom II: sound setup		Run its sound setup once first.	named	pad
+Heretic	HERETIC.EXE,HERETIC*.WAD		SETUP.EXE=Heretic: sound setup		Run its sound setup once first.	tried	pad
+Hexen	HEXEN.EXE,HEXEN.WAD		SETUP.EXE=Hexen: sound setup		Run its sound setup once first.	tried	pad
+Wolfenstein 3-D	WOLF3D.EXE,VSWAP.*					named	pad
+Spear of Destiny	SPEAR.EXE,VSWAP.*					named	pad
+Commander Keen 1	KEEN1.EXE					named	pad
+Commander Keen 4	KEEN4E.EXE					named	pad
+Commander Keen 5	KEEN5E.EXE					named	pad
+Commander Keen 6	KEEN6E.EXE					named	pad
+Duke Nukem	DN1.EXE					named	pad
+Duke Nukem II	NUKEM2.EXE					named	pad
+Duke Nukem 3D	DUKE3D.EXE,DUKE3D.GRP		SETUP.EXE=Duke Nukem 3D: setup		Run its setup once first, for the sound.	named	pad
+Shadow Warrior	SW.EXE,SW.GRP		SETUP.EXE=Shadow Warrior: setup		Run its setup once first, for the sound.	named	pad
+Rise of the Triad	ROTT.EXE,*.WAD		SNDSETUP.EXE=Rise of the Triad: sound setup		Run its sound setup once first.	named	pad
+Quake	QUAKE.EXE,ID1/PAK0.PAK					named	pad
+Descent	DESCENT.EXE,DESCENT.HOG		SETUP.EXE=Descent: setup		Run its setup once first, for the sound.	named	pad
+Prince of Persia	PRINCE.EXE,*.DAT					named	pad
+The Secret of Monkey Island	MONKEY.EXE,*.LFL					named	
+The Secret of Monkey Island	MONKEY.EXE,MONKEY.000					named	
+Monkey Island 2	MONKEY2.EXE,MONKEY2.000					named	
+Day of the Tentacle	TENTACLE.EXE,TENTACLE.000					named	
+Indiana Jones and the Fate of Atlantis	ATLANTIS.EXE,ATLANTIS.000					named	
+SimCity 2000	SC2000.EXE					named	
+Civilization	CIV.EXE,*.PIC					named	
+Warcraft II	WAR2.EXE					named	
+Jazz Jackrabbit	JAZZ.EXE,*.0SC					named	pad
+Raptor	RAP.EXE,FILE0000.GLB		SETUP.EXE=Raptor: setup		Run its setup once first, for the sound.	named	pad
+SkyRoads	SKYROADS.EXE					named	pad
+Scorched Earth	SCORCH.EXE					named	pad
+ZZT	ZZT.EXE					named	pad
+WordPerfect	WP.EXE,WP.FIL					named	
+Lotus 1-2-3	123.EXE					named	
+Norton Commander	NC.EXE,NCMAIN.EXE					named	
+Volkov Commander	VC.COM,VC.INI					named	
+XTreeGold	XTGOLD.EXE					named	
+QBasic	QBASIC.EXE					named	
+GW-BASIC	GWBASIC.EXE					named	
+Turbo Pascal	TURBO.EXE,TURBO.TPL					named	
+TheDraw	THEDRAW.EXE					named	

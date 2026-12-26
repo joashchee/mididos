@@ -14,7 +14,17 @@ struct Attempt { let options: Options, seconds: Double, keys: [KeyScript.Press],
     weak var session: Session? { didSet { session?.attempted = { [weak self] by in self?.ended(byPerson: by) } } }
     weak var library: Library?
     private static let file = Report.folder.appendingPathComponent("PLAN.json")
-    private var cooled = 0
+    private var cooled = 0, making = false             // making: a program is being unpacked for its run
+    /// The C: of a run by itself: the program alone, unpacked anew each time. A program keeps what it was told the last time, and then the same keys do something else;
+    /// and what a person made on the real C: is left alone.
+    nonisolated private static let fresh = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Fresh")
+    nonisolated private static func unpacked(_ t: Trial) throws -> Program {
+        let c = fresh.appendingPathComponent("C"); try? FileManager.default.removeItem(at: fresh); try FileManager.default.createDirectory(at: c, withIntermediateDirectories: true)
+        guard let home = Trial.home else { throw Unpacker.Problem("There are no programs to try.") }
+        let u = try Unpacker(c: c, work: fresh.appendingPathComponent("work")).unpack(Data(contentsOf: home.appendingPathComponent(t.folder + ".zip")), name: t.folder + ".zip", taken: .replace)
+        guard u.programs.contains(t.program) else { throw Unpacker.Problem("\(t.program) is not there.") }
+        return Program(title: t.title, plain: t.title, path: "C:\\\(u.folder)\\\(t.program)", drive: c.path, folder: c.appendingPathComponent(u.folder).path)
+    }
 
     init() {
         if let d = try? Data(contentsOf: Self.file), var p = try? JSONDecoder().decode(Plan.self, from: d), p.now != nil, p.runs.allSatisfy({ $0.trial < Trial.all.count }) {
@@ -35,21 +45,30 @@ struct Attempt { let options: Options, seconds: Double, keys: [KeyScript.Press],
     }
     func begin(_ kind: Plan.Kind) { plan = Plan(id: Report.stamp(), kind: kind, trials: Trial.all); go() }
     func go() { guard plan != nil, !active else { return }; active = true; cooled = 0; step() }
-    func pause() { active = false; says = ""; session?.attempt = nil; UIApplication.shared.isIdleTimerDisabled = false }
+    func pause() { active = false; if session?.running != true, !making { try? FileManager.default.removeItem(at: Self.fresh) }; says = ""; session?.attempt = nil; UIApplication.shared.isIdleTimerDisabled = false }
     func drop() { pause(); plan = nil }
     private func step() {
         guard active, let session, let library, let p = plan else { return }
         guard let run = p.now else { let n = p.runs.count; pause(); plan = nil; library.done = "All \(n) runs are done. Send the reports to your Mac, or leave them for scripts/pull-reports.sh."; return }
         UIApplication.shared.isIdleTimerDisabled = true
-        if session.running || library.working != nil { again(2); return }
+        if session.running || library.working != nil || making { again(2); return }
         let t = Trial.all[run.trial]
         // a hot device is slowed down by the system: its figures would be the heat's, not the program's
         if ProcessInfo.processInfo.thermalState.rawValue >= 2, cooled < 600 { cooled += 5; says = "Cooling before \(t.title) (\(cooled) s)"; again(5); return }
         says = "\(p.next + 1) of \(p.runs.count): \(t.title)"
-        guard let program = library.added.first(where: { $0.path == t.path && $0.drive == Library.c.path }) else { log(p, "is not in the list"); plan?.done(); again(0.1); return }
+        making = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let made = Result { try Self.unpacked(t) }
+            DispatchQueue.main.async { [weak self] in self?.making = false; self?.start(made, t, run) }
+        }
+    }
+    private func start(_ made: Result<Program, Error>, _ t: Trial, _ run: Plan.Run) {
+        guard active, let session, let p = plan, p.now == run, !session.running else { return }       // paused meanwhile
+        let program: Program
+        switch made { case .success(let it): program = it; case .failure(let e): log(p, "could not be unpacked: \(e.localizedDescription)"); plan?.done(); again(0.1); return }
         plan?.start()
         session.attempt = Attempt(options: Options(arguments: t.arguments, speed: Speed(rawValue: run.speed) ?? .full), seconds: Plan.seconds, keys: KeyScript.read(t.keys),
-                                  label: "suite=\(p.id) run=\(p.next + 1)/\(p.runs.count) own_speed=\(t.speed.isEmpty ? "full" : t.speed) cooled=\(cooled)")
+                                  label: "suite=\(p.id) run=\(p.next + 1)/\(p.runs.count) own_speed=\(t.speed.isEmpty ? "full" : t.speed) cooled=\(cooled) fresh=1")
         cooled = 0
         session.start(program)
         if !session.running { log(p, "did not start: \(session.problem ?? "")"); session.problem = nil; plan?.done(); again(1) }

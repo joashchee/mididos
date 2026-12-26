@@ -2,4 +2,4 @@
 # Kept by scripts/collect-bench.py from the reports of the app; the app shows them beside its own. No names, no owners: the model only.
 # model	processor	synthesizer	date
 iPad5,3	110	13	2026-12-26
-iPhone15,4	370	53	2026-12-25
+iPhone15,4	393	55	2026-12-26

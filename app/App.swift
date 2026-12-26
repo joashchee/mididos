@@ -178,6 +178,9 @@ struct Playing: View {
     @FocusState private var typing: Bool
     @State private var text = ""
     @AppStorage("touchPad") private var pad = false       // both ways up
+    @State private var panel = Panel.automatic           // on its side: the one the person chose for this program
+    @State private var kind: Panel?                       // and the one the program is best with
+    private func choose(_ p: Panel) { panel = p; if let k = session.program?.key { UserDefaults.standard.set(p.rawValue, forKey: "panel." + k) } }
     private static let column: CGFloat = 72             // the narrowest a side may be
     var body: some View {
         GeometryReader { area in
@@ -190,6 +193,10 @@ struct Playing: View {
                 .onChange(of: wide) { now in if !now { typing = false } }          // upright has its own keyboard
         }
         .undisturbed()
+        .onAppear {
+            guard let p = session.program else { return }
+            panel = UserDefaults.standard.string(forKey: "panel." + p.key).flatMap(Panel.init) ?? .automatic; kind = Library.kind(p)
+        }
         .sheet(isPresented: $devices) { MIDIView() }
         .background { typed }                           // outside both layouts, so turning the device keeps the keyboard
     }
@@ -207,12 +214,19 @@ struct Playing: View {
     }
     private var sideways: some View {
         GeometryReader { area in
-            let picture = fitted(CGSize(width: max(1, area.size.width - 2 * Self.column), height: area.size.height))
-            let side = (area.size.width - picture.width) / 2
+            // the picture is at the top; what it leaves below, or what the person asks for, is the panel's (Panels.swift)
+            let middle = CGSize(width: max(1, area.size.width - 2 * Self.column), height: max(1, area.size.height))
+            let place = Panel.place(typing ? .off : panel, kind: kind, in: middle, picture: session.size ?? CGSize(width: 640, height: 480), grain: density)
+            let side = place.panel == .off ? (area.size.width - place.picture.width) / 2 : Self.column
             HStack(spacing: 0) {
                 column(side, area.size.height) { ForEach(Key.bar.dropLast(), id: \.name) { key($0) }; Spacer(minLength: 8); midiButton }
-                screen(in: picture, pad: pad).frame(height: area.size.height)
-                column(side, area.size.height) { figures; key(Key.bar.last!); keyboard; touchMode("\n"); Spacer(minLength: 8); stop }
+                VStack(spacing: 0) {
+                    screen(in: place.picture, pad: pad).frame(maxWidth: .infinity)
+                    Spacer(minLength: 0)
+                    if place.panel != .off { PanelView(panel: place.panel, kind: kind, height: place.height, program: session.program?.key ?? "") }
+                }
+                .frame(width: area.size.width - 2 * side, height: area.size.height)
+                column(side, area.size.height) { figures; key(Key.bar.last!); keyboard; PanelMenu(wanted: Binding(get: { panel }, set: { choose($0) }), shown: place.panel); touchMode("\n"); Spacer(minLength: 8); stop }
             }
         }
     }

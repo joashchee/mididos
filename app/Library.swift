@@ -175,6 +175,10 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var arrived = fals
         let m = Known.find(Self.known, in: DosFile.list(p.folder).filter { !$0.isFolder }.map(\.dos))
         return m.flatMap { $0.program == p.name && !$0.known.tip.isEmpty ? $0.known.tip : nil } ?? (Guess.installs(p.name) || Guess.helper(p.plain) ? Self.cards : nil)
     }
+    /// The panel a program is best with, when it is a known one: a piano or a gamepad.
+    nonisolated static func kind(_ p: Program) -> Panel? {
+        Known.find(known, in: DosFile.list(p.folder).filter { !$0.isFolder }.map(\.dos)).flatMap { Panel(rawValue: $0.known.panel) }
+    }
     /// Another program than the one that was guessed.
     func choose(_ programs: Set<String>, of f: Found) {
         let now = list(programs, of: f.unpacked)
