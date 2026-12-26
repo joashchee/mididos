@@ -2,7 +2,7 @@ Fetched at build time at the commits and hashes in parts/PIN; parts/FILES lists 
   - tiny386 by Chunhui He, BSD-3-Clause, https://github.com/hchunhui/tiny386 : the processor, and its devices, which it ported from
     QEMU and TinyEMU (MIT; Fabrice Bellard, Vassili Karpov (malc) and others, each named in its file). Its FM synthesizer (LGPL) and
     its BIOS (LGPL) are not used, fetched into a build or shipped. The 8x16 text font is public domain. Changed at
-    build time by scripts/patch-parts.sh: it stops for the trap flag as for an interrupt; and by parts/tiny386.patch: an interrupt that a port raises is taken at once, and long copies count for more; a fault stops the
+    build time by scripts/patch-parts.sh: it stops for the trap flag as for an interrupt; and by parts/tiny386.patch: an interrupt that a port raises is taken at once, and long copies count for more; the VGA's odd/even bit counts only with the sequencer's; a fault stops the
     machine and not the app, FPU tag words, the range of FSIN and its like, INVD, VERW of code,
     nested ENTER, REP string instructions at the end of a segment, the bit instructions in memory, REPNE INS and OUTS, page tables outside of memory.
   - ymfm by Aaron Giles, BSD-3-Clause, https://github.com/aaronsgiles/ymfm : the OPL3.

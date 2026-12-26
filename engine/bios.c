@@ -80,6 +80,7 @@ static void palette(Machine *m, bool bytes, bool lines200) {
 #define FONT8_PC 0xFA6E                    // the first 128 of 8 lines, where every PC has them: programs read them there without asking
 #define OEM_NAME 0xF900
 #define VBE_LIST 0xF910                    // the modes' numbers: in ROM, as on a card; a program may use its information block again while it reads them
+#define STATE_LIST 0xF930                  // what INT 10h AH=1Bh points to
 #define BANK_CALL 0xF940
 static uint8_t glyph(int c, int y, int tall) {
     const uint8_t *f = vgafont16 + (c & 255) * 16;
@@ -189,6 +190,7 @@ static const struct { int n, w, h, bpp; } VBE[] = {
     {0x110, 640, 480, 15}, {0x111, 640, 480, 16}, {0x112, 640, 480, 24}, {0x113, 800, 600, 15}, {0x114, 800, 600, 16}, {0x115, 800, 600, 24} };
 static const int VBE_COUNT = sizeof VBE / sizeof *VBE;
 static void vesa(Machine *m) {
+    if (m->setup.no_vesa) return;                           // as a VGA's BIOS, which does not know the call: AL does not come back as 4Fh
     uint8_t *p = at(m, m->r.seg[ES], r16(m, DI));
     int k;
     unsigned ok = 0x004F;
@@ -348,6 +350,13 @@ static void video(Machine *m) {
         break;
     case 0x12: if (lo(m, BX) == 0x10) { set16(m, BX, 0x0003); set16(m, CX, 0x0009); } else if (lo(m, BX) >= 0x30) setlo(m, AX, 0x12); break;
     case 0x1A: if (!lo(m, AX)) { setlo(m, AX, 0x1A); set16(m, BX, 0x0008); } break;
+    case 0x1B: {                                            // the state of the display, 64 bytes
+        uint8_t *p = at(m, m->r.seg[ES], r16(m, DI)); if (r16(m, BX)) break;
+        memset(p, 0, 64); put16(p, STATE_LIST); put16(p + 2, ROM_SEG); memcpy(p + 4, b + 0x49, 30); p[0x22] = (uint8_t)m->rows; put16(p + 0x23, (unsigned)m->tall);
+        p[0x25] = 8; put16(p + 0x27, m->mode == 0x13 ? 256 : m->mode == 4 || m->mode == 5 ? 4 : m->mode == 6 || m->mode == 0x11 ? 2 : m->mode == 7 || m->mode == 0x0F ? 0 : 16);
+        p[0x29] = in_text(m) || m->mode == 0x0D ? 8 : m->mode == 0x0E ? 4 : m->mode == 0x0F || m->mode == 0x10 ? 2 : 1;
+        p[0x2A] = m->high == 350 ? 1 : m->high == 480 ? 3 : in_text(m) ? 2 : 0; p[0x31] = 3;                                         // and 256 KB
+        setlo(m, AX, 0x1B); break; }
     case 0x4F: vesa(m); break;
     }
 }
@@ -616,7 +625,14 @@ void bios_start(Machine *m) {
         put16(m->mem + n * 4, none ? 0 : ours ? STUB(n) : STUB(0x1C)); put16(m->mem + n * 4 + 2, none ? 0 : ROM_SEG);
     }
     strcpy((char *)rom + OEM_NAME, "MIDIDOS");
-    for (int k = 0; k <= VBE_COUNT; k++) put16(rom + VBE_LIST + k * 2, k < VBE_COUNT ? (unsigned)VBE[k].n : 0xFFFF);
+    // the display card's own ROM: programs know a VGA by the three letters at its 1Eh. It does nothing (retf), and its bytes add up to 0
+    uint8_t *card = m->mem + 0xC0000, sum = 0;
+    card[0] = 0x55; card[1] = 0xAA; card[2] = 1; card[3] = 0xCB; strcpy((char *)card + 0x1E, "IBM compatible VGA, MIDIDOS");
+    for (int i = 0; i < 511; i++) sum += card[i];
+    card[511] = (uint8_t)-sum;
+    // modes 0 to 7 and 0Dh to 13h; 200, 350 and 400 lines; letters, palettes and the rest a VGA can do
+    static const uint8_t can[16] = {0xFF, 0xE0, 0x0F, 0, 0, 0, 0, 7, 2, 8, 0xFF, 0x0E, 0, 0, 0x3F, 0}; memcpy(rom + STATE_LIST, can, sizeof can);
+    if (!m->setup.no_vesa) for (int k = 0; k <= VBE_COUNT; k++) put16(rom + VBE_LIST + k * 2, k < VBE_COUNT ? (unsigned)VBE[k].n : 0xFFFF);
     static const uint8_t bank[] = { 0x50, 0xB8, 0x05, 0x4F, 0xCD, 0x10, 0x58, 0xCB };     // the window function, called far
     memcpy(rom + BANK_CALL, bank, sizeof bank);
     memcpy(rom + 0x8000, vgafont16, 4096);

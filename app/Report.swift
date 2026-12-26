@@ -40,7 +40,7 @@ final class Report {
         device=\(model)
         system=\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)
         cores=\(info.activeProcessorCount) memory_mb=\(info.physicalMemory >> 20) low_power=\(info.isLowPowerModeEnabled ? 1 : 0)
-        program=\(program) options=\(options.arguments.isEmpty ? 0 : 1) speed=\(options.speed.rawValue)
+        program=\(program) options=\(options.arguments.isEmpty ? 0 : 1) speed=\(options.speed.rawValue) vesa=\(options.noVesa ? 0 : 1)
         level=\(level.rawValue)\(measured.map { "\nbench=\($0.version) processor=\(Int($0.processor)) synth=\(Int($0.synth)) heat=\($0.heat)" } ?? "")
         midi_out=\(midi) midi_keyboards=\(keyboards)
         sound_out=\(s.currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")) rate=\(Int(s.sampleRate)) block_ms=\(String(format: "%.1f", s.ioBufferDuration * 1000)) latency_ms=\(String(format: "%.1f", s.outputLatency * 1000))

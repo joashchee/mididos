@@ -1,8 +1,9 @@
 // Runs one DOS program with no window: for tests and measuring.
 // -l gives the load after so many seconds, as the app shows it: the machine's thread, its pictures taken 60 times a second.
 // -i: MIDI that comes in after so many seconds. The keys may be written with a wait, as 1C,2.5 : half a second or what is said until the next.
+// -n: no VESA, a plain VGA.
 //   run bench FOLDER      how fast this computer is
-//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] [-m SOUNDFONT|own] [-x MIPS] [-o MIDI.txt] [-v VOICES] [-r SOUND_IN.raw] [-i "SECONDS HEX..."]... FOLDER_C PROGRAM [ARGUMENTS]
+//   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] [-m SOUNDFONT|own] [-x MIPS] [-n] [-o MIDI.txt] [-v VOICES] [-r SOUND_IN.raw] [-i "SECONDS HEX..."]... FOLDER_C PROGRAM [ARGUMENTS]
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,8 +39,9 @@ int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "bench")) { Bench b; bool ok = bench_run(argv[2], &b); printf("processor %.0f million instructions a second, synthesizer %.0f times real time\n", b.mips, b.synth); return !ok; }
     const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; const char *come[16]; int comes = 0; int envs = 4, o; double limit = 60, before = 0.5, from = 0; const char *picture = NULL, *keys = "";
     MachineSetup s = { .text = text, .midi_out = midi, .sound_in = wanted };
-    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:l:m:x:o:v:i:r:")) != -1) switch (o) {
+    while ((o = getopt(argc, argv, "t:d:w:p:e:k:s:l:m:x:o:v:i:r:n")) != -1) switch (o) {
         case 'r': { FILE *f = fopen(optarg, "rb"); if (!f) return 2; fseek(f, 0, SEEK_END); heard_n = ftell(f) / 2; rewind(f); heard = malloc((size_t)heard_n * 2 + 2); heard_n = (long)fread(heard, 2, (size_t)heard_n, f); fclose(f); break; }
+        case 'n': s.no_vesa = true; break;
         case 't': limit = atof(optarg); break; case 'd': s.drive_d = optarg; break; case 'w': sound = fopen(optarg, "wb"); break;
         case 'p': picture = optarg; break; case 'e': if (envs < 38) { env[envs++] = optarg; env[envs] = NULL; } break; case 'k': keys = optarg; break; case 'm': s.synth = true; s.bank = strcmp(optarg, "own") ? optarg : NULL; break; case 'o': midi_file = fopen(optarg, "w"); break; case 'i': if (comes < 16) come[comes++] = optarg; break; case 'v': s.voices = atoi(optarg); break; case 'x': s.mips = atof(optarg); break; case 'l': from = atof(optarg); break; case 's': before = atof(optarg); break; default: return 2; }
     if (argc - optind < 2) { fprintf(stderr, "run: a folder and a program are needed\n"); return 2; }

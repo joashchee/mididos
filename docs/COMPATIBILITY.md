@@ -78,6 +78,8 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Ephesians 6:12** 1993 | Opens | Mac | Its title, in the colours it asks for | hearing it; an iPhone or iPad; playing | needs the engine of 2026-12-26 or later: the CGA's palettes |
 | **La Cosa Nostra** demo | Opens | Mac | Its main menu | hearing it; an iPhone or iPad; playing | needs the engine of 2026-12-26 or later: it waits for the time with interrupts off |
 | **Scubaman's Quest** 1.0 | Partly | Mac | The first episode began, at 25 and at 8 MIPS | hearing it; an iPhone or iPad; playing it on | a speed limit: 25 MIPS; needs the engine of 2026-12-26 or later: it waits for the time with interrupts off; at full speed it stops while it measures the processor |
+| **Paranoid** 1.8 | Works | Mac | Its title, its demo, and a game begun: ball, bricks and score | hearing it; an iPhone or iPad; playing it on | needs the engine of 2026-12-26 or later: it copies pages by the VGA's latches |
+| **The Hidden Below** 0.92 demo | Opens | Mac | Installed itself; the game loaded and showed its first picture | hearing it; an iPhone or iPad; playing | run INSTALL.EXE first; it asks T, J or G: T is the keyboard; needs the engine of 2026-12-26 or later: its installer asks for the disk's parameters |
 
 ## Tools
 
@@ -114,6 +116,7 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Christmas Card 98** 1998 | Works | Mac | Its picture moved and its music played | hearing it; an iPhone or iPad; to its end | needs CWSDPMI.EXE beside it, as it comes; as LMUSe: cause not known |
 | **CACHECHK** 7 | Works | Mac | Its table of memory times, even in all sizes | an iPhone or iPad | needs the engine of 2026-12-26 or later: the clock jumped before; its figures say nothing about a real processor |
 | **MEMSPEED** 3.10 | Partly | Mac | All nine measurements, with times that agree | an iPhone or iPad | some of its sizes are negative: too much memory a second for its numbers |
+| **VGA Magic** 1.0 | Opens | Mac | Its title, with the colours moving | hearing it; an iPhone or iPad; its patterns and menus | needs the engine of 2026-12-26 or later: it looks for the VGA's own ROM |
 
 ## A whole archive, each program for six seconds
 

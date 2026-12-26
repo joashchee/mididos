@@ -51,7 +51,8 @@ and get their name, their sound setup and what is good to know. When an installe
 At its first start the app measures the device, two seconds, and chooses full or light sound by it; "This device" shows the result and the choice.
 `scripts/collect-bench.py` keeps what the reports say of each model in `bench/devices.tsv`.
 
-The button beside a program's name opens its options: a name of the person's own for the list (else the file's, without folder and extension), what DOS gets after the name, and how fast the processor is.
+The button beside a program's name opens its options: a name of the person's own for the list (else the file's, without folder and extension), what DOS gets after the name, how fast the processor is, and whether the
+display card is a plain VGA without VESA.
 
 The app's Privacy page shows `app/PRIVACY.txt`; what the app does with data and that text change together.
 

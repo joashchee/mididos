@@ -28,9 +28,16 @@ build/host/run -t 10 -p $T/video.ppm $T/c 'C:\VIDEO.COM' || { echo "FAIL video: 
 build/host/run -t 10 $T/c 'C:\PACKED.EXE' || { echo "FAIL packed: not 600,000 bytes free"; exit 1; }
 nasm -f bin -DPKLITE tests/programs/packed.asm -o $T/c/PACKED2.EXE; build/host/run -t 10 $T/c 'C:\PACKED2.EXE' || { echo "FAIL packed: PKLITE loaded too low"; exit 1; }
 echo "PASS video, letters and memory"
+nasm -f bin tests/programs/novesa.asm -o $T/c/NOVESA.COM
+build/host/run -t 10 -n $T/c 'C:\NOVESA.COM' || { echo "FAIL no VESA: check $?"; exit 1; }
+code=0; build/host/run -t 10 $T/c 'C:\NOVESA.COM' || code=$?; [ $code = 1 ] || { echo "FAIL no VESA: $code without -n, not 1"; exit 1; }
+echo "PASS a plain VGA without VESA, when asked for"
 nasm -f bin tests/programs/oldgames.asm -o $T/c/OLDGAMES.COM
 build/host/run -t 10 $T/c 'C:\OLDGAMES.COM' || { echo "FAIL old games: check $?"; exit 1; }
 echo "PASS padded names, the VESA list, CGA palettes and a program's own letters"
+nasm -f bin tests/programs/vgacard.asm -o $T/c/VGACARD.COM
+build/host/run -t 10 $T/c 'C:\VGACARD.COM' || { echo "FAIL VGA and disk: check $?"; exit 1; }
+echo "PASS the VGA's ROM and state, the pause after a line, a copy by the latches, a disk's parameters"
 nasm -f bin tests/programs/clock.asm -o $T/c/CLOCK.COM
 build/host/run -t 20 $T/c 'C:\CLOCK.COM' || { echo "FAIL clock: check $?"; exit 1; }
 echo "PASS a clock of ticks and count that never goes back, and no tick lost in long copies"

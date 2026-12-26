@@ -641,3 +641,23 @@
  	PD_IO(i, pu->i)
  	PD_IO(dx, lreg16(2))
  	// ---- segment registers (protected mode: set_seg), PUSHA POPA ENTER, POP to memory
+--- a/vga.c
++++ b/vga.c
+@@ -2357,7 +2357,7 @@
+ //            s->plane_updated |= mask; /* only used to detect font change */
+ //            memory_region_set_dirty(&s->vram, addr, 1);
+         }
+-    } else if (s->gr[VGA_GFX_MODE] & 0x10) {
++    } else if ((s->gr[VGA_GFX_MODE] & 0x10) && !(s->sr[VGA_SEQ_MEMORY_MODE] & VGA_SR04_SEQ_MODE)) {   /* MIDIDOS: only with the sequencer in it too */
+         /* odd/even mode (aka text mode mapping) */
+         plane = (s->gr[VGA_GFX_PLANE_READ] & 2) | (addr & 1);
+         mask = (1 << plane);
+@@ -2499,7 +2499,7 @@
+         /* chain 4 mode : simplest access */
+ //        assert(addr < s->vram_size);
+         ret = s->vga_ram[addr];
+-    } else if (s->gr[VGA_GFX_MODE] & 0x10) {
++    } else if ((s->gr[VGA_GFX_MODE] & 0x10) && !(s->sr[VGA_SEQ_MEMORY_MODE] & VGA_SR04_SEQ_MODE)) {   /* MIDIDOS: only with the sequencer in it too */
+         /* odd/even mode (aka text mode mapping) */
+         plane = (s->gr[VGA_GFX_PLANE_READ] & 2) | (addr & 1);
+         addr = ((addr & ~1) << 1) | plane;

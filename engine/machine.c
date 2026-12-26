@@ -168,10 +168,11 @@ static uint8_t in8(void *o, int p) {
     case 0x20: case 0x21: case 0xA0: case 0xA1: return (uint8_t)i8259_ioport_read(m->pic, (uint32_t)p);
     case 0x40: case 0x41: case 0x42: case 0x43: { timer_begin(m); uint8_t b = (uint8_t)i8254_ioport_read(m->pit, (uint32_t)p); still = false; return b; }
     case 0x60: return (uint8_t)read_key_port(m);
-    case 0x3DA: case 0x3BA:                                         // bit 0 also in the short pause after each line, which CGA programs wait for
+    case 0x3DA: case 0x3BA:                                         // bit 0 also in the short pause after each line, which programs wait for: a pattern of 16 with every
+                                                                    // order of on and off in it, as some want it off and on in two reads in a row
         machine_look(m);
         vga_step(m->vga);
-        return (uint8_t)(vga_ioport_read(m->vga, (uint32_t)p) | (m->reads_3da++ >> 1 & 1));
+        return (uint8_t)(vga_ioport_read(m->vga, (uint32_t)p) | (0xA6F0 >> (m->reads_3da++ & 15) & 1));
     case 0x61: return (uint8_t)pcspk_ioport_read(m->speaker);
     case 0x64: return (uint8_t)kbd_read_status(m->i8042, (uint32_t)p);
     case 0x70: case 0x71: return cmos_ioport_read(m->cmos, p);
@@ -222,12 +223,12 @@ static void out8(void *o, int p, uint8_t v) {
     else if ((p >= 0x3B4 && p <= 0x3B5) || p == 0x3BA || (p >= 0x3C0 && p <= 0x3DF)) { m->drawn_on = true; vga_ioport_write(m->vga, (uint32_t)p, v); }
 }
 static uint16_t in16(void *o, int p) {
-    if (p == 0x1CE || p == 0x1CF) return (uint16_t)vbe_read(((Machine *)o)->vga, (uint32_t)p - 0x1CE);
+    if ((p == 0x1CE || p == 0x1CF) && !((Machine *)o)->setup.no_vesa) return (uint16_t)vbe_read(((Machine *)o)->vga, (uint32_t)p - 0x1CE);
     if (is_gus(p)) return (uint16_t)gus_read16(((Machine *)o)->gus, p, micros());
     return (uint16_t)(in8(o, p) | in8(o, p + 1) << 8);
 }
 static void out16(void *o, int p, uint16_t v) {
-    if (p == 0x1CE || p == 0x1CF) { ((Machine *)o)->drawn_on = true; vbe_write(((Machine *)o)->vga, (uint32_t)p - 0x1CE, v); return; }
+    if ((p == 0x1CE || p == 0x1CF) && !((Machine *)o)->setup.no_vesa) { ((Machine *)o)->drawn_on = true; vbe_write(((Machine *)o)->vga, (uint32_t)p - 0x1CE, v); return; }
     if (is_gus(p)) { gus_write16(((Machine *)o)->gus, p, v, micros()); return; }
     out8(o, p, (uint8_t)v); out8(o, p + 1, (uint8_t)(v >> 8));
 }

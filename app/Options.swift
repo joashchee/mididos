@@ -27,13 +27,20 @@ enum Speed: String, CaseIterable, Codable {
     var mips: Double { switch self { case .full: return 0; case .fast486: return 50; case .slow486: return 25; case .pc386: return 8; case .pc286: return 2; case .xt: return 0.4 } }
 }
 struct Options: Codable, Equatable {
-    var arguments = "", speed = Speed.full
+    var arguments = "", speed = Speed.full, noVesa = false
     static func of(_ p: Program) -> Options {
         UserDefaults.standard.data(forKey: "options." + p.key).flatMap { try? JSONDecoder().decode(Options.self, from: $0) } ?? Options()
     }
     static func kept(for p: Program) -> Bool { UserDefaults.standard.object(forKey: "options." + p.key) != nil }
     func keep(for p: Program) { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: "options." + p.key) }
-    var summary: String { [arguments, speed == .full ? "" : speed.name].filter { !$0.isEmpty }.joined(separator: "  \u{00B7}  ") }
+    var summary: String { [arguments, speed == .full ? "" : speed.name, noVesa ? "No VESA" : ""].filter { !$0.isEmpty }.joined(separator: "  \u{00B7}  ") }
+}
+extension Options {
+    // options kept by an older version lack what came later: that is as if never set, and the rest stays
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(arguments: try c.decode(String.self, forKey: .arguments), speed: try c.decode(Speed.self, forKey: .speed), noVesa: try c.decodeIfPresent(Bool.self, forKey: .noVesa) ?? false)
+    }
 }
 
 struct OptionsView: View {
@@ -65,6 +72,8 @@ struct OptionsView: View {
                 } header: { Text("Options") } footer: { Text("What you would type after \(program.name) in DOS.") }
                 Section { Picker("Speed", selection: $options.speed) { ForEach(Speed.allCases, id: \.self) { Text($0.name) } } }
                     footer: { Text("Choose a slower one when a program runs too fast, or keeps the processor busy for nothing.") }
+                Section { Toggle("No VESA", isOn: $options.noVesa) }
+                    footer: { Text("Gives the program a plain VGA. Try it when an old game shows a black or wrong picture. Programs that need 640x480 in 256 colours, or more, will not run with it.") }
                 if !files.isEmpty {
                     Section("Add a file") {
                         ForEach(files, id: \.self) { f in

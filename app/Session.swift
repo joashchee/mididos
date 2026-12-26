@@ -42,7 +42,7 @@ final class Session: ObservableObject {
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
                    "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=\((midi?.keyboards ?? 0) > 0 ? 1 : 0)", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=1", "AH_SOUNDIN=\(SoundIn.allowed ? 1 : 0)"] + (level == .light ? ["AH_MIXER=0"] : [])
-        machine = make(c: p.drive, d: data.path, env: env, mips: options.speed.mips, voices: level == .light ? 32 : 0)
+        machine = make(c: p.drive, d: data.path, env: env, mips: options.speed.mips, noVesa: options.noVesa, voices: level == .light ? 32 : 0)
         guard let machine, machine_start(machine, p.path, options.arguments) else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
         }
@@ -61,14 +61,14 @@ final class Session: ObservableObject {
     }
     func stop() { gate.withLock { stopping = true } }
 
-    private func make(c: String, d: String, env: [String], mips: Double, voices: Int32) -> OpaquePointer? {
+    private func make(c: String, d: String, env: [String], mips: Double, noVesa: Bool, voices: Int32) -> OpaquePointer? {
         let strings = env.map { strdup($0) }, cc = strdup(c), dd = strdup(d)                    // kept while the app runs: a few hundred bytes a start
         let list = UnsafeMutablePointer<UnsafePointer<CChar>?>.allocate(capacity: strings.count + 1)
         for (i, s) in strings.enumerated() { list[i] = UnsafePointer(s) }
         list[strings.count] = nil
         var setup = MachineSetup()
         setup.drive_c = UnsafePointer(cc); setup.drive_d = UnsafePointer(dd); setup.env = UnsafePointer(list)
-        setup.synth = true; setup.mips = mips; setup.voices = voices
+        setup.synth = true; setup.mips = mips; setup.no_vesa = noVesa; setup.voices = voices
         let bank = Bundle.main.path(forResource: "FluidR3_GM", ofType: "sf2").flatMap { strdup($0) }; defer { free(bank) }      // the machine keeps its own copy
         setup.bank = UnsafePointer(bank)
         let calls = Calls(midi?.wire, self); self.calls = calls          // kept until the next machine is made

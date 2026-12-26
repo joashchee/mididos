@@ -620,6 +620,14 @@ static void int21(Machine *m) {
         if (!lo(m, AX)) { set16(m, CX, S_ISDIR(st.st_mode) ? 0x10 : 0x20); set16(m, AX, r16(m, CX)); } break;
     case 0x44: k = (int)lo(m, AX);
         if (k == 8 || k == 9 || k == 14) { unsigned dr = lo(m, BX) ? lo(m, BX) - 1 : (unsigned)d->drive; if (dr > 25 || !d->root[dr][0]) { fail(m, BAD_DRIVE); break; } if (k == 8) set16(m, AX, 1); else if (k == 9) set16(m, DX, 0); else setlo(m, AX, 0); break; }
+        if (k == 13) {                                      // a disk's parameters: a fixed disk of 1023 cylinders, 16 heads and 63 sectors
+            unsigned dr = lo(m, BX) ? lo(m, BX) - 1 : (unsigned)d->drive; if (dr > 25 || !d->root[dr][0]) { fail(m, BAD_DRIVE); break; }
+            if (r16(m, CX) != 0x0860) { fail(m, BAD_FUNCTION); break; }
+            uint8_t *p = at(m, m->r.seg[DS], r16(m, DX)); memset(p + 1, 0, 37);                                                     // its first byte is the program's
+            p[1] = 5; p[2] = 1; put16(p + 4, 1023);
+            put16(p + 7, 512); p[9] = 32; put16(p + 10, 1); p[12] = 2; put16(p + 13, 512); p[17] = 0xF8; put16(p + 18, 252); put16(p + 20, 63); put16(p + 22, 16); put32(p + 24, 63); put32(p + 28, 1023u * 16 * 63 - 63);
+            break;
+        }
         if (k > 7) { fail(m, BAD_FUNCTION); break; }
         if (!(fl = file(m, r16(m, BX)))) { fail(m, BAD_HANDLE); break; }
         if (k == 0) { set16(m, DX, fl->device == NUL ? 0x80C4 : fl->device == EMM ? 0xC080 : fl->device ? 0x80D3 : 0x0002); set16(m, AX, r16(m, DX)); } else if (k == 1) break;
