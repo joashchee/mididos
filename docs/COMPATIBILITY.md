@@ -76,6 +76,8 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Down by the Laituri** 1997 | Opens | Mac | Its title, at 640x480 | hearing it; an iPhone or iPad; playing | keep RTM.EXE and DPMI16BI.OVL beside it; needs the engine of 2026-12-26 or later: it reads the VESA modes from a list outside of its own memory |
 | **Chinese Chess** 1.01 | Opens | Mac | Its board, with the pieces in its own letters | hearing it; an iPhone or iPad; playing | start AUTOEXEC.BAT, not CCH.EXE: it loads the pieces first; needs the engine of 2026-12-26 or later: letters from INT 1Fh |
 | **Ephesians 6:12** 1993 | Opens | Mac | Its title, in the colours it asks for | hearing it; an iPhone or iPad; playing | needs the engine of 2026-12-26 or later: the CGA's palettes |
+| **La Cosa Nostra** demo | Opens | Mac | Its main menu | hearing it; an iPhone or iPad; playing | needs the engine of 2026-12-26 or later: it waits for the time with interrupts off |
+| **Scubaman's Quest** 1.0 | Partly | Mac | The first episode began, at 25 and at 8 MIPS | hearing it; an iPhone or iPad; playing it on | a speed limit: 25 MIPS; needs the engine of 2026-12-26 or later: it waits for the time with interrupts off; at full speed it stops while it measures the processor |
 
 ## Tools
 
