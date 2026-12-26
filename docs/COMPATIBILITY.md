@@ -72,6 +72,10 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Commander Keen 4** 1.4 shareware | Works | Mac | Installed itself; went from its title to the map, with music | hearing it; an iPhone or iPad; being played by a person | none needed |
 | **Duke Nukem 3D** 1.3D shareware | Works | Mac | Its demo ran with pictures, 16-bit effects and General MIDI music | hearing it; an iPhone or iPad; being played by a person | run SETUP.EXE first: Sound Blaster at 220, IRQ 7, DMA 1 and 5; General MIDI at 330; takes most of a fast processor |
 | **Quake** 1.06 shareware | Works | Mac | Its speed test at 320x200: 53 pictures a second on a Mac, with effects | hearing it; an iPhone or iPad; being played by a person | option: -nocdaudio; its sound often reaches full scale; music is on a CD, which is not there; needs a very fast processor |
+| **CD-Man** 1989 | Opens | Mac | Its title and moving figures | hearing it; an iPhone or iPad; playing | needs the engine of 2026-12-26 or later: its file names are padded with spaces |
+| **Down by the Laituri** 1997 | Opens | Mac | Its title, at 640x480 | hearing it; an iPhone or iPad; playing | keep RTM.EXE and DPMI16BI.OVL beside it; needs the engine of 2026-12-26 or later: it reads the VESA modes from a list outside of its own memory |
+| **Chinese Chess** 1.01 | Opens | Mac | Its board, with the pieces in its own letters | hearing it; an iPhone or iPad; playing | start AUTOEXEC.BAT, not CCH.EXE: it loads the pieces first; needs the engine of 2026-12-26 or later: letters from INT 1Fh |
+| **Ephesians 6:12** 1993 | Opens | Mac | Its title, in the colours it asks for | hearing it; an iPhone or iPad; playing | needs the engine of 2026-12-26 or later: the CGA's palettes |
 
 ## Tools
 

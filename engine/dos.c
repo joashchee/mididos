@@ -150,6 +150,7 @@ static int full(Machine *m, const char *s, int *drive, char *out, size_t size) {
         if (!strcmp(part, "..")) { while (n && out[n - 1] != '\\') n--; if (n) n--; out[n] = 0; continue; }
         if (k > 1 && part[k - 1] == '.') part[--k] = 0;
         char *dot = strchr(part, '.');                      // 8.3, as DOS cuts it
+        if (dot && dot > part) { char *q = dot; while (q > part && q[-1] == ' ') q--; if (q > part && q != dot) { memmove(q, dot, strlen(dot) + 1); dot = q; } }   // "HIGHSC  .CDM": padded, as in a control block
         if (dot) { char e[5]; snprintf(e, sizeof e, "%.4s", dot); if (dot - part > 8) dot = part + 8; strcpy(dot, e); } else part[8] = 0;
         if (n + strlen(part) + 2 > size || n + strlen(part) + 2 > 128) return NO_PATH;
         n += (size_t)snprintf(out + n, size - n, "%s%s", n ? "\\" : "", part);

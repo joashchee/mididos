@@ -79,6 +79,7 @@ static void palette(Machine *m, bool bytes, bool lines200) {
 #define FONT14 0x9800
 #define FONT8_PC 0xFA6E                    // the first 128 of 8 lines, where every PC has them: programs read them there without asking
 #define OEM_NAME 0xF900
+#define VBE_LIST 0xF910                    // the modes' numbers: in ROM, as on a card; a program may use its information block again while it reads them
 #define BANK_CALL 0xF940
 static uint8_t glyph(int c, int y, int tall) {
     const uint8_t *f = vgafont16 + (c & 255) * 16;
@@ -146,7 +147,9 @@ static int dot(Machine *m, int x, int y, int colour, bool mix) {
 static void letter(Machine *m, int cx, int cy, int c, int colour) {
     if (m->vbe_mode) return;
     int paper = m->mode == 0x13 ? 0 : 0; bool mix = m->mode != 0x13 && colour & 0x80;
-    for (int y = 0; y < m->tall; y++) { uint8_t row = glyph(c, y, m->tall);
+    // the letters are where vectors 43h and, for 128 and up in the CGA's modes, 1Fh point: a program may put its own there
+    bool high = m->mode <= 6 && c >= 128; const uint8_t *v = m->mem + (high ? 0x1F : 0x43) * 4;
+    for (int y = 0; y < m->tall; y++) { uint8_t row = *at(m, get16(v + 2), (get16(v) + (unsigned)((high ? c - 128 : c) * m->tall + y)) & 0xFFFF);
         for (int x = 0; x < 8; x++) if (row >> (7 - x) & 1) dot(m, cx * 8 + x, cy * m->tall + y, mix ? colour & 15 : colour & (m->mode == 0x13 ? 255 : 15), mix); else if (!mix) dot(m, cx * 8 + x, cy * m->tall + y, paper, false); }
 }
 static void scroll(Machine *m, int n, int attr, int x0, int y0, int x1, int y1) {       // n > 0 up, < 0 down, 0 clears
@@ -194,9 +197,7 @@ static void vesa(Machine *m) {
         bool two = !memcmp(p, "VBE2", 4);
         memset(p, 0, two ? 512 : 256); memcpy(p, "VESA", 4); put16(p + 4, 0x200);
         put16(p + 6, OEM_NAME); put16(p + 8, ROM_SEG);
-        put16(p + 14, r16(m, DI) + 34); put16(p + 16, m->r.seg[ES]); put16(p + 18, m->vram_size >> 16);
-        for (k = 0; k < VBE_COUNT; k++) put16(p + 34 + k * 2, (unsigned)VBE[k].n);
-        put16(p + 34 + k * 2, 0xFFFF);
+        put16(p + 14, VBE_LIST); put16(p + 16, ROM_SEG); put16(p + 18, m->vram_size >> 16);
         break; }
     case 0x01:
         for (k = 0; k < VBE_COUNT && VBE[k].n != (int)(r16(m, CX) & 0x1FF); k++) ;
@@ -281,7 +282,13 @@ static void video(Machine *m) {
             if (hi(m, AX) == 9) vga_mem_write(m->vga, text_at(m, cur[0], cur[1]) + i * 2 + 1, (uint8_t)lo(m, BX));
         } else for (unsigned i = 0; i < r16(m, CX) && cur[0] + i < (unsigned)m->cols; i++) letter(m, cur[0] + (int)i, cur[1], (int)lo(m, AX), (int)lo(m, BX));
         break;
-    case 0x0B: break;
+    case 0x0B: {                                            // the CGA's palette and background, as a VGA's BIOS sets them: colours 1 to 3 through the attribute registers
+        if (in_text(m) || m->mode > 6) break;
+        unsigned v[4]; for (int i = 0; i < 4; i++) { vga_ioport_read(m->vga, 0x3DA); vga(m, 0x3C0, i); v[i] = vga_ioport_read(m->vga, 0x3C1); }
+        if (hi(m, BX) == 0) { v[0] = (lo(m, BX) & 7) | (lo(m, BX) & 8) << 1; for (int i = 1; i < 4; i++) v[i] = (v[i] & 0x0F) | (lo(m, BX) & 0x10); }
+        else for (unsigned i = 1; i < 4; i++) v[i] = (v[i] & 0x10) | (i * 2 + (lo(m, BX) & 1));
+        for (int i = 0; i < 4; i++) { vga_ioport_read(m->vga, 0x3DA); vga(m, 0x3C0, i); vga(m, 0x3C0, (int)v[i]); }
+        vga(m, 0x3C0, 0x20); break; }
     case 0x0C: if (!in_text(m) && !m->vbe_mode) dot(m, (int)r16(m, CX), (int)r16(m, DX), (int)lo(m, AX) & (m->mode == 0x13 ? 255 : 127), m->mode != 0x13 && lo(m, AX) & 0x80); break;
     case 0x0D: setlo(m, AX, in_text(m) || m->vbe_mode ? 0 : (unsigned)dot(m, (int)r16(m, CX), (int)r16(m, DX), -1, false)); break;
     case 0x0E: ink = lo(m, BX) ? (int)lo(m, BX) : 7; bios_putc(m, (int)lo(m, AX)); ink = 7; break;
@@ -605,6 +612,7 @@ void bios_start(Machine *m) {
         put16(m->mem + n * 4, none ? 0 : ours ? STUB(n) : STUB(0x1C)); put16(m->mem + n * 4 + 2, none ? 0 : ROM_SEG);
     }
     strcpy((char *)rom + OEM_NAME, "MIDIDOS");
+    for (int k = 0; k <= VBE_COUNT; k++) put16(rom + VBE_LIST + k * 2, k < VBE_COUNT ? (unsigned)VBE[k].n : 0xFFFF);
     static const uint8_t bank[] = { 0x50, 0xB8, 0x05, 0x4F, 0xCD, 0x10, 0x58, 0xCB };     // the window function, called far
     memcpy(rom + BANK_CALL, bank, sizeof bank);
     memcpy(rom + 0x8000, vgafont16, 4096);
