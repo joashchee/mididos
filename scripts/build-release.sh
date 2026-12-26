@@ -49,13 +49,14 @@ lipo -create build/apple/dosbox_pure_libretro.dylib build/apple/intel/dosbox_pur
 cp host/apple/icon/mididos.icns "$APP/Contents/Resources/"
 scripts/licences.sh "$CORE_SRC" > "$APP/Contents/Resources/LICENCES.txt"
 scripts/take-shipped.sh "$APP/Contents/Resources/Shipped" >> "$APP/Contents/Resources/LICENCES.txt"
+# its own identifier: the App Store's app, another program with drives of its own, is com.scorelessmusic.mididos, and the system keeps one app's settings for each
 cat > "$APP/Contents/Info.plist" <<END
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
 	<key>CFBundleExecutable</key><string>mididos</string>
-	<key>CFBundleIdentifier</key><string>com.scorelessmusic.mididos</string>
+	<key>CFBundleIdentifier</key><string>com.scorelessmusic.mididos.direct</string>
 	<key>CFBundleName</key><string>mididos</string>
 	<key>CFBundleDisplayName</key><string>mididos</string>
 	<key>CFBundlePackageType</key><string>APPL</string>

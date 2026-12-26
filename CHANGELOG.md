@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The Mac's direct download has a bundle identifier of its own**, `com.scorelessmusic.mididos.direct`, so that it can stand beside the App Store's app.
+  A copy built before this has its settings (speed, MIDI device, chosen folder) under the old one: they are to be set again. The drives stay where they are.
 - **The Mac app has two drives of its own**, made at the first start: C: for programs and D: for what is made with them. An archive is unpacked
   into a folder on C:, with a name DOS can type. A folder chosen is still used where it is, as C:, with the same D: beside it. "Show Drives in
   Finder" opens them.

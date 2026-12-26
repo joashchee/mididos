@@ -12,7 +12,8 @@ GPL-2.0-or-later.
   licence that passes on into this repository or a build.
 - **Licences:** never turn on `C_DBP_SUPPORT_MIDI_ADLIB` (it would make the build GPL-3.0-or-later). A new or updated piece of
   the core gets its licence checked and recorded.
-- **Publisher Scoreless Music** (MIDI DOS is a Scoreless Music release), bundle identifier `com.scorelessmusic.mididos` on macOS and iOS/iPadOS. All Apple signing and notarization is by Scoreless Music,
+- **Publisher Scoreless Music** (MIDI DOS is a Scoreless Music release), bundle identifier `com.scorelessmusic.mididos.direct` for the Mac's
+  direct download and `com.scorelessmusic.mididos` for the App Store's app on iPhone, iPad and Mac (the maintainer, 2026-12-26), which are two programs. All Apple signing and notarization is by Scoreless Music,
   on the maintainer's Mac, never on CI. "Build the macOS app" means the `.app` only.
 - **Audio fidelity is a prime priority** (the maintainer, 2026-12-16): sound and MIDI play clean on every platform and every output
   (speaker, headphones, USB) before anything else is tuned; a click, crackle, stutter or dropout is a bug, to be traced to its cause
