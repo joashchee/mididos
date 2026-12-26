@@ -17,7 +17,7 @@ struct given {
 	int gus, speaker, lpt;
 };
 
-#define N_KEYS 16      /* room for every key HOST.md names (11 now) */
+#define N_KEYS 16      /* room for every key HOST.md names (12 now) */
 struct report { char key[N_KEYS][12], value[N_KEYS][64]; int n; };
 
 static char *trim(char *s)
@@ -135,6 +135,7 @@ static void decide(const struct mm_machine *m, const struct given *g, int midi, 
 	say_key(r, "input", "%s", input);
 	say_key(r, "lfn", "%s", "1");
 	say_key(r, "midiin", "%s", midi && m->midi_in ? "1" : "0");
+	say_key(r, "soundin", "%s", "0");      /* the core's Sound Blaster gives silence to a program that records */
 	unsigned cols, rows;
 	mm_cells(m, &cols, &rows);
 	snprintf(number, sizeof number, "%ux%u", cols, rows);

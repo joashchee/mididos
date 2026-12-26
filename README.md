@@ -158,6 +158,7 @@ version) and:
 | `AH_INPUT` | `pad,touch,mouse,keyboard` | `pad,mouse,keyboard` |
 | `AH_LFN` | `1`: long file name calls work | `1` |
 | `AH_MIDIIN` | `1` when a MIDI device that plays was there at the start: what it plays reaches the MPU-401 (330h, UART mode, IRQ 9); else `0` | `0` |
+| `AH_SOUNDIN` | `0`: a program that records from the Sound Blaster gets silence | `0` |
 | `AH_MIXER` | `0` when there is nothing to spare for mixing sound in software (an R36S at up to 8000 cycles), else `auto` | `0` |
 | `AH_CELLS` | the cell screen (below): `64x24` on an R36S, else `80x30` | `64x24` |
 | `AH_RATE` | `auto`; left out when `AH_MIXER` is `0` | |

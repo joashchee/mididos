@@ -26,7 +26,7 @@ chk "something that is not a .conf is refused" "[ $rc = 2 ] && grep -q usage '$T
 conf c 'set> ENV.TXT' > "$T/env.conf"
 rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_HOST_REPORT=/t/ANSIHOST.TXT mididos-build \
   sh -c "SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/env.conf" > "$T/log" 2>&1 || rc=$?
-chk "a DOS program is told what it runs on" "[ $rc = 0 ] && grep -q '^ANSIHOST=1' '$T/c/ENV.TXT' && grep -q '^AH_HOST=mididos $(cat "$REPO/VERSION")' '$T/c/ENV.TXT' && grep -q '^AH_CYCLES=8000' '$T/c/ENV.TXT' && grep -q '^AH_SOUND=gus,sb16,opl,speaker,lpt' '$T/c/ENV.TXT' && grep -q '^AH_LFN=1' '$T/c/ENV.TXT'"
+chk "a DOS program is told what it runs on" "[ $rc = 0 ] && grep -q '^ANSIHOST=1' '$T/c/ENV.TXT' && grep -q '^AH_HOST=mididos $(cat "$REPO/VERSION")' '$T/c/ENV.TXT' && grep -q '^AH_CYCLES=8000' '$T/c/ENV.TXT' && grep -q '^AH_SOUND=gus,sb16,opl,speaker,lpt' '$T/c/ENV.TXT' && grep -q '^AH_LFN=1' '$T/c/ENV.TXT' && grep -q '^AH_SOUNDIN=0' '$T/c/ENV.TXT'"
 chk "and the same is in ANSIHOST.TXT" "grep -qx 'ansihost=1' '$T/ANSIHOST.TXT' && grep -qx 'cycles=8000' '$T/ANSIHOST.TXT'"
 
 # MIDI: a DOS program writes a note to the MPU-401 and the host sends it on (to a file here, in place of a USB device)
