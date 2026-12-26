@@ -62,7 +62,7 @@ struct Machine {
     bool wait;                         // ask again after the next hardware interrupt
     // video
     bool drawn_on; uint64_t blink;     // the picture is no longer what machine_picture gave
-    int mode, cols, rows, tall, wide, high; int vbe_mode, mouse_h;     // mouse_h: the picture's height in a VESA mode
+    int mode, cols, rows, tall, wide, high; int vbe_mode, vbe_w, mouse_h;     // vbe_w, mouse_h: the picture's size in a VESA mode
     // mouse (INT 33h)
     struct { int x, y, buttons, minx, maxx, miny, maxy, shown; int mx, my, mask, pending; unsigned handler, handler_seg;
              struct { int n, x, y; } press[3], release[3]; } mouse;

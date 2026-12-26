@@ -505,3 +505,24 @@
  		PD_PTR(s, SEG_SS, _sp, size, wr, pd_slow); \
  	} while (0)
  
+--- a/i386.c
++++ b/i386.c
+@@ -589,12 +589,18 @@
+ 	uword j = lpgno & 1023;
+ 
+ 	u8 *mem = (u8 *) cpu->phys_mem;
++	/* MIDIDOS: a page directory or table outside of memory is not there,
++	   instead of being read past the end of the host's memory */
++	if (base_addr > cpu->phys_mem_last - 4095)
++		return false;
+ 	uword pde = pload32(cpu, base_addr + i * 4);
+ 	if (!(pde & 1))
+ 		return false;
+ 	mem[base_addr + i * 4] |= 1 << 5; // accessed
+ 
+ 	uword base_addr2 = pde & ~0xfff;
++	if (base_addr2 > cpu->phys_mem_last - 4095)
++		return false;
+ 	uword pte = pload32(cpu, base_addr2 + j * 4);
+ 	if (!(pte & 1))
+ 		return false;

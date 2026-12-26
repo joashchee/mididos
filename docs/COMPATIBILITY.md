@@ -18,7 +18,10 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **GetIt!** 3.0 | Works | Mac | Sent and received a dump of 468 bytes, the same byte for byte, by the MPU-401's intelligent mode | a real synthesizer; its recorder | options: r to receive, t FILE to send |
 | **Cakewalk for DOS** 5.00 | Works | Mac | Played its demo (MIDI start, clock and 189 notes in 24 s); recorded three notes from MIDI in as a new track | hearing it; an iPhone or iPad; its installer; saving | none: its MPU-401 driver as shipped; commercial: bring your own |
 | **Midget II** 2.03 | Works | Mac | Installed itself; its first screen played music by the MPU-401; its main screen | hearing it; an iPhone or iPad; opening, writing and saving a song | choose GM and port 330 in its settings; it never rests |
-| **LMUSe** 0.7b | Fails | Mac | Its screen of 640x480 came up as stripes | anything more | cause not known |
+| **LMUSe** 0.7b | Opens | Mac | Its first window, at 640x480, with the mouse pointer | hearing it; an iPhone or iPad; making and playing music | none needed |
+| **BASS** 2.5 | Works | Mac | Played St. Louis Blues by the MPU-401: bass, piano and drums (426 messages in 10 s) | hearing it; an iPhone or iPad; writing a MIDI file | the song as an option; for General MIDI, the drums on channel 10 and programs 33 and 4 in BASS.RC; keeps the processor full |
+| **MIDI BigBand** 1.0 demo | Opens | Mac | Its setup found the MPU-401 and set the instruments; its main screen | hearing it; an iPhone or iPad; a MIDI keyboard; playing a rhythm | run SETUP.EXE first: colour, MPU-401, 330h; speed: a limit, as it never rests |
+| **Karaoke** 2.50 | Opens | Mac | Its main menu | hearing it; an iPhone or iPad; its mouse; playing | none needed |
 
 ## Trackers and other music programs
 
@@ -38,6 +41,13 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **PLAYMUS** 1.0 | Works | Mac | Played the song it holds by the FM chip | hearing it; an iPhone or iPad | none needed |
 | **Analogic** 1.1 | Fails | Mac | Read its presets, then stopped with ERROR while it set up the Sound Blaster | the UltraSound | cause not known |
 | **ProMod** 1.1 | Works | Mac | Played a small MOD made for the test, in stereo, with its screen: title, instruments, tracks and volumes | hearing it; an iPhone or iPad; albums; its volume keys | the song's name as an option; /E for English; without a song it only says that it cannot read the file; it never rests, so a slower speed saves battery |
+| **GMOD** 1.3 | Works | Mac | Played its song by the Sound Blaster 16, with its screen moving | hearing it; an iPhone or iPad; its converter; the UltraSound | run CONFIG.EXE first: Sound Blaster 16, and save; its sound touches full scale now and then |
+| **X-Tracker** demo, 1994 | Works | Mac | Loaded its song and played it, with the pattern moving | hearing it; an iPhone or iPad; editing; other sound cards | the song as an option; keeps the processor full |
+| **MP3 JukeBox** beta, 22 July 2000 | Works | Mac | Played an MP3 of 128 kbit/s in stereo by the Sound Blaster 16, in time | hearing it; an iPhone or iPad; modules; its samples; its turntable keys | keeps the processor full while it plays |
+| **Orgue** 1.1 | Works | Mac | Notes played on the keyboard sounded | hearing it; an iPhone or iPad; sustain | none needed |
+| **Silicium** 3.57 | Opens | Mac | Its list of files | hearing it; an iPhone or iPad; playing | needs VESA 800x600 to start |
+| **X-MOD** 3.1 | Works | Mac | X-MOD and X-MODPRO played their song, with a fractal, a picture and the instruments | hearing it; an iPhone or iPad | options: SONG.MOD 22000 3 /10I7MS100E PICTURE; X-MODPRO shows its picture only when started from its own menu |
+| **GMS** 1.1 | Opens | Mac | Its tracker screen, behind a reminder to register | hearing it; an iPhone or iPad; playing | needs CWSDPMI.EXE beside it |
 
 ## Games
 
@@ -72,6 +82,18 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **PKPAK** 3.61 | Works | Mac | Made ARC archives; each came back byte for byte | PKUNPAK; an iPhone or iPad | none needed |
 | **ZOO** 2.10 | Works | Mac | Made archives by both methods, with a folder; each came back byte for byte | unpacking; an iPhone or iPad | none needed |
 | **DOSmusic** 0.10.0 | Works | iPhone 15 | Ran and worked for a person on the iPhone. On a Mac, its own test: the tune by FM, Sound Blaster, UltraSound, PC speaker and MIDI out, in tune and in time; notes from a MIDI keyboard; a sound recorded, kept on D: and played in tune | which cards, recording and a MIDI keyboard on the iPhone was not said; an iPad | comes with the app |
+| **KrisCards** 3.52 | Works | Mac | Its menus, and a carol by the speaker | hearing it; an iPhone or iPad; making a card; printing | speed: a limit, for example 386; at full speed a carol ends it with a division by zero |
+| **Blaster Master** 6.2 | Works | Mac | Recorded a tone of 440 Hz into a VOC file: 440 Hz in the file | hearing it; an iPhone or iPad; its effects; at full speed the recording was not reached | speed: Fast 486 |
+| **Perfect Pitch** 1.0 | Works | Mac | A tone of 440 Hz was shown as A | hearing it; an iPhone or iPad; scales; other notes | speed: 486 or slower; at full speed it stops with "Dma operation timeout" |
+| **FFT-Scope** 1994 | Works | Mac | FFTSCOPE showed a tone of 440 Hz as a peak, FT-SCOPE as a clean wave | hearing it; an iPhone or iPad; its other effects; STEREO and MIXER | type 11000 as the sample rate |
+| **Scope** 3.2 | Works | Mac | Its shapes turned while it listened | hearing it; an iPhone or iPad; whether they follow music | none needed |
+| **DTMF decoder** 386 demo | Works | Mac | Decoded dialled tones: 5, 5, 5, 1, 2, all right | hearing it; an iPhone or iPad; the 486 and 387 versions | option: 4000; the demo stops after five tones |
+| **Music Equalizer** FunPack 1 | Works | Mac | Showed a tone of 440 Hz as one peak | hearing it; an iPhone or iPad; changing the sample rate | type 15000 as the sample rate |
+| **Unreal (Future Crew)** 1992 | Works | Mac | Ran for 20 s with the Sound Blaster: pictures and music | hearing it; an iPhone or iPad; to its end | choose SoundBlaster in its first screen; needs 600000 bytes free |
+| **FREQ** 5.1 | Works | Mac | Showed a tone of 440 Hz as a peak, with its scales and numbers | hearing it; an iPhone or iPad; its settings | none needed |
+| **SPECGRAM** 2 (specgrm2) | Works | Mac | Drew the spectrogram of a tone of 440 Hz at 800x600 | hearing it; an iPhone or iPad; its settings | none needed |
+| **Daqarta** 1.15 | Works | Mac | Its main screen, drawing the 500 Hz wave it makes itself | hearing it; an iPhone or iPad; the microphone | checks the date of its help file: unpack it so that files keep their dates, as the app does |
+| **Christmas Card 98** 1998 | Works | Mac | Its picture moved and its music played | hearing it; an iPhone or iPad; to its end | needs CWSDPMI.EXE beside it, as it comes; as LMUSe: cause not known |
 
 ## A whole archive, each program for six seconds
 

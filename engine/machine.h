@@ -23,7 +23,7 @@ typedef struct {
     void *user;
 } MachineSetup;
 
-enum { MACHINE_W = 720, MACHINE_H = 480, MACHINE_RATE = 44100 };
+enum { MACHINE_W = 800, MACHINE_H = 600, MACHINE_RATE = 44100 };
 
 // since the start, for a report
 typedef struct { long long instructions, halted_us, waited_us; long waits, interrupts, traps, paced; } MachineCounts;

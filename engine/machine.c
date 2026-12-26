@@ -353,7 +353,7 @@ const uint32_t *machine_picture(Machine *m, int *w, int *h) {
     m->drawn_on = false; m->blink = micros();
     vga_refresh(m->vga, drawn, NULL, 1);
     bool text = !m->vbe_mode && (m->mode <= 3 || m->mode == 7);
-    *w = text && m->cols == 80 ? MACHINE_W : 640;                    // drawn in the middle; 200 lines are drawn twice
+    *w = m->vbe_mode ? m->vbe_w : text && m->cols == 80 ? 720 : 640;                    // drawn in the middle; 200 lines are drawn twice
     *h = m->vbe_mode ? m->mouse_h : text ? 400 : m->high == 200 ? 400 : m->high;
     return m->picture + (MACHINE_H - *h) / 2 * MACHINE_W + (MACHINE_W - *w) / 2;
 }

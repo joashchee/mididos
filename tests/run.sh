@@ -22,6 +22,12 @@ nasm -f bin tests/programs/basics.asm -o $T/c/BASICS.COM
 build/host/run -t 20 -d $T/d -p $T/basics.ppm $T/c 'C:\BASICS.COM' || { echo "FAIL basics: check $?"; exit 1; }
 [ "$(cat $T/d/TEST.TXT)" = hello ] || { echo "FAIL the file on D:"; exit 1; }
 echo "PASS basics"
+nasm -f bin tests/programs/video.asm -o $T/c/VIDEO.COM; nasm -f bin tests/programs/packed.asm -o $T/c/PACKED.EXE
+build/host/run -t 10 -p $T/video.ppm $T/c 'C:\VIDEO.COM' || { echo "FAIL video: check $?"; exit 1; }
+[ "$(head -c 15 $T/video.ppm | tr '\n' ' ')" = "P6 800 600 255 " ] && [ "$(tail -c +2416 $T/video.ppm | head -c 2400 | tr -d '\377' | wc -c | tr -d ' ')" = 0 ] || { echo "FAIL video: the picture"; exit 1; }
+build/host/run -t 10 $T/c 'C:\PACKED.EXE' || { echo "FAIL packed: not 600,000 bytes free"; exit 1; }
+nasm -f bin -DPKLITE tests/programs/packed.asm -o $T/c/PACKED2.EXE; build/host/run -t 10 $T/c 'C:\PACKED2.EXE' || { echo "FAIL packed: PKLITE loaded too low"; exit 1; }
+echo "PASS video, letters and memory"
 nasm -f bin tests/programs/keys.asm -o $T/c/KEYS.COM
 build/host/run -t 10 -s 0.5 -k "1E 30 1C" $T/c 'C:\KEYS.COM' || { echo "FAIL keys"; exit 1; }
 echo "PASS keys"
@@ -54,6 +60,8 @@ build/host/run -t 10 $T/c 'C:\EMS.COM' || { echo "FAIL expanded memory: check $?
 echo "PASS expanded memory"
 nasm -f bin tests/programs/crash.asm -o $T/c/CRASH.COM; code=0
 build/host/run -t 10 $T/c 'C:\CRASH.COM' || code=$?; [ $code = 255 ] || { echo "FAIL crash: $code, not 255"; exit 1; }
+nasm -f bin tests/programs/paging.asm -o $T/c/PAGING.COM
+for a in "" t; do code=0; build/host/run -t 10 $T/c 'C:\PAGING.COM' $a || code=$?; [ $code = 255 ] || { echo "FAIL paging $a: $code, not 255"; exit 1; }; done
 echo "PASS a fault ends the machine and not the app"
 mkdir -p $T/fcb/FOLDER; for i in 1 2 3 4 5; do echo $i > $T/fcb/N$i.TMP; done; nasm -f bin tests/programs/fcb.asm -o $T/fcb/FCB.COM
 build/host/run -t 10 -d $T/d $T/fcb 'C:\FCB.COM' 'one.txt d:*.dat' || { echo "FAIL control blocks: check $?"; exit 1; }

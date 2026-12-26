@@ -12,7 +12,8 @@
 #include <unistd.h>
 
 #define FIRST_MCB 0x0100
-#define LOW_END 0x0FF0              // below it nothing is given out: some packed programs unpack wrongly in the first 64 KB (DOS had LOADFIX for them)
+#define LOW_END 0x0800              // where programs' memory begins, about as with DOS 5 in high memory: some want 600,000 bytes
+#define USUAL 0x0FF0                // but only what asks_exactly() finds is loaded there: many packed programs (EXEPACK, PKLITE) unpack wrongly in the first 64 KB (DOS had LOADFIX for them)
 #define TOP_SEG 0x9FC0
 #define FILES 64
 #define SEARCHES 32
@@ -337,6 +338,16 @@ static void make_psp(Machine *m, unsigned seg, unsigned parent, unsigned env, un
         for (int i = 0; i < 20; i++) if (t[i] < FILES && m->dos->file[t[i]].used) { p[0x18 + i] = t[i]; m->dos->file[t[i]].used++; }
     } else { p[0x18] = p[0x1C] = 0; p[0x19] = p[0x1A] = p[0x1B] = 1; m->dos->file[0].used += 2; m->dos->file[1].used += 3; }
 }
+// A program whose header asks for an exact amount of memory, not for all there is, asks for the rest itself and may count it: it gets what lies low
+// too, as with DOS 5. Not when it is packed by PKLITE or EXEPACK.
+static bool asks_exactly(int fd, const uint8_t *head, uint32_t start, uint32_t size) {
+    uint8_t b[800]; uint32_t tail = size < 600 ? size : 600;
+    if (get16(head + 10) != get16(head + 12) || get16(head + 12) == 0xFFFF) return false;
+    ssize_t n = pread(fd, b, 128, 28), k = pread(fd, b + 128, tail, (off_t)(start + size - tail));
+    if (n != 128 || k != (ssize_t)tail) return false;
+    for (uint32_t i = 0; i + 6 <= 128 + tail; i++) if (!memcmp(b + i, "PKLITE", 6) || !memcmp(b + i, "PKlite", 6) || !memcmp(b + i, "Packed", 6)) return false;
+    return true;
+}
 // loads and enters a program (kind 0), only loads it (1), or an overlay (3)
 static void fcb_words(Machine *m, uint8_t *psp, const char *s);
 static int load(Machine *m, const char *name, int kind, uint8_t *block, const char *const *env, const uint8_t *tail) {
@@ -365,12 +376,20 @@ static int load(Machine *m, const char *name, int kind, uint8_t *block, const ch
         full(m, name, &drive, path + 3, sizeof path - 3); path[0] = (char)('A' + drive); path[1] = ':'; path[2] = '\\';
         unsigned from = block ? get16(block) : 0;
         if (block && !from) from = get16(at(m, (unsigned)d->psp, 0x2C));
-        if (!(envseg = make_env(m, env, from, path))) { if (fd >= 0) close(fd); return NO_MEMORY; }
+        // the memory below USUAL is the program's too, but kept in a block of its own until it ends
+        bool low = ours || (exe && asks_exactly(fd, head, start, size));
+        unsigned below = 0; join(m);
+        for (unsigned s = FIRST_MCB; !low && s < USUAL && chain_ok(mcb(m, s)); s += get16(mcb(m, s) + 3) + 1u) {
+            uint8_t *b = mcb(m, s); if (!get16(b + 1) && s + get16(b + 3) > USUAL) { cut(m, s, USUAL - s - 1); put16(b + 1, 8); below = s; }
+            if (b[0] == 'Z') break;
+        }
+        if (!(envseg = make_env(m, env, from, path))) { if (below) put16(mcb(m, below) + 1, 0); if (fd >= 0) close(fd); return NO_MEMORY; }
         unsigned need = 16 + (size + 15) / 16 + (exe ? get16(head + 10) : 16), want = ours ? 0x100 : exe ? 16 + (size + 15) / 16 + get16(head + 12) : 0xFFFF;
         take(m, 0xFFFF, 8, &most);
-        if (most < need) { put16(mcb(m, envseg - 1) + 1, 0); if (fd >= 0) close(fd); return NO_MEMORY; }
+        if (most < need) { put16(mcb(m, envseg - 1) + 1, 0); if (below) put16(mcb(m, below) + 1, 0); if (fd >= 0) close(fd); return NO_MEMORY; }
         if (want > most || want < need) want = most;
         psp = take(m, want, 8, &most); image = base = psp + 16;
+        if (below) put16(mcb(m, below) + 1, psp);
         put16(mcb(m, psp - 1) + 1, psp); put16(mcb(m, envseg - 1) + 1, psp);
         const char *b = strrchr(path, '\\') + 1; for (int i = 0; i < 8; i++) mcb(m, psp - 1)[8 + i] = (uint8_t)(*b && *b != '.' ? *b++ : 0);
         make_psp(m, psp, (unsigned)d->psp, envseg, psp + want);

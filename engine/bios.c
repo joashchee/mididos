@@ -77,6 +77,9 @@ static void palette(Machine *m, bool bytes, bool lines200) {
 }
 #define FONT8 0x9000                       // in the ROM segment, made at the start from the 16 lines
 #define FONT14 0x9800
+#define FONT8_PC 0xFA6E                    // the first 128 of 8 lines, where every PC has them: programs read them there without asking
+#define OEM_NAME 0xF900
+#define BANK_CALL 0xF940
 static uint8_t glyph(int c, int y, int tall) {
     const uint8_t *f = vgafont16 + (c & 255) * 16;
     return tall == 8 ? f[y * 2] | f[y * 2 + 1] : tall == 14 ? f[y + 1] : f[y];
@@ -179,7 +182,8 @@ void bios_putc(Machine *m, int c) {
 }
 
 static const struct { int n, w, h, bpp; } VBE[] = {
-    {0x100, 640, 400, 8}, {0x101, 640, 480, 8}, {0x110, 640, 480, 15}, {0x111, 640, 480, 16}, {0x112, 640, 480, 24} };
+    {0x100, 640, 400, 8}, {0x101, 640, 480, 8}, {0x103, 800, 600, 8},
+    {0x110, 640, 480, 15}, {0x111, 640, 480, 16}, {0x112, 640, 480, 24}, {0x113, 800, 600, 15}, {0x114, 800, 600, 16}, {0x115, 800, 600, 24} };
 static const int VBE_COUNT = sizeof VBE / sizeof *VBE;
 static void vesa(Machine *m) {
     uint8_t *p = at(m, m->r.seg[ES], r16(m, DI));
@@ -189,7 +193,7 @@ static void vesa(Machine *m) {
     case 0x00: {
         bool two = !memcmp(p, "VBE2", 4);
         memset(p, 0, two ? 512 : 256); memcpy(p, "VESA", 4); put16(p + 4, 0x200);
-        put16(p + 6, 0xFE00); put16(p + 8, ROM_SEG);
+        put16(p + 6, OEM_NAME); put16(p + 8, ROM_SEG);
         put16(p + 14, r16(m, DI) + 34); put16(p + 16, m->r.seg[ES]); put16(p + 18, m->vram_size >> 16);
         for (k = 0; k < VBE_COUNT; k++) put16(p + 34 + k * 2, (unsigned)VBE[k].n);
         put16(p + 34 + k * 2, 0xFFFF);
@@ -199,11 +203,11 @@ static void vesa(Machine *m) {
         if (k == VBE_COUNT) { ok = 0x014F; break; }
         memset(p, 0, 256);
         put16(p, 0x9B); p[2] = 7; put16(p + 4, 64); put16(p + 6, 64); put16(p + 8, 0xA000);
-        put16(p + 12, 0xFE40); put16(p + 14, ROM_SEG);
+        put16(p + 12, BANK_CALL); put16(p + 14, ROM_SEG);
         put16(p + 16, (unsigned)(VBE[k].w * ((VBE[k].bpp + 7) / 8))); put16(p + 18, (unsigned)VBE[k].w); put16(p + 20, (unsigned)VBE[k].h);
         p[22] = 8; p[23] = 16; p[24] = 1; p[25] = (uint8_t)VBE[k].bpp; p[26] = 1; p[27] = VBE[k].bpp == 8 ? 4 : 6; p[30] = 1;
         p[29] = (uint8_t)(m->vram_size / (uint32_t)(VBE[k].w * VBE[k].h * ((VBE[k].bpp + 7) / 8)) - 1);
-        if (VBE[k].bpp > 8) { static const uint8_t c[3][8] = {{5,10,5,5,5,0,1,15},{5,11,6,5,5,0,0,0},{8,16,8,8,8,0,0,0}}; memcpy(p + 31, c[k - 2], 8); }
+        if (VBE[k].bpp > 8) { static const uint8_t c[3][8] = {{5,10,5,5,5,0,1,15},{5,11,6,5,5,0,0,0},{8,16,8,8,8,0,0,0}}; memcpy(p + 31, c[VBE[k].bpp == 15 ? 0 : VBE[k].bpp == 16 ? 1 : 2], 8); }
         put32(p + 40, LFB);
         break;
     case 0x02: {
@@ -214,12 +218,37 @@ static void vesa(Machine *m) {
         set_mode(m, 0x13);
         vbe(m, 4, 0); vbe(m, 1, VBE[k].w); vbe(m, 2, VBE[k].h); vbe(m, 3, VBE[k].bpp);
         vbe(m, 4, 1 | (want & 0x4000 ? 0x40 : 0) | (want & 0x8000 ? 0x80 : 0));
-        m->vbe_mode = want & 0xC1FF; m->mouse.maxx = VBE[k].w - 1; m->mouse.maxy = VBE[k].h - 1; m->mouse_h = VBE[k].h;
+        m->vbe_mode = want & 0xC1FF; m->mouse.maxx = VBE[k].w - 1; m->mouse.maxy = VBE[k].h - 1; m->vbe_w = VBE[k].w; m->mouse_h = VBE[k].h;
         break; }
     case 0x03: set16(m, BX, (unsigned)(m->vbe_mode ? m->vbe_mode : m->mode)); break;
+    case 0x04: {                                            // the state kept and put back: the mode, the BIOS's notes, the colours, the window and the start
+        uint8_t *s = at(m, m->r.seg[ES], r16(m, BX)); static const int part[] = {5, 8, 9, 6};
+        if (lo(m, DX) == 0) set16(m, BX, 14);               // in 64 bytes: 16 + 64 + 768 are used
+        else if (lo(m, DX) == 1) {
+            memcpy(s, "MDvs", 4); put16(s + 4, (unsigned)m->mode); put16(s + 6, (unsigned)m->vbe_mode); memcpy(s + 16, m->mem + 0x449, 64);
+            for (int i = 0; i < 4; i++) { vbe_write(m->vga, 0, (uint32_t)part[i]); put16(s + 8 + i * 2, vbe_read(m->vga, 1)); }
+            vga(m, 0x3C7, 0); for (int i = 0; i < 768; i++) s[80 + i] = (uint8_t)vga_ioport_read(m->vga, 0x3C9);
+        } else if (lo(m, DX) == 2 && !memcmp(s, "MDvs", 4)) {
+            unsigned v = get16(s + 6), bx = r16(m, BX);
+            if (v) { set16(m, AX, 0x4F02); set16(m, BX, v | 0x8000); vesa(m); set16(m, BX, bx); m->vbe_mode = (int)v; vbe(m, 6, get16(s + 14)); for (int i = 0; i < 3; i++) vbe(m, part[i], get16(s + 8 + i * 2)); }
+            else set_mode(m, (int)get16(s + 4) | 0x80);
+            memcpy(m->mem + 0x449, s + 16, 64); if (in_text(m)) cursor(m);
+            for (int i = 0; i < 256; i++) dac(m, i, s[80 + i * 3], s[81 + i * 3], s[82 + i * 3]);
+        } else ok = 0x014F;
+        break; }
     case 0x05:
         if (hi(m, BX) & 1) { vbe_write(m->vga, 0, 5); set16(m, DX, vbe_read(m->vga, 1)); } else vbe(m, 5, (int)r16(m, DX));
         break;
+    case 0x06: {                                            // how long a line is in memory: longer than what is seen of it
+        for (k = 0; k < VBE_COUNT && VBE[k].n != (m->vbe_mode & 0x1FF); k++) ;
+        if (!m->vbe_mode || k == VBE_COUNT || lo(m, BX) > 3) { ok = 0x014F; break; }
+        unsigned dot = (unsigned)(VBE[k].bpp + 7) / 8, most = m->vram_size / (unsigned)VBE[k].h / dot & ~7u, want = r16(m, CX);
+        if (most > 4096) most = 4096;
+        if (lo(m, BX) == 2) want = (want + dot - 1) / dot;
+        if (lo(m, BX) == 0 || lo(m, BX) == 2) { want = (want + 7) & ~7u; if (want > most) { ok = 0x024F; break; } if (want < (unsigned)VBE[k].w) want = (unsigned)VBE[k].w; vbe(m, 6, (int)want); }
+        vbe_write(m->vga, 0, 6); want = lo(m, BX) == 3 ? most : vbe_read(m->vga, 1);
+        set16(m, BX, want * dot); set16(m, CX, want); set16(m, DX, m->vram_size / (want * dot));
+        break; }
     case 0x07:
         if (lo(m, BX) & 1) { vbe_write(m->vga, 0, 8); set16(m, CX, vbe_read(m->vga, 1)); vbe_write(m->vga, 0, 9); set16(m, DX, vbe_read(m->vga, 1)); }
         else { vbe(m, 8, (int)r16(m, CX)); vbe(m, 9, (int)r16(m, DX)); }
@@ -555,11 +584,12 @@ void bios_start(Machine *m) {
         bool ours = s[0] != 0xCF, none = (n >= 0x60 && n < 0x68) || n >= 0x78;
         put16(m->mem + n * 4, none ? 0 : ours ? STUB(n) : STUB(0x1C)); put16(m->mem + n * 4 + 2, none ? 0 : ROM_SEG);
     }
-    strcpy((char *)rom + 0xFE00, "MIDIDOS");
+    strcpy((char *)rom + OEM_NAME, "MIDIDOS");
     static const uint8_t bank[] = { 0x50, 0xB8, 0x05, 0x4F, 0xCD, 0x10, 0x58, 0xCB };     // the window function, called far
-    memcpy(rom + 0xFE40, bank, sizeof bank);
+    memcpy(rom + BANK_CALL, bank, sizeof bank);
     memcpy(rom + 0x8000, vgafont16, 4096);
     for (int c = 0; c < 256; c++) { for (int y = 0; y < 8; y++) rom[FONT8 + c * 8 + y] = glyph(c, y, 8); for (int y = 0; y < 14; y++) rom[FONT14 + c * 14 + y] = glyph(c, y, 14); }
+    memcpy(rom + FONT8_PC, rom + FONT8, 1024);
     put16(m->mem + 0x1F * 4, FONT8 + 1024); put16(m->mem + 0x1F * 4 + 2, ROM_SEG);
     memcpy(rom + 0xFFF5, "12/25/26", 8); rom[0xFFFE] = 0xFC;
     uint8_t *b = m->mem + 0x400;

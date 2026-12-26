@@ -25,7 +25,8 @@ static void *audio(void *p) {                               // in real time, as 
     int16_t b[1024]; double at = now();
     while (running) {
         machine_audio(p, b, 512); if (sound) fwrite(b, 1, sizeof b, sound);
-        static long given; double e = ear;
+        static long given; static double was; double e = ear;
+        if (e != was) { was = e; given = 0; }                 // asked again: from its beginning
         if (heard && e && now() > e) for (long due = (long)((now() - e) * 48000); given < due && given < heard_n;) { long n = heard_n - given < 480 ? heard_n - given : 480; machine_sound_in(p, heard + given, (int)n, 48000); given += n; }
         at += 512.0 / MACHINE_RATE; double d = at - now();
         if (d > 0) usleep((useconds_t)(d * 1e6));

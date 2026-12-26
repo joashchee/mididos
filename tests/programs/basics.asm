@@ -8,7 +8,7 @@ org 100h
  int 21h
 %%ok:
 %endmacro
-; loaded above the first 64 KB, where some packed programs unpack wrongly; and free interrupts look free, for DOS extenders
+; loaded above the first 64 KB, where some packed programs unpack wrongly (LZEXE's: packed.asm); and free interrupts look free, for DOS extenders
  mov ax,cs
  cmp ax,0ff0h
  jb bad14
