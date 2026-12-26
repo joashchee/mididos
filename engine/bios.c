@@ -383,6 +383,12 @@ static void key_irq(Machine *m) {                           // IRQ 1: set 1 scan
     if (s == 0xE0 || s == 0xE1) { b[0x96] |= 2; return; }
     bool grey = b[0x96] & 2; b[0x96] &= (uint8_t)~2;
     int bit = k == 0x36 && !grey ? 1 : k == 0x2A && !grey ? 2 : k == 0x1D ? 4 : k == 0x38 ? 8 : 0;
+    if (bit > 2) {                                          // Ctrl and Alt: which of the two is kept as well, the left ones at 0040:0018 and the right ones at 0040:0096, for INT 16h AH=12h
+        uint8_t *side = b + (grey ? 0x96 : 0x18), its = (uint8_t)(bit >> 2 << (grey ? 2 : 0));
+        if (s & 0x80) *side &= (uint8_t)~its; else *side |= its;
+        if (((b[0x18] & 3) | ((b[0x96] >> 2) & 3)) & (bit >> 2)) b[0x17] |= (uint8_t)bit; else b[0x17] &= (uint8_t)~bit;
+        return;
+    }
     if (bit) { if (s & 0x80) b[0x17] &= (uint8_t)~bit; else b[0x17] |= (uint8_t)bit; return; }
     if (s & 0x80) return;
     if (k == 0x3A) { b[0x17] ^= 0x40; return; }
@@ -556,7 +562,8 @@ void bios_call(Machine *m, int n) {
             if ((k = bios_key(m, true)) < 0) { m->wait = true; break; }
             set16(m, AX, hi(m, AX) == 0 && (k & 255) == 0xE0 ? (unsigned)k & 0xFF00 : (unsigned)k); break;
         case 0x01: if ((k = bios_key(m, false)) < 0) machine_look(m); flag(m, ZF, k < 0); if (k >= 0) set16(m, AX, hi(m, AX) == 1 && (k & 255) == 0xE0 ? (unsigned)k & 0xFF00 : (unsigned)k); break;
-        case 0x02: setlo(m, AX, m->mem[0x417]); break;
+        case 0x02: if (hi(m, AX) == 0x12) sethi(m, AX, (m->mem[0x417] & 0x70u) | (m->mem[0x418] & 3u) | (m->mem[0x496] & 0x0Cu));
+            setlo(m, AX, m->mem[0x417]); break;
         case 0x05: key_store(m, r16(m, CX)); setlo(m, AX, 0); break;
         }
         break;

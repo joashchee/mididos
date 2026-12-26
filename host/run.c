@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
             held = with = 0;
         } else if (*keys && now() > key) {
             int c = (int)strtol(keys, (char **)&keys, 16); machine_key(m, c, true);
-            if (*keys == '+') { with = c; c = (int)strtol(keys + 1, (char **)&keys, 16); machine_key(m, c, true); }         // 1D+1C: Ctrl and Enter
+            if (*keys == '+') { with = c; keys++; key = now() + 0.1; continue; }         // 1D+1C: Ctrl, and Enter a tenth of a second later, as a person does
             held = c; key = now() + 0.4;
             if (*keys == ',') key = now() + strtod(keys + 1, (char **)&keys);
             if (*keys) keys++;

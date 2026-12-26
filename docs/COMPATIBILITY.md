@@ -148,6 +148,7 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **SMARTDRV** 5.02 | Works | Mac | Stayed in memory and showed its table | an iPhone or iPad; whether it makes anything quicker: there is no disk to speed up | needs the engine of 2026-12-26 or later: it looks for the device drivers |
 | **Microsoft Mouse Driver** 9.00 | Works | Mac | Found the mouse driver that is always there, and left | an iPhone or iPad | not needed |
 | **CuteMouse** 1.8 | Fails | Mac | Unpacked itself; then "device not found" | an iPhone or iPad | not needed: a mouse driver is always there, and no mouse for another one |
+| **FreeDOS EDIT** 0.9a (package 0.9b) | Works | Mac | Text typed, saved by the File menu and left by Alt and X; found a word; its help | an iPhone or iPad; the mouse; two files at once; printing | its help is found only for a text in the folder it was started from: it looks for EDIT.HLP beside the text |
 
 ## A whole archive, each program for six seconds
 

@@ -36,8 +36,8 @@ nasm -f bin tests/programs/oldgames.asm -o $T/c/OLDGAMES.COM
 build/host/run -t 10 $T/c 'C:\OLDGAMES.COM' || { echo "FAIL old games: check $?"; exit 1; }
 echo "PASS padded names, the VESA list, CGA palettes and a program's own letters"
 nasm -f bin tests/programs/calls.asm -o $T/c/CALLS.COM
-build/host/run -t 5 -s 1 -k "1E" $T/c 'C:\CALLS.COM' || { echo "FAIL calls: check $?"; exit 1; }
-echo "PASS a folder's name is no file, F1h, the device drivers, a key after the keyboard is emptied"
+build/host/run -t 5 -s 1 -k "1E 38+1E" $T/c 'C:\CALLS.COM' || { echo "FAIL calls: check $?"; exit 1; }
+echo "PASS a folder's name is no file, F1h, the device drivers, a key after the keyboard is emptied, which Alt is down"
 nasm -f bin tests/programs/vgacard.asm -o $T/c/VGACARD.COM
 build/host/run -t 10 $T/c 'C:\VGACARD.COM' || { echo "FAIL VGA and disk: check $?"; exit 1; }
 echo "PASS the VGA's ROM and state, the pause after a line, a copy by the latches, a disk's parameters"
