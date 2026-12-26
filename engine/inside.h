@@ -50,7 +50,7 @@ struct Machine {
     KBDState *i8042; PS2KbdState *kbd; PS2MouseState *ps2mouse;
     I8257State *dma, *hdma; SB16State *sb16; PCSpkState *speaker; Speaker *cone; Record *record; Fm *fm; Gus *gus; Player *player; bool to_synth, to_out; Messages messages;
     uint8_t port92;
-    uint64_t looked; int looks; bool rested; unsigned reads_3da;        // a program going round while it waits (machine_look)
+    long looked, asked_from; int asked, looks; bool rested; unsigned reads_3da;        // a program going round while it waits (machine_look)
     MachineCounts counts;
     int single;
     long done; double owed; uint64_t paced;            // the speed limit's (machine_run)
@@ -91,7 +91,7 @@ static inline void flag(Machine *m, unsigned f, bool on) { uint8_t *p = m->mem +
 bool cpu_trapping(CPUI386 *cpu);                 // cpu.c
 void cpu_trap_step(CPUI386 *cpu);
 void say(Machine *m, const char *format, ...);
-void machine_look(Machine *m);
+void machine_look(Machine *m, bool person);         // a question a program may ask again and again while it waits: for the person (keys, mouse), or for the screen's timing
 int  read_key_port(Machine *m);
 void machine_irq(Machine *m, int irq, int level);
 void xms_call(Machine *m);

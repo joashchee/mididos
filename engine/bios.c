@@ -561,7 +561,7 @@ void bios_call(Machine *m, int n) {
         case 0x00:
             if ((k = bios_key(m, true)) < 0) { m->wait = true; break; }
             set16(m, AX, hi(m, AX) == 0 && (k & 255) == 0xE0 ? (unsigned)k & 0xFF00 : (unsigned)k); break;
-        case 0x01: if ((k = bios_key(m, false)) < 0) machine_look(m); flag(m, ZF, k < 0); if (k >= 0) set16(m, AX, hi(m, AX) == 1 && (k & 255) == 0xE0 ? (unsigned)k & 0xFF00 : (unsigned)k); break;
+        case 0x01: if ((k = bios_key(m, false)) < 0) machine_look(m, true); flag(m, ZF, k < 0); if (k >= 0) set16(m, AX, hi(m, AX) == 1 && (k & 255) == 0xE0 ? (unsigned)k & 0xFF00 : (unsigned)k); break;
         case 0x02: if (hi(m, AX) == 0x12) sethi(m, AX, (m->mem[0x417] & 0x70u) | (m->mem[0x418] & 3u) | (m->mem[0x496] & 0x0Cu));
             setlo(m, AX, m->mem[0x417]); break;
         case 0x05: key_store(m, r16(m, CX)); setlo(m, AX, 0); break;
@@ -579,7 +579,7 @@ void bios_call(Machine *m, int n) {
         put16(at(m, ROM_SEG, MOUSE_TARGET), m->mouse.handler); put16(at(m, ROM_SEG, MOUSE_TARGET + 2), m->mouse.handler_seg);
         set16(m, AX, (unsigned)k); set16(m, BX, (unsigned)m->mouse.buttons); set16(m, CX, (unsigned)m->mouse.mx); set16(m, DX, (unsigned)m->mouse.my); set16(m, SI, (unsigned)m->mouse.mx * 8 & 0xFFFF); set16(m, DI, (unsigned)m->mouse.my * 8 & 0xFFFF);
         break;
-    case 0x33: if (r16(m, AX) == 3) machine_look(m); mouse(m); break;
+    case 0x33: if (r16(m, AX) == 3) machine_look(m, true); mouse(m); break;
     case 0x00: {
         // Programs made with Turbo Pascal's Crt count how far they get in a clock tick and divide by 55; on any quick processor the answer does
         // not fit and they stop with error 200. They get the largest that does: their delays are then shorter than meant, no more.

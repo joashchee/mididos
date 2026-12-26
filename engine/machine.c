@@ -29,21 +29,24 @@ int machine_rest(unsigned ignored) {
     return e;
 }
 // A program that waits without halting asks the same thing again and again: is the screen's retrace on, is there a key, where is the mouse.
-// When some forty such questions come within 15 us of each other there is nothing between them but the loop, so the thread rests a moment:
+// When some forty such questions come with fewer than 3000 instructions between there is nothing between them but the loop, so the thread rests a moment:
 // once a slice, and the slices are short meanwhile (machine_run), so that the clock, the interrupts and the screen go on in time.
 static bool waiting(const Machine *m) { return m->looks >= 40; }
-void machine_look(Machine *m) {
-    uint64_t now = micros(), gap = now - m->looked;
-    m->looks = gap < 15 ? m->looks + 1 : gap < 400 ? m->looks - m->looks / 4 : 0;      // an interrupt between two questions is no reason to start over
-    if (m->looks > 200) m->looks = 200;
+void machine_look(Machine *m, bool person) {
+    // told by the instructions between two questions and not by the time: a slow device takes longer for the same few, and it needs the rest most
+    long done = cpui386_get_cycle(m->cpu), gap = done - m->looked; m->looked = done;
+    if (gap > 60000) { m->looks = m->asked = 0; m->asked_from = done; }                    // it did something
+    else if (++m->asked == 16) {                                                           // the mean of sixteen: they are counted in lumps, and an interrupt between two is no reason to start over
+        m->looks = done - m->asked_from < 16 * 3000 ? m->looks + 16 : m->looks / 2; m->asked = 0; m->asked_from = done;
+        if (m->looks > 200) m->looks = 200;
+    }
     if (waiting(m) && !m->rested) {
-        struct timespec t = {0, m->looks < 60 ? 60000 : 150000};
+        // long at it, and only for a key or the mouse: as long as a halted processor rests, but not past the timer's tick
+        struct timespec t = {0, m->looks < 60 ? 60000 : person && m->looks >= 150 ? rest_ns(m, 500000) : 150000}; uint64_t now = micros();
         m->rested = true;
         nanosleep(&t, NULL);
-        uint64_t after = micros();
-        m->counts.waits++; m->counts.waited_us += (long long)(after - now); now = after;
+        m->counts.waits++; m->counts.waited_us += (long long)(micros() - now);
     }
-    m->looked = now;
 }
 MachineCounts machine_counts(Machine *m) { m->counts.instructions = cpui386_get_cycle(m->cpu); return m->counts; }
 
@@ -170,7 +173,7 @@ static uint8_t in8(void *o, int p) {
     case 0x60: return (uint8_t)read_key_port(m);
     case 0x3DA: case 0x3BA:                                         // bit 0 also in the short pause after each line, which programs wait for: a pattern of 16 with every
                                                                     // order of on and off in it, as some want it off and on in two reads in a row
-        machine_look(m);
+        machine_look(m, false);
         vga_step(m->vga);
         return (uint8_t)(vga_ioport_read(m->vga, (uint32_t)p) | (0xA6F0 >> (m->reads_3da++ & 15) & 1));
     case 0x61: return (uint8_t)pcspk_ioport_read(m->speaker);

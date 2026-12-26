@@ -52,6 +52,11 @@ build/host/run -t 10 $T/c 'C:\MOUSE.COM' || { echo "FAIL mouse: the pointer's pl
 echo "PASS mouse"
 nasm -f bin tests/programs/keys.asm -o $T/c/KEYS.COM
 build/host/run -t 10 -s 0.5 -k "1E 30 1C" $T/c 'C:\KEYS.COM' || { echo "FAIL keys"; exit 1; }
+nasm -f bin tests/programs/idle.asm -o $T/c/IDLE.COM
+slow=; if command -v taskpolicy >/dev/null; then slow="taskpolicy -c background"; fi
+rests() { $slow build/host/run -t 20 $T/c 'C:\IDLE.COM' ${1:-} 2>&1 | sed -n 's/.* waited \([0-9]*\)\..* s in \([0-9]*\) rests.*/\1 \2/p'; }
+set -- $(rests) $(rests W); [ "${1:-0}" -ge 3 ] && [ "${4:-9}" -le 2 ] || { echo "FAIL a program that waits for a key rests $1 s of 5, one that works $4 times"; exit 1; }
+echo "PASS rests while a program only asks for a key ($1 s of 5), and not while it works"
 nasm -f bin -DMOVED tests/programs/keys.asm -o $T/c/KEYS2.COM
 build/host/run -t 10 -s 0.5 -k "1E 30 1C" $T/c 'C:\KEYS2.COM' || { echo "FAIL keys with the hardware interrupts moved, as by a DOS extender"; exit 1; }
 echo "PASS keys"
