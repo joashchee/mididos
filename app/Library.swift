@@ -229,7 +229,7 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var arrived = fals
         }
         for t in Trial.all {
             work { [weak self] in
-                let d = try Data(contentsOf: home.appendingPathComponent(t.folder + ".zip")), key = "trial." + t.folder, hash = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
+                let d = try Data(contentsOf: home.appendingPathComponent(t.folder + ".zip")), key = "trial." + t.folder, hash = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() + t.speed + t.arguments         // set up anew when the list says otherwise
                 if UserDefaults.standard.string(forKey: key) == hash { return }
                 let u = try Self.unpacker.unpack(d, name: t.folder + ".zip", taken: .replace) { p in DispatchQueue.main.async { if self?.working != nil { self?.working = p } } }
                 UserDefaults.standard.set(hash, forKey: key)

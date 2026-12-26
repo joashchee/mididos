@@ -66,7 +66,7 @@ Each program's options have its statistics: times run, total time, processor use
 MIDIDOS Test, the testing build, measures more: in every report the app's memory, the main thread, the longest slice and picture, how long sound blocks took, the loudest sample, the engine's and the system's messages, and a
 picture of the screen at the end; Apple's own figures and crash reports when they come. It runs every program by itself, once or at four speeds (25 seconds each, unpacked anew each time, with the keys of `TESTS.tsv`'s seventh column; it waits for a hot device to cool,
 and goes on after a crash), and measures the device one kind of work at a time and for 90 seconds on end. After a run by hand it asks how it was. Programs a person has run are green in its list, those run only by themselves blue.
-`FOLDER/TESTFILE.zip` is unpacked to D:. `scripts/baselines.py` makes of all reports the best speed for each program on each model, what each needs of a device, and what went wrong.
+`FOLDER/TESTFILE.zip` is unpacked to D:. `scripts/baselines.py` makes of all reports the best speed for each program (the slowest that sounds as full speed does, by `bench/sound.tsv`), what each needs of a device, and what went wrong.
 
 The app writes a report of each run (Files, On My iPhone, MIDIDOS, Reports): the device's model, load, sound and heat, second by second.
 
