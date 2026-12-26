@@ -4,4 +4,5 @@ build/
 CLAUDE.local.md
 # kept on the maintainer's machine, never published
 private/
+inbox/
 ROADMAP.md
