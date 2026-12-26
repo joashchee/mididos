@@ -579,6 +579,9 @@ void bios_call(Machine *m, int n) {
 
 void bios_start(Machine *m) {
     static const uint8_t plain[] = { 0xE6, 0, 0x72, 0x01, 0xCF, 0xFB, 0xF4, 0xEB, 0xF7 };         // out; jc wait; iret; wait: sti; hlt; jmp out
+    // the time and the keyboard: a PC's BIOS turns interrupts on in these, so a program that waits by asking again and again gets its ticks and keys
+    // though it has them off itself. They come after the out: sti holds them for one instruction
+    static const uint8_t open[] = { 0xFB, 0xE6, 0, 0x72, 0x01, 0xCF, 0xF4, 0xEB, 0xF7 };          // sti; out; jc wait; iret; wait: hlt; jmp sti
     static const uint8_t irq0[] = { 0xE6, 0, 0xCD, 0x1C, 0x50, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF };
     static const uint8_t irq1[] = { 0xE6, 0, 0x50, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF };
     static const uint8_t irq2[] = { 0x50, 0xB0, 0x20, 0xE6, 0xA0, 0xE6, 0x20, 0x58, 0xCF };
@@ -603,6 +606,7 @@ void bios_start(Machine *m) {
             if (n == 0x74) { memcpy(s, irq12, sizeof irq12); s[4] = (uint8_t)TRAPS[i][1]; continue; }
             if (n == 0x67) continue;                        // in its own segment (ems.c)
             if (n == 0) { memcpy(s, divide, sizeof divide); s[1] = (uint8_t)TRAPS[i][1]; continue; }
+            if (n == 0x1A || n == 0x16) { memcpy(s, open, sizeof open); s[2] = (uint8_t)TRAPS[i][1]; continue; }
             if (s[0] == 0xCF) memcpy(s, plain, sizeof plain);
             s[1] = (uint8_t)TRAPS[i][1];
         }

@@ -1,5 +1,6 @@
 ; our own test: the time a program makes of the BIOS's ticks and the timer's count never goes back, with interrupts on or off, and no tick is
-; lost while it copies memory in large blocks. PART=1 to 3 does one of them; without it, all.
+; lost while it copies memory in large blocks. A program that has turned interrupts off and waits by asking the BIOS for the time or a key gets its
+; ticks, and has them off still. PART=1 to 4 does one of them; without it, all.
 org 100h
 %ifndef PART
 %define PART 0
@@ -88,6 +89,33 @@ same_day:
  cmp eax,2
  mov al,3
  jg bad
+%endif
+%if PART=0 || PART=4
+ cli
+ xor ax,ax
+ int 1ah
+ lea bx,[edx+3]             ; three ticks on
+time: xor ax,ax
+ int 1ah
+ cmp dx,bx
+ jne time
+ pushf
+ pop ax
+ test ah,2
+ mov al,4
+ jnz bad
+ mov ebx,[fs:6ch]
+ add ebx,3
+key: mov ah,1
+ int 16h
+ cmp [fs:6ch],ebx
+ jb key
+ pushf
+ pop ax
+ test ah,2
+ mov al,5
+ jnz bad
+ sti
 %endif
  xor al,al
 bad:
