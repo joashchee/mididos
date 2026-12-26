@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-27, not released)
 
 - **The Mac's direct download has a bundle identifier of its own**, `com.scorelessmusic.mididos.direct`, so that it can stand beside the App Store's app.
   A copy built before this has its settings (speed, MIDI device, chosen folder) under the old one: they are to be set again. The drives stay where they are.
