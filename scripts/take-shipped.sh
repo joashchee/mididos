@@ -6,7 +6,7 @@ set -eu
 export LC_ALL=C
 cd "$(dirname "$0")/.."; O=${1:?usage: take-shipped.sh FOLDER}
 rm -rf "$O"
-if [ -z "${MIDIDOS_SHIPPED:-}" ]; then echo "MIDIDOS_SHIPPED is not set: no DOS program comes with this app" >&2; exit 0; fi
+if [ "${MIDIDOS_SHIPPED:-none}" = none ]; then echo "MIDIDOS_SHIPPED names no folder: no DOS program comes with this app" >&2; exit 0; fi
 mkdir -p "$O"
 grep -v -e '^#' -e '^$' shipped/PIN > "$O/list"
 while read -r name sha; do

@@ -2,7 +2,8 @@
 # The macOS app, universal, for direct download: built, signed with the Developer ID with the hardened runtime, notarized,
 # stapled and zipped into build/release, with the source archive that must go beside it. Installs to ~/Applications.
 #   scripts/build-release.sh                       a release (commit first)
-#   MIDIDOS_SHIPPED=FOLDER ...                     with the DOS programs of shipped/PIN, from that folder
+#   MIDIDOS_SHIPPED=FOLDER ...                     with the DOS programs of shipped/PIN, from that folder; a signed
+#                                                  release refuses to be made without them (MIDIDOS_SHIPPED=none: meant so)
 #   MIDIDOS_UNSIGNED=1 scripts/build-release.sh    signed ad hoc, for trying on this Mac only
 # APPLE_SIGNING_IDENTITY, MIDIDOS_NOTARY_PROFILE (default scorelessmusic) and MIDIDOS_NO_INSTALL change the rest.
 set -eu
@@ -22,6 +23,7 @@ if [ -z "$UNSIGNED" ]; then
   [ -n "$IDENTITY" ] || fail "no Developer ID Application certificate in the keychain (MIDIDOS_UNSIGNED=1 builds without one)"
   xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1 \
     || fail "no notarytool profile '$PROFILE'. Set it up once in Terminal: xcrun notarytool store-credentials $PROFILE"
+  [ -n "${MIDIDOS_SHIPPED:-}" ] || fail "MIDIDOS_SHIPPED is not set: name the folder of the DOS programs that come with the app (or none)"
   [ -z "$(git status --porcelain)" ] || fail "commit everything first, so that the source archive is the app's source"
 fi
 
