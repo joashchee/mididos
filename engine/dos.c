@@ -38,6 +38,7 @@ struct Dos {
     struct { uint32_t gpr[8], seg[8]; int psp; uint32_t dta; } parent[16]; int depth;
     int running[17];                        // the program started at each depth; a debugger makes others under it
     int extended;                           // the second half of a grey key, still to be read
+    bool emptied;                           // 0Ch has emptied the keyboard and waits for its key: asked again, it must not empty it again
     char last[256], line[256]; int line_n;             // buffered input being typed
 };
 
@@ -241,6 +242,7 @@ static void let_go(File *f) { if (--f->used == 0 && !f->device) close(f->fd); }
 static void open_file(Machine *m, const char *name, int flags, bool create, bool fresh, int *action) {
     char h[1200]; bool there; int e, fd, dev = device(name); struct stat st;
     if (dev) { int n = new_handle(m, dev, -1, ""); if (n < 0) { fail(m, NO_HANDLES); return; } set16(m, AX, (unsigned)n); return; }
+    size_t len = strlen(name); if (len && (name[len - 1] == '\\' || name[len - 1] == '/')) { fail(m, NO_PATH); return; }        // "SUB\" is no file: PKUNZIP makes the folder when it hears so
     if ((e = host(m, name, h, sizeof h, &there))) { fail(m, e); return; }
     if (!there && !create) { fail(m, NO_FILE); return; }
     if (there && fresh) { fail(m, EXISTS); return; }
@@ -572,8 +574,9 @@ static void int21(Machine *m) {
     case 0x0A: { uint8_t *b = at(m, m->r.seg[DS], r16(m, DX)); if (!line_in(m, b[0] - 1)) { m->wait = true; break; }
         b[1] = (uint8_t)d->line_n; memcpy(b + 2, d->line, (size_t)d->line_n); b[2 + d->line_n] = 13; d->line_n = 0; put_out(m, 1, 13); break; }
     case 0x0B: setlo(m, AX, typed(m) ? (typed_left(typed(m)) ? 0xFF : 0) : d->extended || bios_key(m, false) >= 0 ? 0xFF : 0); break;
-    case 0x0C: while (!typed(m) && bios_key(m, true) >= 0) ; d->extended = 0; k = (int)lo(m, AX);
-        if (k == 1 || k == 6 || k == 7 || k == 8 || k == 10) { sethi(m, AX, (unsigned)k); int21(m); } else setlo(m, AX, 0); break;
+    case 0x0C: if (!d->emptied) { while (!typed(m) && bios_key(m, true) >= 0) ; d->extended = 0; } k = (int)lo(m, AX);
+        if (k == 1 || k == 6 || k == 7 || k == 8 || k == 10) { sethi(m, AX, (unsigned)k); int21(m); } else setlo(m, AX, 0);
+        d->emptied = m->wait; break;
     case 0x0D: break;
     case 0x0E: if (lo(m, DX) < 26 && d->root[lo(m, DX)][0]) d->drive = (int)lo(m, DX); setlo(m, AX, 26); break;
     case 0x19: setlo(m, AX, (unsigned)d->drive); break;
@@ -705,6 +708,8 @@ Dos *dos_new(Machine *m) {
     b = m->mem + LOW_END * 16;
     b[0] = 'Z'; put16(b + 1, 0); put16(b + 3, TOP_SEG - LOW_END - 1);
     put16(m->mem + 0x600 + 0x24, FIRST_MCB);                          // just below the list of lists: the first block
+    static const uint8_t nul[] = { 0xFF, 0xFF, 0xFF, 0xFF, 4, 0x80, 0x5A, 0, 0x5A, 0, 'N', 'U', 'L', ' ', ' ', ' ', ' ', ' ', 0xCB };
+    m->mem[0x626 + 0x21] = 26; memcpy(m->mem + 0x626 + 0x22, nul, sizeof nul);          // in the list of lists: the drives' number, and the device drivers, of which NUL is the first and the only one
     m->dos = d;
     make_psp(m, SHELL, SHELL, 0, LOW_END); d->psp = SHELL; d->dta = SHELL * 16 + 0x80;
     return d;

@@ -61,7 +61,7 @@ static _Thread_local jmp_buf *way_out; static _Thread_local int gave_up;
 _Noreturn void machine_fault(int code) { gave_up = code; if (way_out) longjmp(*way_out, 1); fprintf(stderr, "machine_fault %d\n", code); abort(); }
 
 static void raise_irq(void *cpu, PicState2 *pic) { (void)pic; cpui386_raise_irq(cpu); }
-static int read_irq(void *o) { Machine *m = o; int n = i8259_read_irq(m->pic); m->counts.interrupts++; if (n == 9) m->key_held = false; return n; }
+static int read_irq(void *o) { Machine *m = o; int n = i8259_read_irq(m->pic); m->counts.interrupts++; if (n == m->key_vector) m->key_held = false; return n; }
 static void set_irq(void *pic, int irq, int level) { i8259_set_irq(pic, irq, level); }
 static void reset_asked(void *o) { ((Machine *)o)->ended = true; }
 
@@ -196,7 +196,9 @@ static void out8(void *o, int p, uint8_t v) {
     if (is_gus(p)) { gus_write(m->gus, p, v, micros()); return; }
     if (p >= 0xE0 && p <= 0xF9) { for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][1] == p) trap(m, TRAPS[i][0]); return; }
     switch (p) {
-    case 0x20: case 0x21: case 0xA0: case 0xA1: i8259_ioport_write(m->pic, (uint32_t)p, v); return;
+    case 0x20: case 0x21: case 0xA0: case 0xA1:
+        if (p == 0x20 && v & 0x10) m->pic_begun = true; else if (p == 0x21 && m->pic_begun) { m->pic_begun = false; m->key_vector = (v & 0xF8) + 1; }
+        i8259_ioport_write(m->pic, (uint32_t)p, v); return;
     case 0x42: case 0x43: speaker_timer(m->cone, p, v, micros());        // and on
         __attribute__((fallthrough));
     case 0x40: case 0x41: timer_begin(m); i8254_ioport_write(m->pit, (uint32_t)p, v); still = false; return;
@@ -280,7 +282,7 @@ Machine *machine_new(const MachineSetup *setup) {
     m->picture = bigmalloc(MACHINE_W * MACHINE_H * 4);
     m->cpu = cpui386_new(4, (char *)m->mem, m->mem_size, &cb);
     cpui386_enable_fpu(m->cpu);
-    m->pic = i8259_init(raise_irq, m->cpu);
+    m->pic = i8259_init(raise_irq, m->cpu); m->key_vector = 9;
     m->pit = i8254_init(0, m->pic, set_irq);
     m->cmos = cmos_init(m->mem_size, 8, m->pic, set_irq);
     m->vga = vga_init((char *)m->vram, (int)m->vram_size, (uint8_t *)m->picture, MACHINE_W, MACHINE_H);

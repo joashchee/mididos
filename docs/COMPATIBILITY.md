@@ -117,6 +117,37 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **CACHECHK** 7 | Works | Mac | Its table of memory times, even in all sizes | an iPhone or iPad | needs the engine of 2026-12-26 or later: the clock jumped before; its figures say nothing about a real processor |
 | **MEMSPEED** 3.10 | Partly | Mac | All nine measurements, with times that agree | an iPhone or iPad | some of its sizes are negative: too much memory a second for its numbers |
 | **VGA Magic** 1.0 | Opens | Mac | Its title, with the colours moving | hearing it; an iPhone or iPad; its patterns and menus | needs the engine of 2026-12-26 or later: it looks for the VGA's own ROM |
+| **PKZIP and PKUNZIP** 2.04e | Works | Mac | Packed files and a folder and unpacked them itself: each came back byte for byte; its archive opened on a Mac; its self-extracting one unpacked itself | an iPhone or iPad; its other options | needs the engine of 2026-12-26 or later: folders were lost |
+| **RAR** 1.53, 1.55, 2.00 and 2.06 | Works | Mac | All four installed themselves; packed files and a folder and unpacked them itself: each came back byte for byte | an iPhone or iPad; its screen for a person | needs the engine of 2026-12-26 or later: its installer saw no keys |
+| **LHA** 2.12 | Works | Mac | Packed files and a folder and unpacked them itself: each came back byte for byte; its archive opened on a Mac | an iPhone or iPad; its other options | none needed |
+| **UltraCompressor II** revision 3 | Works | Mac | Installed itself; packed three files and unpacked them: the same byte for byte | an iPhone or iPad; folders | it unpacks to the root of the drive, as in DOSBox Pure |
+| **GZIP and GZIP386** 1.2.4 | Works | Mac | Packed a file, which was right on a Mac, and unpacked it | an iPhone or iPad | none needed |
+| **TAR** tar4dos | Works | Mac | Packed two files; right on a Mac | an iPhone or iPad; folders | none needed |
+| **Hyper** 2.5 | Works | Mac | Packed two files and unpacked them: the same byte for byte | an iPhone or iPad; folders | none needed |
+| **AIN** 2.2 | Works | Mac | Packed files and a folder and unpacked them itself: each came back byte for byte | an iPhone or iPad | none needed |
+| **LIMIT** 1.0 | Works | Mac | Packed files and a folder and unpacked them itself: each came back byte for byte | an iPhone or iPad | none needed |
+| **RKIVE** 1.14 | Works | Mac | Packed two files and unpacked them: the same byte for byte | an iPhone or iPad; folders | none needed |
+| **LZEXE** 0.91 | Works | Mac | Packed a program, which then ran and gave the same output; UNP 4.11 unpacked it again | an iPhone or iPad | none needed |
+| **PKLITE** 2.01 | Works | Mac | Packed a program, which then ran and gave the same output; UNP 4.11 unpacked it again | an iPhone or iPad | none needed |
+| **DIET** 1.45f | Works | Mac | Packed a program, which then ran and gave the same output; UNP 4.11 unpacked it again | an iPhone or iPad; staying in memory | none needed |
+| **WWPACK** 3.04a | Works | Mac | Installed itself; packed a program, which then ran and gave the same output | an iPhone or iPad | none needed |
+| **TINYPROG** 3.9 | Works | Mac | Packed a program, which then ran and gave the same output | an iPhone or iPad | none needed |
+| **XPACK** 1.67 | Works | Mac | Packed a program, which then ran and gave the same output | an iPhone or iPad; its archives; disk images | needs the engine of 2026-12-26 or later: it uses the instruction F1h |
+| **UPX** 5.3.1 | Works | Mac | Packed a program, which then ran and gave the same output | an iPhone or iPad; 32-bit programs | none needed |
+| **UNP** 4.11 | Works | Mac | Unpacked programs packed by LZEXE, PKLITE and DIET | an iPhone or iPad; others | none needed |
+| **Turbo Pascal** 5.5 | Works | Mac | Compiled a program at the prompt and in its own windows (Ctrl and F9); it ran and its sums were right | an iPhone or iPad; its installer to the end; the debugger; graphics | given away by Borland |
+| **NASM and NDISASM** 2.16.03 | Works | Mac | Assembled a program, which ran, and took it apart again | an iPhone or iPad | none needed |
+| **flat assembler** 1.73.35 | Works | Mac | Assembled a program, which ran; its editor (FASMD) showed the source in colours | an iPhone or iPad; typing in its editor | run CWSDPMI.EXE -p first |
+| **DEBUG and DEBUGX** 2.51 | Works | Mac | Stepped through programs of 16 and 32 bits: the registers were right; stopped at a breakpoint | an iPhone or iPad; protected mode | none needed |
+| **Vim** 5.3, 16 and 32 bits | Works | Mac | Text typed and saved; a word replaced through a whole file | an iPhone or iPad; its colours and help | the 32-bit one needs the engine of 2026-12-26 or later: only the first key was seen |
+| **Thomson-Davis Editor** 5.0, 16 and 32 bits | Works | Mac | Text typed and saved | an iPhone or iPad; more than one window; the mouse | the 32-bit one needs the engine of 2026-12-26 or later: only the first key was seen. Started from a batch file it asks for the name when it saves, as in DOSBox Pure |
+| **EDIT (Dale Chun)** 2.51 | Works | Mac | Text typed and saved | an iPhone or iPad | none needed |
+| **PEDIT** 3.30 | Works | Mac | Text typed and saved | an iPhone or iPad; its menus | none needed |
+| **TSR Utilities (MARK, RELEASE, MAPMEM)** 3.5 | Works | Mac | MARK, a resident program and RELEASE: the memory was as before | an iPhone or iPad; the other tools | none needed |
+| **DOSKEY** MS-DOS | Works | Mac | Stayed in memory and kept a macro | an iPhone or iPad; its keys; running the macro | none needed |
+| **SMARTDRV** 5.02 | Works | Mac | Stayed in memory and showed its table | an iPhone or iPad; whether it makes anything quicker: there is no disk to speed up | needs the engine of 2026-12-26 or later: it looks for the device drivers |
+| **Microsoft Mouse Driver** 9.00 | Works | Mac | Found the mouse driver that is always there, and left | an iPhone or iPad | not needed |
+| **CuteMouse** 1.8 | Fails | Mac | Unpacked itself; then "device not found" | an iPhone or iPad | not needed: a mouse driver is always there, and no mouse for another one |
 
 ## A whole archive, each program for six seconds
 
@@ -143,9 +174,8 @@ What many people will want, and what each needs. Nobody has run these here: repo
 | FoxPro 2, Clipper programs | database | text screens, expanded memory or a DOS extender |
 | Norton Commander 5, Volkov Commander | file manager | text screens, starting other programs |
 | XTree Gold | file manager | text screens |
-| PKZIP 2.04g, ARJ, LHA | archivers | nothing special |
 | QBasic, GW-BASIC | programming | text and picture screens, the speaker |
-| Turbo Pascal 5.5 to 7, Turbo C | programming | text screens; its timing fault on quick processors is dealt with |
+| Turbo Pascal 6 and 7, Turbo C | programming | text screens; its timing fault on quick processors is dealt with |
 | Deluxe Paint II Enhanced | drawing | VGA picture modes, mouse |
 | Autodesk Animator | drawing | 320x200 in 256 colours, mouse |
 | AutoCAD R10 to R12 | drawing | a maths processor, a DOS extender |

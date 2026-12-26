@@ -55,6 +55,7 @@ struct Machine {
     int single;
     long done; double owed; uint64_t paced;            // the speed limit's (machine_run)
     uint8_t key_byte; bool key_held;   // what port 60h gives until the next keyboard interrupt
+    int key_vector; bool pic_begun;    // that interrupt's number: 9, until a DOS extender moves the first eight elsewhere
     bool ended, crashed, divided; int exit_code;
     // the interrupt being answered
     CPUI386_State r;

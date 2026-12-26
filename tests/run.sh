@@ -35,6 +35,9 @@ echo "PASS a plain VGA without VESA, when asked for"
 nasm -f bin tests/programs/oldgames.asm -o $T/c/OLDGAMES.COM
 build/host/run -t 10 $T/c 'C:\OLDGAMES.COM' || { echo "FAIL old games: check $?"; exit 1; }
 echo "PASS padded names, the VESA list, CGA palettes and a program's own letters"
+nasm -f bin tests/programs/calls.asm -o $T/c/CALLS.COM
+build/host/run -t 5 -s 1 -k "1E" $T/c 'C:\CALLS.COM' || { echo "FAIL calls: check $?"; exit 1; }
+echo "PASS a folder's name is no file, F1h, the device drivers, a key after the keyboard is emptied"
 nasm -f bin tests/programs/vgacard.asm -o $T/c/VGACARD.COM
 build/host/run -t 10 $T/c 'C:\VGACARD.COM' || { echo "FAIL VGA and disk: check $?"; exit 1; }
 echo "PASS the VGA's ROM and state, the pause after a line, a copy by the latches, a disk's parameters"
@@ -49,6 +52,8 @@ build/host/run -t 10 $T/c 'C:\MOUSE.COM' || { echo "FAIL mouse: the pointer's pl
 echo "PASS mouse"
 nasm -f bin tests/programs/keys.asm -o $T/c/KEYS.COM
 build/host/run -t 10 -s 0.5 -k "1E 30 1C" $T/c 'C:\KEYS.COM' || { echo "FAIL keys"; exit 1; }
+nasm -f bin -DMOVED tests/programs/keys.asm -o $T/c/KEYS2.COM
+build/host/run -t 10 -s 0.5 -k "1E 30 1C" $T/c 'C:\KEYS2.COM' || { echo "FAIL keys with the hardware interrupts moved, as by a DOS extender"; exit 1; }
 echo "PASS keys"
 nasm -f bin tests/programs/divide.asm -o $T/c/DIVIDE.COM
 build/host/run -t 10 $T/c 'C:\DIVIDE.COM' || { echo "FAIL divide"; exit 1; }

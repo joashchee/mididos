@@ -661,3 +661,14 @@
          /* odd/even mode (aka text mode mapping) */
          plane = (s->gr[VGA_GFX_PLANE_READ] & 2) | (addr & 1);
          addr = ((addr & ~1) << 1) | plane;
+--- a/i386.c
++++ b/i386.c
+@@ -4260,7 +4260,7 @@
+ 		ebreak;
+ 	}
+ 
+-	edefault: default_ud;
++	edefault: if (b1 == 0xf1) { cpu->ip = cpu->next_ip; THROW0(EX_DB); } default_ud;   // F1h: interrupt 1, not in Intel's 386 book
+ 	}
+ 	}
+ 	return true;
