@@ -46,4 +46,6 @@ Neumetik MIDI 0.3.0 (vendor/neumetik-midi, MIT, Copyright (c) 2026 ansiapps), th
   (BSD-3-Clause, argentum384 and Takeshi OKUBO), each notice in its file. host/synth links it with the Rust standard library
   (MIT or Apache-2.0, used under MIT).
 Linked from the system: SDL2 (zlib), alsa-lib (LGPL-2.1-or-later), the C and C++ runtime.
-No DOS programs, games or BIOS files are included, and no sound bank but Fluid (R3) GM above.
+No DOS programs, games or BIOS files are in this repository, and no sound bank but Fluid (R3) GM above is in a build. One DOS program comes
+with the Mac app, put in when it is built: DOSmusic (shipped/PIN; Copyright (c) 2026 ANSI Apps, free of charge, may be passed on unchanged).
+It is a work of its own that runs on other DOS machines too, not a part of mididos; its notices are in its folder and at the end of LICENCES.txt.

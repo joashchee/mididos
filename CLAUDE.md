@@ -23,9 +23,10 @@ GPL-2.0-or-later.
   default ALSA device (which mixes to mono), never `hw:0,0`. `docs/R36S.md` has the facts used.
 - **Comparisons with DOSBox Staging must be fair** (`docs/BENCHMARK.md`): a setting changed here is changed in Pockette's
   launcher and in `host/apple`'s `MachineConfig` too.
-- **No DOS programs, games, ROMs or sound banks** in the repository or the apps; users bring their own. **One exception: Fluid (R3)
+- **No DOS programs, games, ROMs or sound banks** in the repository or the apps; users bring their own. **Two exceptions. Fluid (R3)
   GM** (MIT), the built-in synthesizer's default bank for all MIDI synth use (the maintainer, 2026-12-14). It is fetched at build
-  time at the hash in `soundfont/PIN` and shipped with the builds that have the synthesizer, never committed (148 MB).
+  time at the hash in `soundfont/PIN` and shipped with the builds that have the synthesizer, never committed (148 MB). **DOSmusic**, in the Mac app (the maintainer, 2026-12-26):
+  put in at build time at the hash in `shipped/PIN`, never committed; a separate work that may be passed on unchanged.
 - Errors a person sees float and stay until acknowledged; every wait shows progress; nothing a user sees mentions
   development documents. The shared UI kit is vendored when the first screen of our own is written, and never edited here.
 - Say what was not run on a real R36S, iPhone or iPad.

@@ -2,6 +2,7 @@
 # The macOS app, universal, for direct download: built, signed with the Developer ID with the hardened runtime, notarized,
 # stapled and zipped into build/release, with the source archive that must go beside it. Installs to ~/Applications.
 #   scripts/build-release.sh                       a release (commit first)
+#   MIDIDOS_SHIPPED=FOLDER ...                     with the DOS programs of shipped/PIN, from that folder
 #   MIDIDOS_UNSIGNED=1 scripts/build-release.sh    signed ad hoc, for trying on this Mac only
 # APPLE_SIGNING_IDENTITY, MIDIDOS_NOTARY_PROFILE (default scorelessmusic) and MIDIDOS_NO_INSTALL change the rest.
 set -eu
@@ -32,14 +33,14 @@ mkdir -p "$W" "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Re
 SDK=$(xcrun --sdk macosx --show-sdk-path)
 for arch in arm64 x86_64; do
   mkdir -p "$W/$arch"
-  for c in host/apple/Runner/runner.c host/linux/report.c; do
+  for c in host/apple/Runner/runner.c host/linux/report.c host/apple/Unpack/unpack.c; do
     xcrun clang -arch $arch -mmacosx-version-min=13.0 -isysroot "$SDK" -O2 -Wall -Wextra -Wno-unused-parameter \
       -I"$CORE_SRC/libretro-common/include" -ffile-prefix-map="$REPO"=. -c "$c" -o "$W/$arch/$(basename "$c" .c).o"
   done
   xcrun swiftc -target $arch-apple-macos13.0 -sdk "$SDK" -O -parse-as-library -module-name mididos \
     -module-cache-path "$W/modules" -file-prefix-map "$REPO"=. \
     -import-objc-header host/apple/App/bridge.h host/apple/App/*.swift host/apple/Sources/MididosKit/*.swift \
-    "$W/$arch/runner.o" "$W/$arch/report.o" -o "$W/$arch/mididos"
+    "$W/$arch/runner.o" "$W/$arch/report.o" "$W/$arch/unpack.o" -o "$W/$arch/mididos"
   strip -S "$W/$arch/mididos"
 done
 lipo -create "$W/arm64/mididos" "$W/x86_64/mididos" -output "$APP/Contents/MacOS/mididos"
@@ -47,6 +48,7 @@ lipo -create build/apple/dosbox_pure_libretro.dylib build/apple/intel/dosbox_pur
   -output "$APP/Contents/Frameworks/dosbox_pure_libretro.dylib"
 cp host/apple/icon/mididos.icns "$APP/Contents/Resources/"
 scripts/licences.sh "$CORE_SRC" > "$APP/Contents/Resources/LICENCES.txt"
+scripts/take-shipped.sh "$APP/Contents/Resources/Shipped" >> "$APP/Contents/Resources/LICENCES.txt"
 cat > "$APP/Contents/Info.plist" <<END
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

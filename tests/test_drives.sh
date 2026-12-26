@@ -4,13 +4,13 @@
 set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d "${TMPDIR:-/tmp}/mm-drives.XXXXXX"); trap 'rm -rf "$T"' EXIT
-swiftc -module-cache-path "$T/modules" "$REPO/host/apple/App/Drives.swift" "$REPO/tests/drives/main.swift" -o "$T/names"
+swiftc -module-cache-path "$REPO/build/modules" "$REPO/host/apple/App/Drives.swift" "$REPO/tests/drives/main.swift" -o "$T/names"
 "$T/names" "$T/own"
 CORE="$REPO/build/apple/dosbox_pure_libretro.dylib"
 [ -f "$CORE" ] || { echo "not run: DOS with the two drives (no core built)"; exit 0; }
 cc -O2 -w -I"$REPO/build/dosbox-pure/libretro-common/include" "$REPO/host/apple/Runner/runner.c" "$REPO/host/apple/SpeedTest/cli.c" -o "$T/cli"
 printf '%s\n' 'print(MachineConfig(midiToHost: false).text(folder: CommandLine.arguments[1], data: CommandLine.arguments[2], program: "CALL GO.BAT"))' > "$T/main.swift"
-swiftc -module-cache-path "$T/modules" "$REPO/host/apple/Sources/MididosKit/MachineConfig.swift" "$T/main.swift" -o "$T/conf"
+swiftc -module-cache-path "$REPO/build/modules" "$REPO/host/apple/Sources/MididosKit/MachineConfig.swift" "$T/main.swift" -o "$T/conf"
 mkdir -p "$T/with space/DOSBOOT" "$T/with space/DOSDATA"
 printf 'echo program>C:\\ONC.TXT\r\necho made>D:\\OND.TXT\r\n' > "$T/with space/DOSBOOT/GO.BAT"
 # signed as the app is: the recompiler needs it

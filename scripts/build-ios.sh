@@ -18,13 +18,13 @@ if [ "${1:-}" = check ]; then
   export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
   SDK=$(xcrun --sdk iphoneos --show-sdk-path)
   O="$W/check"; mkdir -p "$O"
-  for c in host/apple/Runner/runner.c host/linux/report.c; do
+  for c in host/apple/Runner/runner.c host/linux/report.c host/apple/Unpack/unpack.c; do
     xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -isysroot "$SDK" -O2 -Wall -Wextra -Wno-unused-parameter \
       -Ibuild/dosbox-pure/libretro-common/include -c "$c" -o "$O/$(basename "$c" .c).o"
   done
   xcrun --sdk iphoneos swiftc -target arm64-apple-ios16.0 -sdk "$SDK" -O -parse-as-library -module-name mididos \
     -module-cache-path "$O/modules" -import-objc-header host/apple/App/bridge.h host/apple/App/*.swift \
-    host/apple/Sources/MididosKit/*.swift "$O/runner.o" "$O/report.o" -o "$O/mididos"
+    host/apple/Sources/MididosKit/*.swift "$O/runner.o" "$O/report.o" "$O/unpack.o" -o "$O/mididos"
   echo "compiled and linked: $O/mididos"
   exit 0
 fi

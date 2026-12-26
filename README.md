@@ -23,7 +23,7 @@ tests/test_linux.sh           # runs DOS programs with it, headless, pressing th
 tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
 tests/test_midi.sh            # the MIDI queues and plugging, on this computer
 tests/test_report.sh          # what a program is told about the machine, on this computer
-tests/test_zip.sh             # the Apple app's unzipping, on a Mac
+tests/test_archives.sh        # the Apple app's unpacking of old archives, on a Mac
 tests/test_drives.sh          # the Apple app's own C: and D:, on a Mac
 ```
 
@@ -31,11 +31,12 @@ Xcode, for the Apple apps:
 
 ```sh
 MIDIDOS_UNSIGNED=1 scripts/build-release.sh   # build/release/mididos.app, for this Mac
+                                              # MIDIDOS_SHIPPED=FOLDER: with the DOS program in shipped/PIN, from that folder
 scripts/build-ios.sh                          # the Xcode project of the iPad and iPhone app (needs XcodeGen)
 ```
 
-The app keeps two drives: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them; Show Drives in Finder opens them. A zip
-is unpacked into a folder of its own on C:. A folder of yours can be opened too: it is C: where it is, with the same D:. Then choose a program
+The app keeps two drives: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them; Show Drives in Finder opens them. An archive
+(ZIP, LZH, ARJ, ARC, ZOO, or a program that unpacks itself and is one of these; `host/apple/Unpack`) gets a folder of its own on C:. A folder of yours can be opened too: it is C: where it is, with the same D:. Then choose a program
 (`.EXE`, `.COM` or `.BAT`, with a DOS name). The Mac's keyboard is
 the program's, and its mouse is direct: the DOS pointer is wherever the Mac's is over the picture (a game that turns with
 endless mouse movement stops at the picture's edge). On iPad and iPhone a drag moves the mouse, a tap clicks (two fingers: right button), and there is a
@@ -203,4 +204,4 @@ Whoever passes a build on passes its `LICENCES.txt` and its source with it: `scr
 the core included with our changes.
 
 GPL-2.0-or-later (`LICENSE`, `NOTICE`). DOSBox Pure is by Bernhard Schelling, on DOSBox by the DOSBox team. No DOS programs,
-games, BIOS files or sound banks are included. The name "mididos" and its artwork are reserved.
+games, BIOS files or sound banks are in this repository. The Mac app comes with one DOS program, DOSmusic, a work of its own (`NOTICE`). The name "mididos" and its artwork are reserved.

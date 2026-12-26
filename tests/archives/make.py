@@ -1,4 +1,4 @@
-"""The zips test_zip.sh unpacks, good and bad. SPDX-License-Identifier: GPL-2.0-or-later
+"""The zips test_archives.sh unpacks, good and bad. SPDX-License-Identifier: GPL-2.0-or-later
 
     python3 make.py FOLDER
 """
@@ -39,3 +39,9 @@ liar = bytearray((W / "liar.zip").read_bytes())
 at = liar.index(b"PK\x01\x02")
 liar[at + 24:at + 28] = (10).to_bytes(4, "little")
 (W / "liar.zip").write_bytes(liar)
+
+# everything in one folder, twice: as a program that comes with the app, and its update
+for name, text in (("one folder", b"first"), ("one folder 2", b"second")):
+    with zipfile.ZipFile(W / f"{name}.zip", "w") as z:
+        z.writestr("PLAYER/PLAY.BAT", text)
+        z.writestr("PLAYER/DATA/SONG.TXT", text)

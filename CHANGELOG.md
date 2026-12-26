@@ -2,9 +2,12 @@
 
 ## Unreleased
 
-- **The Mac app has two drives of its own**, made at the first start: C: for programs and D: for what is made with them. A zip is unpacked
+- **The Mac app has two drives of its own**, made at the first start: C: for programs and D: for what is made with them. An archive is unpacked
   into a folder on C:, with a name DOS can type. A folder chosen is still used where it is, as C:, with the same D: beside it. "Show Drives in
   Finder" opens them.
+- **The Mac app opens the archives of the DOS days**: ZIP (also shrunk and imploded ones), LZH, ARJ, ARC and ZOO, and programs that unpack
+  themselves and are one of these. Every file is checked against its checksum before anything is written.
+- **DOSmusic comes with the Mac app** (free of charge, by ANSI Apps), on C: at the first start, so there is something to play at once.
 - **No VESA**, a setting of the Mac app: programs get a plain VGA (`machine = vgaonly`) in place of the S3 card, for old games that show a
   black screen with it, such as Get Saddam. With the Linux host the same is `machine = vgaonly` in the `.conf`.
 

@@ -4,6 +4,8 @@ import Foundation
 
 struct Drives {
     let c, d: URL
+    /// Which of the programs that come with the app were put on C:, as which version (Archive.putShipped).
+    let shipped: URL
 
     /// In Files on iPad and iPhone. On a Mac in Application Support, which needs no permission, in the App Store's sandbox too.
     static var own: Drives {
@@ -16,6 +18,7 @@ struct Drives {
     }
 
     init(in home: URL) {
+        shipped = home.appendingPathComponent("shipped.plist")
         c = home.appendingPathComponent("DOSBOOT", isDirectory: true)
         d = home.appendingPathComponent("DOSDATA", isDirectory: true)
     }
@@ -24,17 +27,17 @@ struct Drives {
         for drive in [c, d] { try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true) }
     }
 
-    /// A folder on C: that does not exist yet, for a zip of this name: one DOS can type, at most eight letters and digits.
-    func free(for zip: String) -> URL {
-        let plain = zip.applyingTransform(.stripDiacritics, reverse: false) ?? zip
+    /// A folder on C: that does not exist yet, for an archive of this name: one DOS can type, at most eight letters and digits.
+    func free(for name: String) -> URL {
+        let plain = name.applyingTransform(.stripDiacritics, reverse: false) ?? name
         let good = plain.uppercased().unicodeScalars.filter { ("A"..."Z").contains($0) || ("0"..."9").contains($0) || $0 == "_" || $0 == "-" }
-        var name = String(String.UnicodeScalarView(good.prefix(8)))
+        var short = String(String.UnicodeScalarView(good.prefix(8)))
         // what DOS keeps for its devices cannot be a folder
-        let device = ["CON", "PRN", "AUX", "NUL", "CLOCK"].contains(name) || (name.count == 4 && (name.hasPrefix("COM") || name.hasPrefix("LPT")) && name.last!.isNumber)
-        if name.isEmpty || device { name = "PROGRAM" }
-        var folder = c.appendingPathComponent(name, isDirectory: true), n = 2
+        let device = ["CON", "PRN", "AUX", "NUL", "CLOCK"].contains(short) || (short.count == 4 && (short.hasPrefix("COM") || short.hasPrefix("LPT")) && short.last!.isNumber)
+        if short.isEmpty || device { short = "PROGRAM" }
+        var folder = c.appendingPathComponent(short, isDirectory: true), n = 2
         while FileManager.default.fileExists(atPath: folder.path) {
-            folder = c.appendingPathComponent(name.prefix(8 - String(n).count) + String(n), isDirectory: true)
+            folder = c.appendingPathComponent(short.prefix(8 - String(n).count) + String(n), isDirectory: true)
             n += 1
         }
         return folder

@@ -1,0 +1,4 @@
+# The DOS programs that come with the Mac app: the archive's name and its SHA-256. The archives are not kept here; MIDIDOS_SHIPPED names the
+# folder that has them when the app is built, and an app built without it has none. Each may be passed on unchanged, by its own LICENCES.TXT.
+# DOSmusic 0.10.0, (c) 2026 ANSI Apps, free of charge
+DOSMUSIC.zip a7482f18393283ad589a806920a4f2f83f7c538b1e54725bb65281a848245b4d

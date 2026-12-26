@@ -36,7 +36,7 @@ final class Library: ObservableObject {
     @Published private(set) var folder: URL?             // a chosen one; nil: the app's own C:
     @Published private(set) var programs: [Program] = []
     @Published var problem: String?
-    @Published private(set) var unpacking: String?       // the name of the zip being unpacked
+    @Published private(set) var unpacking: String?       // the name of the archive being unpacked
     @AppStorage("cycles") var cycles = 8000
     @AppStorage("noVesa") var noVesa = false
     @AppStorage("midiName") var midiName = ""
@@ -49,6 +49,16 @@ final class Library: ObservableObject {
     init() {
         do { try drives.make() } catch { problem = "The drives could not be made: \(error.localizedDescription)" }
         defer { if folder == nil { rescan() } }
+        if let shipped = Bundle.main.url(forResource: "Shipped", withExtension: nil) {
+            let drives = self.drives
+            Task.detached {
+                let result = Result { try Archive.putShipped(from: shipped, onto: drives) }
+                await MainActor.run {
+                    if case .failure(let error) = result { self.problem = "A program that comes with mididos could not be put on drive C: \(error.localizedDescription)" }
+                    if self.folder == nil { self.rescan() }
+                }
+            }
+        }
         guard let data = UserDefaults.standard.data(forKey: "folder") else { return }
         var stale = false
         #if os(macOS)
@@ -92,17 +102,19 @@ final class Library: ObservableObject {
         rescan()
     }
 
-    /// A folder is used where it is, as C:. A zip is unpacked into a folder of its own on the app's C:.
+    /// A folder is used where it is, as C:. An archive is unpacked into a folder of its own on the app's C:.
     func open(_ url: URL) {
-        guard url.pathExtension.lowercased() == "zip" else { return use(url) }
-        let name = url.deletingPathExtension().lastPathComponent
         let scoped = url.startAccessingSecurityScopedResource()
+        if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            return use(url)
+        }
+        let name = url.lastPathComponent
         unpacking = name
         let drives = self.drives
         Task.detached {
             let result = Result {
-                try drives.make()
-                try Zip.unpack(url, into: drives.free(for: name))
+                try Archive.unpack(url, onto: drives)
             }
             if scoped { url.stopAccessingSecurityScopedResource() }
             await MainActor.run {
@@ -117,7 +129,7 @@ final class Library: ObservableObject {
 
     func rescan() {
         if let folder { return use(folder, remember: false) }
-        // deeper than in a chosen folder, which may be anything: a zip often has folders of its own
+        // deeper than in a chosen folder, which may be anything: an archive often has folders of its own
         do { programs = try Machine.programs(in: drives.c, depth: 4) } catch { problem = "C: could not be read: \(error.localizedDescription)" }
     }
 
@@ -204,7 +216,7 @@ struct StartView: View {
             } else {
                 Spacer()
                 Text("mididos").font(.largeTitle.bold())
-                Text("Runs DOS programs, for their sound and MIDI. Open a zip of one, which is unpacked to drive C:, or a folder that holds one. "
+                Text("Runs DOS programs, for their sound and MIDI. Open an archive of one (ZIP, LZH, ARJ, ARC or ZOO), which is unpacked to drive C:, or a folder that holds one. "
                      + "What programs save on drive D: is kept apart from them.")
                     .multilineTextAlignment(.center).padding()
                 Button("Open…") { choosing = true }.buttonStyle(.borderedProminent)
@@ -239,7 +251,7 @@ struct StartView: View {
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
             destinations = MIDIOutput.destinations().map(\.name)
         }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder, .zip]) { result in
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder] + Archive.kinds.compactMap { UTType(filenameExtension: $0) }) { result in
             switch result {
             case .success(let url): library.open(url)
             case .failure(let error): library.problem = "It could not be opened: \(error.localizedDescription)"

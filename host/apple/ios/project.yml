@@ -13,6 +13,7 @@ targets:
       - ../Sources/MididosKit
       - ../Runner/runner.c
       - ../../linux/report.c
+      - ../Unpack/unpack.c
       - path: ../../../build/ios/LICENCES.txt
         buildPhase: resources
       - path: ../../../build/ios/Assets.xcassets
