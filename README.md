@@ -24,6 +24,7 @@ tests/test_pad.sh             # the keyboard's and keymaps' logic, on this compu
 tests/test_midi.sh            # the MIDI queues and plugging, on this computer
 tests/test_report.sh          # what a program is told about the machine, on this computer
 tests/test_zip.sh             # the Apple app's unzipping, on a Mac
+tests/test_drives.sh          # the Apple app's own C: and D:, on a Mac
 ```
 
 Xcode, for the Apple apps:
@@ -33,7 +34,9 @@ MIDIDOS_UNSIGNED=1 scripts/build-release.sh   # build/release/mididos.app, for t
 scripts/build-ios.sh                          # the Xcode project of the iPad and iPhone app (needs XcodeGen)
 ```
 
-Open a folder, or a zip of one, then choose a program in it (`.EXE`, `.COM` or `.BAT`, with a DOS name). The folder is C:. The Mac's keyboard is
+The app keeps two drives: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them; Show Drives in Finder opens them. A zip
+is unpacked into a folder of its own on C:. A folder of yours can be opened too: it is C: where it is, with the same D:. Then choose a program
+(`.EXE`, `.COM` or `.BAT`, with a DOS name). The Mac's keyboard is
 the program's, and its mouse is direct: the DOS pointer is wherever the Mac's is over the picture (a game that turns with
 endless mouse movement stops at the picture's edge). On iPad and iPhone a drag moves the mouse, a tap clicks (two fingers: right button), and there is a
 keyboard with the keys DOS needs.

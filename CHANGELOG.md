@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The Mac app has two drives of its own**, made at the first start: C: for programs and D: for what is made with them. A zip is unpacked
+  into a folder on C:, with a name DOS can type. A folder chosen is still used where it is, as C:, with the same D: beside it. "Show Drives in
+  Finder" opens them.
 - **No VESA**, a setting of the Mac app: programs get a plain VGA (`machine = vgaonly`) in place of the S3 card, for old games that show a
   black screen with it, such as Get Saddam. With the Linux host the same is `machine = vgaonly` in the `.conf`.
 

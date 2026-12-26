@@ -13,23 +13,24 @@ struct Program: Identifiable, Hashable {
 }
 
 enum Machine {
-    /// Programs DOS can start, in the folder and the folders directly inside it. Only names DOS can type (8.3).
-    static func programs(in folder: URL) throws -> [Program] {
+    /// Programs DOS can start, in the folder and the folders inside it, `depth` of them deep. Only names DOS can type (8.3).
+    static func programs(in folder: URL, depth: Int = 1) throws -> [Program] {
         let files = FileManager.default
         func list(_ at: URL) throws -> [URL] {
             try files.contentsOfDirectory(at: at, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
         }
         var found: [Program] = []
-        for item in try list(folder) {
-            if (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                guard isShortName(item.lastPathComponent) else { continue }
-                for inner in (try? list(item)) ?? [] where isProgram(inner.lastPathComponent) {
-                    found.append(Program(path: "\(item.lastPathComponent)\\\(inner.lastPathComponent)".uppercased()))
+        func look(_ items: [URL], _ before: String, _ deeper: Int) {
+            for item in items {
+                let name = item.lastPathComponent
+                if (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                    if deeper > 0, isShortName(name) { look((try? list(item)) ?? [], before + name + "\\", deeper - 1) }
+                } else if isProgram(name) {
+                    found.append(Program(path: (before + name).uppercased()))
                 }
-            } else if isProgram(item.lastPathComponent) {
-                found.append(Program(path: item.lastPathComponent.uppercased()))
             }
         }
+        look(try list(folder), "", depth)
         return found.sorted { $0.path < $1.path }
     }
 
@@ -65,15 +66,15 @@ enum Machine {
         let errorDescription: String?
     }
 
-    /// Writes the settings file the emulator is given, into `scratch`, and returns it. `midi`: a MIDI output is chosen.
-    static func prepare(folder: URL, program: Program, cycles: Int, noVesa: Bool = false, midi: Bool, version: String, scratch: URL) throws -> URL {
-        guard !folder.path.contains("\"") else {
+    /// Writes the settings file the emulator is given, into `scratch`, and returns it. `folder` is C:, `data` is D:. `midi`: a MIDI output is chosen.
+    static func prepare(folder: URL, data: URL?, program: Program, cycles: Int, noVesa: Bool = false, midi: Bool, version: String, scratch: URL) throws -> URL {
+        guard !folder.path.contains("\""), data?.path.contains("\"") != true else {
             throw Failure(errorDescription: "The folder's name has a quotation mark in it, which DOS cannot take. Rename the folder.")
         }
         let plain = scratch.appendingPathComponent("machine.conf")
         let told = scratch.appendingPathComponent("run.conf")
         try MachineConfig(cycles: cycles, midiToHost: false, noVesa: noVesa)
-            .text(folder: folder.path, program: command(for: program))
+            .text(folder: folder.path, data: data?.path, program: command(for: program))
             .write(to: plain, atomically: false, encoding: .utf8)
         let written = version.withCString { versionText in
             device.withCString { deviceText in

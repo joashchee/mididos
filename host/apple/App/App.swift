@@ -30,10 +30,10 @@ struct MididosApp: App {
     }
 }
 
-/// The folder chosen, remembered between launches, and the settings.
+/// What is C: (the app's own drive, or a folder chosen, remembered between launches), and the settings.
 @MainActor
 final class Library: ObservableObject {
-    @Published private(set) var folder: URL?
+    @Published private(set) var folder: URL?             // a chosen one; nil: the app's own C:
     @Published private(set) var programs: [Program] = []
     @Published var problem: String?
     @Published private(set) var unpacking: String?       // the name of the zip being unpacked
@@ -43,8 +43,12 @@ final class Library: ObservableObject {
 
     private var midi: MIDILink?
     private var opened: URL?
+    let drives = Drives.own
+    var c: URL { folder ?? drives.c }
 
     init() {
+        do { try drives.make() } catch { problem = "The drives could not be made: \(error.localizedDescription)" }
+        defer { if folder == nil { rescan() } }
         guard let data = UserDefaults.standard.data(forKey: "folder") else { return }
         var stale = false
         #if os(macOS)
@@ -52,7 +56,7 @@ final class Library: ObservableObject {
         #else
         let options: URL.BookmarkResolutionOptions = []
         #endif
-        // a folder that is gone is not worth an error at launch: the start screen asks for one
+        // a folder that is gone is not worth an error at launch: the app's own C: shows
         if let url = try? URL(resolvingBookmarkData: data, options: options, bookmarkDataIsStale: &stale) { use(url, remember: stale) }
     }
 
@@ -79,52 +83,45 @@ final class Library: ObservableObject {
         }
     }
 
-    /// A folder is used where it is. A zip is unpacked into the app's own folder first, and that copy is used.
+    /// Back to the app's own C:.
+    func useOwn() {
+        opened?.stopAccessingSecurityScopedResource()
+        opened = nil
+        folder = nil
+        UserDefaults.standard.removeObject(forKey: "folder")
+        rescan()
+    }
+
+    /// A folder is used where it is, as C:. A zip is unpacked into a folder of its own on the app's C:.
     func open(_ url: URL) {
         guard url.pathExtension.lowercased() == "zip" else { return use(url) }
         let name = url.deletingPathExtension().lastPathComponent
         let scoped = url.startAccessingSecurityScopedResource()
         unpacking = name
+        let drives = self.drives
         Task.detached {
-            let result = Result { () -> URL in
-                let folder = try Library.freeFolder(named: name)
-                try Zip.unpack(url, into: folder)
-                return folder
+            let result = Result {
+                try drives.make()
+                try Zip.unpack(url, into: drives.free(for: name))
             }
             if scoped { url.stopAccessingSecurityScopedResource() }
             await MainActor.run {
                 self.unpacking = nil
                 switch result {
-                case .success(let folder): self.use(folder)
+                case .success: self.useOwn()
                 case .failure(let error): self.problem = "\(name) could not be unpacked. \(error.localizedDescription)"
                 }
             }
         }
     }
 
-    /// A folder that does not exist yet, for a zip's contents: in Files on iPad and iPhone, in Application Support on a Mac.
-    nonisolated static func freeFolder(named name: String) throws -> URL {
-        let files = FileManager.default
-        #if os(macOS)
-        let base = try files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("mididos/Programs", isDirectory: true)
-        #else
-        let base = try files.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        #endif
-        try files.createDirectory(at: base, withIntermediateDirectories: true)
-        var folder = base.appendingPathComponent(name, isDirectory: true)
-        var n = 2
-        while files.fileExists(atPath: folder.path) {
-            folder = base.appendingPathComponent("\(name) \(n)", isDirectory: true)
-            n += 1
-        }
-        return folder
+    func rescan() {
+        if let folder { return use(folder, remember: false) }
+        // deeper than in a chosen folder, which may be anything: a zip often has folders of its own
+        do { programs = try Machine.programs(in: drives.c, depth: 4) } catch { problem = "C: could not be read: \(error.localizedDescription)" }
     }
 
-    func rescan() { if let folder { use(folder, remember: false) } }
-
     func run(_ program: Program, in session: Session) {
-        guard let folder else { return }
         let scratch = FileManager.default.temporaryDirectory
         let destination = MIDIOutput.destinations().first { $0.name == midiName }
         do {
@@ -135,7 +132,8 @@ final class Library: ObservableObject {
             mm_set_midi(nil, nil)
         }
         do {
-            let conf = try Machine.prepare(folder: folder, program: program, cycles: cycles, noVesa: noVesa, midi: destination != nil,
+            try drives.make()
+            let conf = try Machine.prepare(folder: c, data: drives.d, program: program, cycles: cycles, noVesa: noVesa, midi: destination != nil,
                                            version: Machine.version, scratch: scratch)
             session.start(conf: conf, scratch: scratch)
         } catch {
@@ -169,12 +167,21 @@ struct StartView: View {
     @State private var licences = false
     @State private var destinations: [String] = []
 
+    /// Where the drives are, for copying files in and out. On iPad and iPhone the Files app shows them.
+    @ViewBuilder private var showDrives: some View {
+        #if os(macOS)
+        Button("Show Drives in Finder") { NSWorkspace.shared.activateFileViewerSelecting([library.drives.c, library.drives.d]) }
+        #endif
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            if let folder = library.folder {
+            if library.folder != nil || !library.programs.isEmpty {
                 HStack {
-                    Label(folder.lastPathComponent, systemImage: "folder").font(.headline)
+                    Label(library.folder?.lastPathComponent ?? "Drive C:", systemImage: library.folder == nil ? "internaldrive" : "folder").font(.headline)
+                    if library.folder != nil { Button("Back to Drive C:") { library.useOwn() } }
                     Spacer()
+                    showDrives
                     Button("Open…") { choosing = true }
                 }
                 .padding()
@@ -197,9 +204,11 @@ struct StartView: View {
             } else {
                 Spacer()
                 Text("mididos").font(.largeTitle.bold())
-                Text("Runs DOS programs, for their sound and MIDI. Open a folder that holds one, or a zip of it.")
+                Text("Runs DOS programs, for their sound and MIDI. Open a zip of one, which is unpacked to drive C:, or a folder that holds one. "
+                     + "What programs save on drive D: is kept apart from them.")
                     .multilineTextAlignment(.center).padding()
                 Button("Open…") { choosing = true }.buttonStyle(.borderedProminent)
+                showDrives.padding(.top, 8)
                 Spacer()
             }
             Divider()
@@ -222,6 +231,10 @@ struct StartView: View {
             }
             .padding(8)
         }
+        #if os(macOS)
+        // programs may have been copied in meanwhile
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in if library.problem == nil { library.rescan() } }
+        #endif
         .onAppear { destinations = MIDIOutput.destinations().map(\.name) }
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
             destinations = MIDIOutput.destinations().map(\.name)

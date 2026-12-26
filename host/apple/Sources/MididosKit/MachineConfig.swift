@@ -23,8 +23,9 @@ public struct MachineConfig {
         #endif
     }
 
-    /// `folder` is mounted as C: and `program` run; the emulator ends when it does.
-    public func text(folder: String, program: String) -> String {
+    /// `folder` is mounted as C:, `data` as D:, and `program` run; the emulator ends when it does.
+    public func text(folder: String, data: String? = nil, program: String) -> String {
+        let d = data.map { "\nmount d \"\($0)\"" } ?? ""
         let midi = midiToHost ? "mididevice = default\nmidiconfig = frontend" : "mididevice = none"
         return """
         [dosbox]
@@ -58,7 +59,7 @@ public struct MachineConfig {
         joysticktype = none
         [autoexec]
         @echo off
-        mount c "\(folder)"
+        mount c "\(folder)"\(d)
         c:
         \(program)
         exit
