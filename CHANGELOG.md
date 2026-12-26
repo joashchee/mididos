@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **No VESA**, a setting of the Mac app: programs get a plain VGA (`machine = vgaonly`) in place of the S3 card, for old games that show a
+  black screen with it, such as Get Saddam. With the Linux host the same is `machine = vgaonly` in the `.conf`.
+
 ## 0.4.1 (2026-12-26, not released)
 
 - **A big chord keeps its notes** in the built-in synthesizer (Neumetik MIDI synced again): with every voice in use, notes that started at the

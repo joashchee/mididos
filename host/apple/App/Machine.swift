@@ -66,13 +66,13 @@ enum Machine {
     }
 
     /// Writes the settings file the emulator is given, into `scratch`, and returns it. `midi`: a MIDI output is chosen.
-    static func prepare(folder: URL, program: Program, cycles: Int, midi: Bool, version: String, scratch: URL) throws -> URL {
+    static func prepare(folder: URL, program: Program, cycles: Int, noVesa: Bool = false, midi: Bool, version: String, scratch: URL) throws -> URL {
         guard !folder.path.contains("\"") else {
             throw Failure(errorDescription: "The folder's name has a quotation mark in it, which DOS cannot take. Rename the folder.")
         }
         let plain = scratch.appendingPathComponent("machine.conf")
         let told = scratch.appendingPathComponent("run.conf")
-        try MachineConfig(cycles: cycles, midiToHost: false)
+        try MachineConfig(cycles: cycles, midiToHost: false, noVesa: noVesa)
             .text(folder: folder.path, program: command(for: program))
             .write(to: plain, atomically: false, encoding: .utf8)
         let written = version.withCString { versionText in

@@ -38,6 +38,7 @@ final class Library: ObservableObject {
     @Published var problem: String?
     @Published private(set) var unpacking: String?       // the name of the zip being unpacked
     @AppStorage("cycles") var cycles = 8000
+    @AppStorage("noVesa") var noVesa = false
     @AppStorage("midiName") var midiName = ""
 
     private var midi: MIDILink?
@@ -134,7 +135,7 @@ final class Library: ObservableObject {
             mm_set_midi(nil, nil)
         }
         do {
-            let conf = try Machine.prepare(folder: folder, program: program, cycles: cycles, midi: destination != nil,
+            let conf = try Machine.prepare(folder: folder, program: program, cycles: cycles, noVesa: noVesa, midi: destination != nil,
                                            version: Machine.version, scratch: scratch)
             session.start(conf: conf, scratch: scratch)
         } catch {
@@ -207,6 +208,8 @@ struct StartView: View {
                     ForEach([3000, 8000, 20000, 80000], id: \.self) { Text("\($0) cycles").tag($0) }
                 }
                 .fixedSize()
+                Toggle("No VESA", isOn: $library.noVesa).fixedSize()
+                    .help("A plain VGA. Try it when an old game shows a black screen. Programs that need more than VGA will not run with it.")
                 Picker("MIDI", selection: $library.midiName) {
                     Text("None").tag("")
                     ForEach(destinations, id: \.self) { Text($0).tag($0) }

@@ -6,10 +6,13 @@ import Foundation
 public struct MachineConfig {
     public var cycles: Int
     public var midiToHost: Bool
+    /// A plain VGA, for a program that goes wrong with an SVGA card.
+    public var noVesa: Bool
 
-    public init(cycles: Int = 8000, midiToHost: Bool = true) {
+    public init(cycles: Int = 8000, midiToHost: Bool = true, noVesa: Bool = false) {
         self.cycles = cycles
         self.midiToHost = midiToHost
+        self.noVesa = noVesa
     }
 
     public static var cpuCore: String {
@@ -25,7 +28,7 @@ public struct MachineConfig {
         let midi = midiToHost ? "mididevice = default\nmidiconfig = frontend" : "mididevice = none"
         return """
         [dosbox]
-        machine = svga_s3
+        machine = \(noVesa ? "vgaonly" : "svga_s3")
         memsize = 16
         [cpu]
         core = \(Self.cpuCore)
