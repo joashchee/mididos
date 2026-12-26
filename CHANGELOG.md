@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 (2026-12-26, not released)
 
 - **A big chord keeps its notes** in the built-in synthesizer (Neumetik MIDI synced again): with every voice in use, notes that started at the
   same instant used to take each other's voices. Drums struck twice at once no longer stack up either, so the reference song's peaks are lower,
