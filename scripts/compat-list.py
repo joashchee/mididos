@@ -10,6 +10,21 @@ def rows():
     with open(os.path.join(ROOT, "compat", "programs.tsv"), newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f, delimiter="\t"))
 
+SEEN = {"starts": "Starts", "settings": "Starts with a setting", "installer": "Its installer runs"}
+def tried():
+    with open(os.path.join(ROOT, "compat", "survey.tsv"), newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
+
+def survey():
+    ss = tried()
+    out = ['<a id="survey"></a>', "## Started only", "",
+           f"{len(ss)} freely offered programs, mostly games, from the [test list of the DOSBox-X project](https://github.com/joncampbell123/msdostest) (MIT), each started for about",
+           "22 seconds on 2026-12-26 in mididos 0.4.1 on a computer set up as an R36S, with Enter pressed three times, and judged by its pictures. **Nobody played them or listened to them**, and none",
+           "of it is about speed on a handheld. The two columns on the right are that project's own ratings of DOSBox-X and of DOSBox SVN (2018 to 2022), which were given by playing.",
+           "The speed is the one that project used, in cycles (20000 where it used the highest); mididos itself sets 8000.", "",
+           "| Program | mididos | What was seen | Cycles | DOSBox-X | DOSBox SVN |", "|---|---|---|---|---|---|"]
+    return out + [f"| {r['program']} | {SEEN[r['result']]} | {r['seen']} | {r['cycles']} | {r['dosboxx'].capitalize()} | {r['dosbox_svn'].capitalize()} |" for r in ss] + [""]
+
 def check(rs):
     bad = []
     seen = set()
@@ -28,7 +43,7 @@ def check(rs):
 def md(rs):
     out = ["# DOS programs tried with mididos", "",
            "What has been run under mididos, and what happened. **This is not a promise**: each entry says exactly what was tried, on what, and what was not.",
-           "A program is listed only after someone ran it. Programs are not provided here; bring your own copy (the SHA-256 is of the archive that was tested).", "",
+           "A program is listed only after someone ran it; those only [started](#survey) are at the end. Programs are not provided here; bring your own copy (the SHA-256 is of the archive that was tested).", "",
            "*Tested on a real R36S* means a handheld running Pockette. *Tested on a computer* means mididos on a computer set up as an R36S (same emulator and",
            "settings, no real sound output, speed or buttons): a good sign, not proof for the handheld.", ""]
     order = {"works": 0, "partly": 1, "fails": 2}
@@ -47,10 +62,10 @@ def md(rs):
                 f"- **Settings to change:** {r['settings'] or 'none'}."]
         if r["notes"].strip(): out.append(f"- **Notes:** {r['notes']}.")
         out.append("")
-    return "\n".join(out)
+    return "\n".join(out + survey())
 
 rs = rows()
-bad = check(rs)
+bad = check(rs) + [f"survey: {r['program']}: {r['result']!r}" for r in tried() if r["result"] not in SEEN or len(r["sha256"]) != 64]
 if bad:
     print("\n".join(bad), file=sys.stderr); sys.exit(1)
 if "--check" in sys.argv:

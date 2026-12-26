@@ -12,3 +12,5 @@
 - No program, driver, manual or sound file is stored here. `sha256` is of the archive the tested copy came from, so a copy can be
   recognised; `source` names where it came from.
 - A program whose licence does not allow it to be passed on is listed (name, version, result) but never provided by us: people bring their own.
+- **`survey.tsv`** is the short record of programs only started, not used: they opened, and nothing more is claimed. Its two last ratings are the DOSBox-X project's (`msdostest`, MIT). A program
+  that is then really tried gets a row in `programs.tsv` too.

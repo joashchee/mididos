@@ -1,0 +1,90 @@
+program	needs	cycles	result	seen	dosboxx	dosbox_svn	source	sha256
+3D Benchmark (Superscape)		20000	starts		PASS	PASS	https://archive.org/download/msdos_3DBENCH_shareware/3DBENCH.zip	06ef8452fb594dd1c6b66fa74861412416f76263adaa3e937a192022c84a7d62
+3D Cube		45000	starts		PASS	PASS	https://image.dosgamesarchive.com/games/3dcube.zip	51545f09fc60643bb1cb0ce0344bd619ac9aee60a602c4a86c6c50964df2864c
+3D Maze		10000	starts		PASS	PASS	https://archive.org/download/msdos_3DMAZE_shareware/3DMAZE.zip	0cf735e5c3e0b030999cb983d066d20deb688d8df821f750eb5bc4d5f2f14950
+Action Supercross		45000	starts		PASS	PASS	https://archive.org/download/msdos_ACROSS_shareware/msdos_ACROSS_shareware.zip	03d5190bd1f0ab3efd09ccc7d0bfbcb05a6773d95fd341979cd687f13718c4dc
+Alien Rampage		45000	starts		PASS	PASS	https://archive.org/download/msdos_sdramp_shareware/msdos_sdramp_shareware.zip	1895adb10278feccca743c122a75c3b893c1fc99734e2b8bf82722520b3dfc8a
+Apples And Oranges		45000	starts		PASS	PASS	https://archive.org/download/msdos_APP_ORG_shareware/APP_ORG.zip	f72f3a56277366225381cde6e7bdbefee16bc78133cb3af47721d9f89e25c2ca
+Big Math Attack		10000	starts		PASS	PASS	https://archive.org/download/msdos_BIGMAT10_shareware/BIGMAT10.zip	cce9e2e6edc3ea26c818ed23c8a2e6e1a456e372ee87809ef59ec018f2c631ae
+Bip Bop II		8000	starts		PASS	PASS	https://archive.org/download/msdos_BIPBOP_shareware/BIPBOP.zip	c9d7b1cd2d34c72e2d8291ed976e31d67fcb90abe482dd32c0b94e0a51f8c7ff
+Blake Stone: Aliens of Gold		45000	starts		PASS	PASS	https://archive.org/download/BlakeStoneAliensOfGold/BSTONE.ZIP	408489f7fbc322dd921eb84ca0a33b02138059c152a81f5c5844f313895e1f42
+CD-Man		5000	starts		PASS	PASS	https://archive.org/download/msdos_shareware_fb_CDMAN/CDMAN.ZIP	66d31dfe247d5cbc255c640edbb1aa41d5eded5f5db6bdfd4b156373dba9b69d
+Checkers (ImageSoft)		45000	starts		PASS	PASS	https://archive.org/download/msdos_festival_CHECKERS/CHECKERS.ZIP	7bb81dc4ad9fb767c9c814b517384c1c1b10d0632cda2078707d3b4183f34fa9
+Chinese Checkers (ImageSoft)		45000	starts		PASS	PASS	https://archive.org/download/msdos_festival_CC12/CC12.ZIP	479614f401ae427ea24e068f3bbd11b32b7fa9f2345df1879d630f0abe307599
+Chinese Chess 1.01		500	starts		PASS	PASS	https://archive.org/download/msdos_C_CHESS_shareware/C_CHESS.zip	7a5ca9d53c939b4bd473e0311467558f611171478d021f4fc1c41a6d565b0582
+Comfy		10000	starts		PASS	PASS	https://archive.org/download/msdos_COMFY_shareware/COMFY.ZIP	d8cf4aad08dce1748966f58f3609675ce10bb7941a49a967cc49d3ba2f1f95bf
+Commander Keen 1: Marooned on Mars	VGA	8000	starts		PASS	PASS	https://archive.org/download/commander_keen_volume_one_131/keen.zip	62d58adf9a3076e95a80e291845d3ad4a64a650b72d3f8fa3db3f46d39549989
+Commander Keen: Xmas 2010		45000	starts		PASS	PASS	https://archive.org/download/msdos_XMAS2010V1.0_shareware/XMAS2010_v1.0.zip	7e7269d3f9a3485546d12892ce715cb391b3fb1a6173344cc2398fded5b45270
+Cosmo's Cosmic Adventure		45000	installer	its installer; the game itself was not installed	PASS	PASS	https://image.dosgamesarchive.com/games/1cosmo.zip	04694fc2131159bf0937d348a2936be3416000511b53db1cc9d59bc61e83e042
+Crazy Drake 1.0		45000	starts		PASS	PASS	https://archive.org/download/msdos_CDRAKE_shareware/msdos_CDRAKE_shareware.zip	c1559bba05ad299c6a2854317acbcb5087d558f65c33453dc21b21bb37f62da7
+Crystal Pixels		45000	starts		PASS	PASS	https://archive.org/download/msdos_cryxtels_shareware/cryxtels.zip	ac8cc956eb305ba903b10e36b4213e016ec52f7feb898c986c5095423cea764f
+Cyril Cyberpunk		45000	starts		PASS	PASS	https://archive.org/download/msdos_CYBERKID_shareware/CYBERKID.zip	f8b24f86035886c0c1ebf5d6f16fa0db61a17b2a4744d4608e94ba6f4bc5ad4f
+Daggerfall demo		45000	starts		PASS	PASS	https://archive.org/download/TheElderScrollsDaggerfall_1020/dagdemo.zip	8e970f91a9137e58bfa28780c8b1403aba46458181f5840158c9f4643ef4514a
+Dangerous Dave (VGA)		8000	starts		PASS	PASS	https://archive.org/download/msdos_DDAVEVGA_shareware/DDAVEVGA.zip	5ec9fcfd3f080baf85dae989b55802a899d97e07d26e40d0029e5007f8040f32
+Dark Ages	EGA	5000	starts		PASS	PASS	https://archive.org/download/msdos__1DARK_shareware/_1DARK.zip	d8c45cbc8873d7d63658fef559cfceb2f5af9390841f06f29d16139a90057eb6
+Dope Wars		5000	starts		PASS	PASS	https://archive.org/download/DopeWars1985HappyHackerFoundationStrategySimulation/DopeWars.zip	7536b90acb09d4313bd4f215c569e932cb7f8d880141e405502f939516e5da16
+Double Link		45000	starts		PASS	PASS	https://archive.org/download/msdos_DOUBLINK_shareware/DOUBLINK.zip	c7f18f4dd66bc0b34950ef8c66a23c6ccd80389700c6facf332453be12f1ed9f
+Down by the Laituri		45000	starts		PASS	PASS	https://archive.org/download/msdos_DBTL_shareware/msdos_DBTL_shareware.zip	f67dec68b71464dabe73026785d1a67a8d38b74a6ab0d1f6e1584cff337c7a81
+Duke Nukem II		45000	starts		PASS	PASS	https://archive.org/download/msdos_DUKE2_shareware/DUKE2.zip	b5d4a0bface1e90cb93b32addca65d50bfd862807163696ab1708670703bc118
+Electro Man		45000	starts		PASS	PASS	https://image.dosgamesarchive.com/games/electrom.zip	b9cac8edc0708625c70e992f62ed8adacf9013b82eb3b149ecd0b2504dbeac47
+Ephesians 6:12		15000	starts		PASS	PASS	https://archive.org/download/EPH6GAME/EPH6GAME.zip	f7a020aeeac505ee0898c9e0e4ad2f5bd3341386014ced440dbb94bb36d0c2ba
+FBI (Frugal Bounty Hunters)		45000	starts		PASS	PASS	https://archive.org/download/msdos_FBI_shareware/FBI.zip	08329be4a3db3d5e2ccc2846bb4ed210cff14beeb64f5c3775e3c5772a566cd9
+FBI Fred		4000	starts	its first question	PASS	PASS	https://archive.org/download/msdos_FBI_Fred_1992/FBI_Fred_1992.zip	f24361bd89a33c8b77d35d4c228afaab64ef7858d00c4f3c641ac224c3b71893
+Galactic Battle		45000	starts		PASS	FAIL	https://archive.org/download/msdos_GALAGA_shareware/GALAGA.zip	30421604bfe52b8cdd5656d7c84f808ecc7f949dea590e9b48e5954fb8358e47
+GateWorld		45000	starts		PASS	PASS	https://archive.org/download/msdos_1GATE_shareware/1GATE.zip	277eb3bcf22c82d4ecbd740ffc053756d8ac354d128fea5fd19f8bf605a8dbf8
+Get Saddam	VGA	8000	settings	a black screen, but with machine = vgaonly it starts	PASS	PASS	https://archive.org/download/msdos_SADAM_shareware/SADAM.zip	abd5ef03af94cc5bca95c52083183d56a03feac31dbaea995ba3bdcf92dadeab
+Golden Flute IV		10000	starts	its sound driver installed itself and it was measuring the speed; the game not seen	PASS	PASS	https://archive.org/download/msdos_shareware_fb_GFLUTE4/GFLUTE4.ZIP	43c1668770fd8d0ab251d2a70c1b2f407e1a55444820c56cd4341f5d703e5d6a
+Graphic Workshop 6.1		15000	starts		PASS	PASS	https://archive.org/download/msdos_GRFWK61V_shareware/GRFWK61V.zip	cbef13154f923bbf9509e7e5ebeed7044940913212bdfeeb00c90c548e9493a2
+Guimo		40000	starts		PASS	PASS	https://archive.org/download/Guimo_1020/guimo_.zip	1aae080ce1acd99997be0a1b72f2f8ff25920dd569081520ce08756684bb3a3f
+Hardware Is?		45000	starts		PASS	PASS	https://archive.org/download/msdos_HW_shareware/HW.zip	927d5cbe2e730c7fd1eaedd638fc4d5ba7867f5973c124be726fff07f5a22aee
+Heretic: Shadow of the Serpent Riders		45000	starts		PASS	PASS	https://archive.org/download/HereticShadowOfTheSerpentRiders/Heretic.ZIP	0fb0622110f538ec2ee23e1325a4f645c275ad23355c4da2ff78918e99b2e8c7
+Hexxagon		12000	starts		PASS	PASS	https://archive.org/download/msdos_festival_HEXXAGON/HEXXAGON.ZIP	7a086cdd3f690c1ae746bf48ad8472afb2721ee93c2b1f4a818f13d3dd4f0650
+Igor: Objective Uikokahonia		45000	starts		PASS	PASS	https://archive.org/download/msdos_IGOR110_shareware/msdos_IGOR110_shareware.zip	c6493aa40593bf3cf00cdfded551abda8e5359c90e99582ad40485cdb2f17004
+Image-3D 1.8		45000	starts		PASS	PASS	https://archive.org/download/msdos_image_shareware/msdos_image_shareware.zip	b59276fc8cdbc3d922fa6968b5e7ec007ec6505abb11ecdccfa737b53032b4b9
+Jazz Jackrabbit		45000	starts		PASS	FAIL	https://archive.org/download/JazzJackrabbit/jazz.ZIP	50ce79295afe7cc22ba104eac20f5472bce01cf91e04934fd1f486dcb39f1ee6
+Jetpack 1.4		45000	starts		PASS	PASS	https://archive.org/download/msdos_JETPAK14_shareware/JETPAK14.zip	2c2b737784c4cd63fec89d8ca6ec65ea177d50b14bffc47af514714e33d34e22
+La Cosa Nostra		45000	starts		PASS	PASS	https://archive.org/download/msdos_LACOSAD_shareware/LACOSAD.zip	1676c0939aeec9eec3eba9257f88262391df240bc56b4b0ed9e21545720d8565
+LineWars II 1.05	SVGA_S3	45000	starts		PASS	PASS	http://linewars.patrickaalto.com/lw2r.zip	ee36efe2fbd001725b0ccf556ffa30d94f5921a2d4f1687a419f2eb20e238b41
+Llamatron 2112		10000	starts		PASS	PASS	https://archive.org/download/msdos_Llamatron-2112_shareware/Llamatron-2112.zip	0f80bc460f7d81367add4f5de759a28763ef93a9d3bd03f0c302c6d5fd57cb16
+Lunar Lander (Dekker)		45000	starts		PASS	PASS	https://archive.org/download/msdos_LUNARL_shareware/LUNARL.zip	4dcb162b9da5a8aec626130c0cf799aa9af2d533d322e1f6273b1d5d2f5f4d87
+Master of Orion demo		45000	starts		PASS	PASS	https://archive.org/download/MasterOfOrionDemo/moodemo.zip	9563474ab0fd805c54b5414c811a5db739a15e767ef0ed875eb12b6bb44bb398
+Mazeball		45000	starts		PASS	PASS	https://archive.org/download/msdos_MAZEBALL_shareware/MAZEBALL.zip	21875012b67b0d0da7705af4eb0acd5d8342b4400788e5144cd310c467dd1928
+Might and Magic III demo		12000	starts	the opening of its demo	PASS	PASS	https://archive.org/download/MightandMagicIIIIslesofTerra_1020/mm3.zip	ba1b146c680ec631ebc0f4d8e4b0ffd67bfb09d3f83d1e88c58f0d084b99539c
+Moraff's Entrap	SVGA_ET4000	45000	starts		PASS	PASS	https://image.dosgamesarchive.com/games/moraff.zip	94a7ae29a81cd03b76ca6754c7ad0827823e5a30c9a748f4808f043abed67377
+Mugshot		8000	starts		PASS	PASS	https://archive.org/download/msdos_festival_MUGSHOT/MUGSHOT.ZIP	879cfdce110d7ac28bfa4fc3742229eec238976a759919f5f8589a10df889c8e
+Noctis I		45000	starts		PASS	PASS	https://archive.org/download/msdos_noctis_i_shareware/noctis_i.zip	92329a45c31a4fc5a211afd2d356fda3bfc55ef4e01d61811bb4c1d6123ef552
+Overkill		8000	starts		PASS	PASS	https://archive.org/download/msdos_OVERKILL_shareware/OVERKILL.zip	4b8dffe9b3fd4b086cba104b5c6f26d84c65a6ab493cf616af14f5d67b64f367
+Painter's Apprentice		45000	starts		PASS	PASS	https://archive.org/download/msdos_PA_shareware/PA.zip	fcfffd8d08ac2b19f401a714b8495f69513d41ff2df6a521c03cfbefe7e55e97
+Paranoid		45000	starts		PASS	PASS	https://archive.org/download/msdos_Paranoid_shareware/paranoid.zip	c65bba789e7d59e6af97008d2ee0257210db8c4ed5e437392f7b2dde597a237f
+Pipe demo		45000	starts	an empty frame with "Press any key"; the chart calls that a fault too	FAIL	FAIL	https://archive.org/download/msdos_PIPEDEMO_shareware/PIPEDEMO.zip	e623dae8db88705694f458ec25ad37c724dffb7d37b1b3c14268c9b60e290de0
+Popcorn (Lacral, 1988)	CGA	300	starts	its title, slowly being drawn at the 300 cycles the chart uses	PASS	PASS	https://archive.org/download/POPCORN_DOS/POPCORN.zip	e1c44392ce2976ce57a3bdd50c606edaa25459f7f7a37172d7c9c14d93b74f5f
+Pyro II 2.2		12000	starts		PASS	PASS	https://archive.org/download/msdos_PYRO223_shareware/PYRO223.zip	19591b443370e3c31339513635968b6a658b78b6d630e62b7f09574932054977
+Revenge of Frogger		10000	starts		PASS	PASS	https://archive.org/download/msdos_festival_ROF/ROF.ZIP	52c112ab7dec5e024ed7775478ac8d88c15ee08ca32df29bc6fac850a75ee70b
+Rings of the Magi		45000	starts		PASS	PASS	https://image.dosgamesarchive.com/games/1rotm.zip	15cc1a640f90423ac35c10ec7525a7ac29e30b13f6958a57b4db095fd93b8bc4
+Scorched Earth 1.5		45000	starts		PASS	PASS	https://archive.org/download/msdos_SCORCH15_shareware/SCORCH15.zip	002117403b50071639e293a9005658e4a51c0b0740965fb157a03db38caca395
+Scream Tracker 3.21		45000	starts		PASS	PASS	https://archive.org/download/msdos_scrmt321_shareware/scrmt321.zip	b24a25faff9ee424e95b8f3da5c3ed25cca37cca5fb6e81b8f61f30c29c49c6e
+Screen Font Editor		15000	starts		PASS	PASS	https://archive.org/download/msdos_SCRFE100_shareware/SCRFE100.zip	21a7aef17077d847fb62bed09689cb959065837bebf3a130d3c6d30e6bfc1f96
+Scubaman's Quest 1.0		10000	starts		PASS	PASS	https://archive.org/download/msdos_SUBQUEST_shareware/SUBQUEST.zip	94d7a4f9ea00a80df5877294bb3fbeaca4e9347c05856453a94a24fd3629f185
+Secret Agent	EGA	5000	starts		PASS	PASS	https://archive.org/download/SecretAgent_945/AGENT.ZIP	b6e7a33bc35ee07229fa827313846ce7ab02643f8b41b65cf44e3a935d64f49f
+Skunny: Lost in Space		45000	starts		PASS	FAIL	https://archive.org/download/msdos_LSPACE_shareware/LSPACE.zip	c24e5bc5e41fe1fe9f6fe419227ddd03c0bd9df2f41847d7a5fd2e83661825e7
+Skunny: Save Our Pizzas		45000	starts		PASS	PASS	https://archive.org/download/msdos_PIZZA_shareware/PIZZA.zip	d060e4ecec3465c25cf1dee9429ece679afcaf59eae0ab2ed9a1359bef74e86e
+Slicks 'n' Slide		45000	starts		PASS	PASS	https://archive.org/download/msdos_SLIX130D_shareware/msdos_SLIX130D_shareware.zip	53571300c5489daa3164c36eeeca6c48163ea0e7e9188398d28cfe3d61f518d6
+Snackman		45000	starts		PASS	PASS	https://archive.org/download/msdos_SNACKMAN_shareware/SNACKMAN.zip	58e465faf4fc659ea6c2d759bbd8e90dcc95358c8ef40d7d26a430ac14d16a6f
+Stargunner		45000	starts		PASS	PASS	https://archive.org/download/msdos_STARGUNNER_shareware/STARGUNNER.zip	4152b2300b3a7c7d3faffeea5178b5094d77e1888b758689a8822291a8244ec0
+Superscape Virtual Realities		10000	starts		PASS	PASS	https://archive.org/download/msdos_SUPERVR_shareware/SUPERVR.zip	e3d1b11a7bd18fc9c1d5ed77073a1a4cb9787585a45af7f650812859a6289828
+Text Mode MegaRace		8000	starts		PASS	PASS	https://www.pixelships.com/files/textmodemegarace.zip	7988a2ff6f1c50fd1196652e8c66322735b508c4ac83ee654020b6f866fd1f70
+The Adventures of Captain Comic		10000	starts		PASS	PASS	https://archive.org/download/TheAdventuresOfCaptainComic/comic.ZIP	3eac04913b00598a855214e7d600841bfca2001478c654325433534c7cf88f26
+The Catacomb Abyss 3-D		10000	starts		PASS	PASS	https://archive.org/download/msdos_CATABYSS_shareware/CATABYSS.zip	dd3d2b3424f82a5848bb6ad39ad4b65ac913433887a145a1579479166cc5dcea
+The Hidden Below demo		45000	installer	its installer, unpacking; the game itself not started	PASS	PASS	https://image.dosgamesarchive.com/games/thb.zip	10c2be7174a10b2b62403c91eb0c3b6f0ea54a0e48d217e15849e8e353d61680
+The Noid		10000	starts		PASS	PASS	https://archive.org/download/msdos_NOID2_shareware/NOID2.zip	1a3f3a2231795afcd3dc16eb7637442a2247f18e822e5b98537c2151d4015b53
+The Universe		8000	starts		PASS	PASS	https://archive.org/download/msdos_UNIVERSE_shareware/UNIVERSE.zip	53387811dfda7768ef6f1eb418f5c43a13957b75acce0c39512e5481827a1507
+Ungaria		45000	starts		PASS	FAIL	https://archive.org/download/msdos_UNGARIA_shareware/UNGARIA.zip	041d9f7d739ea4b94ccaa441a360bf49b2cf556988264c7374a9ae62650780d7
+Vampyr		5000	starts		PASS	PASS	https://archive.org/download/msdos_VAMPYR_shareware/VAMPYR.zip	51d26f03f39b0092f48a60f793dae62ea9e5ac41d01257e547e093fbcdf4afac
+VGA Magic		5000	starts		PASS	PASS	https://archive.org/download/msdos_shareware_fb_VGAMAGIC/VGAMAGIC.ZIP	57a33d10ffddc64ed79e5688bc84894a570612ac4ce5a81ec845207306c0d096
+Wari		45000	starts		PASS	PASS	https://image.dosgamesarchive.com/games/wari14.zip	788e2bd9714cd0d0a727248d574b8a2e124393c67bba90d112ac965241b4cda5
+Whacker Tracker 1.0		10000	starts		PASS	FAIL	https://archive.org/download/msdos_WHACKE_shareware/WHACKE.ZIP	f9266786a9bd942eb7077470ea860c8e99d15ebbb2eddccc65e7d185407d9d1d
+Wolfenstein 3-D 1.4		45000	starts		PASS	PASS	https://archive.org/download/Wolfenstein3d/Wolfenstein3dV14sw.ZIP	0e7a7275ff910af104f6050926b51dbeeea89fa03afbd4c5019c0e7153dd42f7
+Xargon		45000	starts		PASS	PASS	https://image.dosgamesarchive.com/games/Xargon_Commercial.zip	16211df28b6b12822d6fc46e3f915ad0e55de07c656f72160e344f32a37f9c18
+Xmas 2017 (Foone Turing)	CGA	300	starts		PASS	PASS	https://github.com/foone/xmas2017/releases/download/xmas2019/xmas2019.zip	df2e0de1ba00efa0af726b03f7a46447cff5ffe8d486a3ff16a281e9440fcf9e
+Xox		45000	starts		PASS	PASS	https://archive.org/download/msdos_XOX_shareware/XOX.zip	83bd2fd85df2861b8c78e5cbf7495496b68b1f2f5a49ab5bb885ef12694d0107
+Yiff!		45000	starts		PASS	PASS	https://archive.org/download/msdos_Yiff_shareware/yiff.zip	589371c3353377d8efcba3344fa72e9a3792d7da7411fc3d9ff21478c8bb897c

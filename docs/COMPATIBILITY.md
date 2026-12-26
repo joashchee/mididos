@@ -1,7 +1,7 @@
 # DOS programs tried with mididos
 
 What has been run under mididos, and what happened. **This is not a promise**: each entry says exactly what was tried, on what, and what was not.
-A program is listed only after someone ran it. Programs are not provided here; bring your own copy (the SHA-256 is of the archive that was tested).
+A program is listed only after someone ran it; those only [started](#survey) are at the end. Programs are not provided here; bring your own copy (the SHA-256 is of the archive that was tested).
 
 *Tested on a real R36S* means a handheld running Pockette. *Tested on a computer* means mididos on a computer set up as an R36S (same emulator and
 settings, no real sound output, speed or buttons): a good sign, not proof for the handheld.
@@ -103,3 +103,103 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 - **Not tried:** hearing it; a real R36S; the peek, script and sequencer modes (the sequencer records, which needs intelligent-mode recording we do not have); larger dumps.
 - **Settings to change:** none for the sound; it asks questions at the keyboard (Enter to end the transfer, Y, a file name): a USB keyboard, or pad buttons mapped to those keys.
 - **Notes:** before the patch the core ignored command 97h and MIDI in reached a program only in UART mode, so nothing arrived; now the core hands System Exclusive from MIDI in to a program in intelligent mode after 97h (core/mpu-sysex-in.patch). Its recording and peek modes need more of the MPU-401 that is not done.
+
+<a id="survey"></a>
+## Started only
+
+89 freely offered programs, mostly games, from the [test list of the DOSBox-X project](https://github.com/joncampbell123/msdostest) (MIT), each started for about
+22 seconds on 2026-12-26 in mididos 0.4.1 on a computer set up as an R36S, with Enter pressed three times, and judged by its pictures. **Nobody played them or listened to them**, and none
+of it is about speed on a handheld. The two columns on the right are that project's own ratings of DOSBox-X and of DOSBox SVN (2018 to 2022), which were given by playing.
+The speed is the one that project used, in cycles (20000 where it used the highest); mididos itself sets 8000.
+
+| Program | mididos | What was seen | Cycles | DOSBox-X | DOSBox SVN |
+|---|---|---|---|---|---|
+| 3D Benchmark (Superscape) | Starts |  | 20000 | Pass | Pass |
+| 3D Cube | Starts |  | 45000 | Pass | Pass |
+| 3D Maze | Starts |  | 10000 | Pass | Pass |
+| Action Supercross | Starts |  | 45000 | Pass | Pass |
+| Alien Rampage | Starts |  | 45000 | Pass | Pass |
+| Apples And Oranges | Starts |  | 45000 | Pass | Pass |
+| Big Math Attack | Starts |  | 10000 | Pass | Pass |
+| Bip Bop II | Starts |  | 8000 | Pass | Pass |
+| Blake Stone: Aliens of Gold | Starts |  | 45000 | Pass | Pass |
+| CD-Man | Starts |  | 5000 | Pass | Pass |
+| Checkers (ImageSoft) | Starts |  | 45000 | Pass | Pass |
+| Chinese Checkers (ImageSoft) | Starts |  | 45000 | Pass | Pass |
+| Chinese Chess 1.01 | Starts |  | 500 | Pass | Pass |
+| Comfy | Starts |  | 10000 | Pass | Pass |
+| Commander Keen 1: Marooned on Mars | Starts |  | 8000 | Pass | Pass |
+| Commander Keen: Xmas 2010 | Starts |  | 45000 | Pass | Pass |
+| Cosmo's Cosmic Adventure | Its installer runs | its installer; the game itself was not installed | 45000 | Pass | Pass |
+| Crazy Drake 1.0 | Starts |  | 45000 | Pass | Pass |
+| Crystal Pixels | Starts |  | 45000 | Pass | Pass |
+| Cyril Cyberpunk | Starts |  | 45000 | Pass | Pass |
+| Daggerfall demo | Starts |  | 45000 | Pass | Pass |
+| Dangerous Dave (VGA) | Starts |  | 8000 | Pass | Pass |
+| Dark Ages | Starts |  | 5000 | Pass | Pass |
+| Dope Wars | Starts |  | 5000 | Pass | Pass |
+| Double Link | Starts |  | 45000 | Pass | Pass |
+| Down by the Laituri | Starts |  | 45000 | Pass | Pass |
+| Duke Nukem II | Starts |  | 45000 | Pass | Pass |
+| Electro Man | Starts |  | 45000 | Pass | Pass |
+| Ephesians 6:12 | Starts |  | 15000 | Pass | Pass |
+| FBI (Frugal Bounty Hunters) | Starts |  | 45000 | Pass | Pass |
+| FBI Fred | Starts | its first question | 4000 | Pass | Pass |
+| Galactic Battle | Starts |  | 45000 | Pass | Fail |
+| GateWorld | Starts |  | 45000 | Pass | Pass |
+| Get Saddam | Starts with a setting | a black screen, but with machine = vgaonly it starts | 8000 | Pass | Pass |
+| Golden Flute IV | Starts | its sound driver installed itself and it was measuring the speed; the game not seen | 10000 | Pass | Pass |
+| Graphic Workshop 6.1 | Starts |  | 15000 | Pass | Pass |
+| Guimo | Starts |  | 40000 | Pass | Pass |
+| Hardware Is? | Starts |  | 45000 | Pass | Pass |
+| Heretic: Shadow of the Serpent Riders | Starts |  | 45000 | Pass | Pass |
+| Hexxagon | Starts |  | 12000 | Pass | Pass |
+| Igor: Objective Uikokahonia | Starts |  | 45000 | Pass | Pass |
+| Image-3D 1.8 | Starts |  | 45000 | Pass | Pass |
+| Jazz Jackrabbit | Starts |  | 45000 | Pass | Fail |
+| Jetpack 1.4 | Starts |  | 45000 | Pass | Pass |
+| La Cosa Nostra | Starts |  | 45000 | Pass | Pass |
+| LineWars II 1.05 | Starts |  | 45000 | Pass | Pass |
+| Llamatron 2112 | Starts |  | 10000 | Pass | Pass |
+| Lunar Lander (Dekker) | Starts |  | 45000 | Pass | Pass |
+| Master of Orion demo | Starts |  | 45000 | Pass | Pass |
+| Mazeball | Starts |  | 45000 | Pass | Pass |
+| Might and Magic III demo | Starts | the opening of its demo | 12000 | Pass | Pass |
+| Moraff's Entrap | Starts |  | 45000 | Pass | Pass |
+| Mugshot | Starts |  | 8000 | Pass | Pass |
+| Noctis I | Starts |  | 45000 | Pass | Pass |
+| Overkill | Starts |  | 8000 | Pass | Pass |
+| Painter's Apprentice | Starts |  | 45000 | Pass | Pass |
+| Paranoid | Starts |  | 45000 | Pass | Pass |
+| Pipe demo | Starts | an empty frame with "Press any key"; the chart calls that a fault too | 45000 | Fail | Fail |
+| Popcorn (Lacral, 1988) | Starts | its title, slowly being drawn at the 300 cycles the chart uses | 300 | Pass | Pass |
+| Pyro II 2.2 | Starts |  | 12000 | Pass | Pass |
+| Revenge of Frogger | Starts |  | 10000 | Pass | Pass |
+| Rings of the Magi | Starts |  | 45000 | Pass | Pass |
+| Scorched Earth 1.5 | Starts |  | 45000 | Pass | Pass |
+| Scream Tracker 3.21 | Starts |  | 45000 | Pass | Pass |
+| Screen Font Editor | Starts |  | 15000 | Pass | Pass |
+| Scubaman's Quest 1.0 | Starts |  | 10000 | Pass | Pass |
+| Secret Agent | Starts |  | 5000 | Pass | Pass |
+| Skunny: Lost in Space | Starts |  | 45000 | Pass | Fail |
+| Skunny: Save Our Pizzas | Starts |  | 45000 | Pass | Pass |
+| Slicks 'n' Slide | Starts |  | 45000 | Pass | Pass |
+| Snackman | Starts |  | 45000 | Pass | Pass |
+| Stargunner | Starts |  | 45000 | Pass | Pass |
+| Superscape Virtual Realities | Starts |  | 10000 | Pass | Pass |
+| Text Mode MegaRace | Starts |  | 8000 | Pass | Pass |
+| The Adventures of Captain Comic | Starts |  | 10000 | Pass | Pass |
+| The Catacomb Abyss 3-D | Starts |  | 10000 | Pass | Pass |
+| The Hidden Below demo | Its installer runs | its installer, unpacking; the game itself not started | 45000 | Pass | Pass |
+| The Noid | Starts |  | 10000 | Pass | Pass |
+| The Universe | Starts |  | 8000 | Pass | Pass |
+| Ungaria | Starts |  | 45000 | Pass | Fail |
+| Vampyr | Starts |  | 5000 | Pass | Pass |
+| VGA Magic | Starts |  | 5000 | Pass | Pass |
+| Wari | Starts |  | 45000 | Pass | Pass |
+| Whacker Tracker 1.0 | Starts |  | 10000 | Pass | Fail |
+| Wolfenstein 3-D 1.4 | Starts |  | 45000 | Pass | Pass |
+| Xargon | Starts |  | 45000 | Pass | Pass |
+| Xmas 2017 (Foone Turing) | Starts |  | 300 | Pass | Pass |
+| Xox | Starts |  | 45000 | Pass | Pass |
+| Yiff! | Starts |  | 45000 | Pass | Pass |
