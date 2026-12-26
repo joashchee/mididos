@@ -57,7 +57,7 @@ import Foundation
         check("nothing to start", pack("TEXTS", ["A.TXT": "x"]).best == nil)
         // the look-up list
         let list = Known.read(try String(contentsOfFile: "known/programs.tsv", encoding: .utf8)), rows = try String(contentsOfFile: "known/programs.tsv", encoding: .utf8).split(separator: "\n").filter { !$0.hasPrefix("#") }.count - 1
-        check("the list: \(list.count) programs, each row right", list.count == rows && list.count > 50 && list.allSatisfy { k in ["", "full", "fast486", "slow486", "pc386", "pc286", "xt"].contains(k.speed) && k.name.count <= AddedProgram.longest
+        check("the list: \(list.count) programs, each row right", list.count == rows && list.count > 50 && list.allSatisfy { k in ["", "full", "pentium", "fast486", "slow486", "pc386", "pc286", "xt"].contains(k.speed) && k.name.count <= AddedProgram.longest
             && (k.files + [k.start] + k.also.map(\.file)).allSatisfy { $0 == $0.uppercased() && $0.filter { $0 == "*" }.count <= 1 } && Guess.kinds.contains((k.start as NSString).pathExtension.lowercased()) && k.also.allSatisfy { $0.name.count <= AddedProgram.longest } })
         s.known = list
         let doom = pack("SHARE", ["GAMES/doom.exe": 90000, "GAMES/Doom1.wad": 10, "GAMES/setup.exe": 9000, "OTHER.EXE": 900000])

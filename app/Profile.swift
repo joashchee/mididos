@@ -21,10 +21,11 @@ final class Notes {
 }
 
 final class Profile {
-    static let columns = "memory_mb\tmemory_left_mb\ttraps\tinterrupts\tslice_longest_ms\tpicture_ms\tpicture_longest_ms\tmain\tthreads\tpeak\tsilent"
+    static let columns = "memory_mb\tmemory_left_mb\ttraps\tinterrupts\tslice_longest_ms\tpicture_ms\tpicture_longest_ms\tmain\tthreads\tpeak\tsilent\tenergy_mw\tclock_mhz"
     static let explained = """
     # memory: what the system counts as the app's, and what it would still give. traps: calls of the BIOS and DOS. slice_longest: the longest the machine ran or rested without a look at keys and the screen.
     # picture: the time spent on making pictures. main: the main thread, of one core. peak: the loudest sample, 32767 at most. silent: percent of the sound blocks with nothing in them.
+    # energy_mw: what the system counts as the app's, -1 where it does not say (before iOS 16). clock: the mean of the cores it ran on: at a low one the same work is a higher load.
     """
     /// A number of this copy of the app, made up at its first start: it tells two devices of the same model apart and says nothing else.
     static let unit: String = {
@@ -67,7 +68,7 @@ final class Profile {
         let (used, left) = Self.memory(); memory = max(memory, used)
         let main = Self.mainThread(), silent = d.silent - was.silent, all = silent + d.loud - was.loud
         let row = ["\(used)", "\(left)", "\(Int(Double(c.traps - counts.traps) / t))", "\(Int(Double(c.interrupts - counts.interrupts) / t))", String(format: "%.1f", longest * 1000), String(format: "%.1f", drawing * 1000),
-                   String(format: "%.1f", drawingLongest * 1000), "\(Int((main - mainTime) / t * 100))", "\(Self.threads())", "\(d.peak)", "\(all > 0 ? silent * 100 / all : 100)"]
+                   String(format: "%.1f", drawingLongest * 1000), "\(Int((main - mainTime) / t * 100))", "\(Self.threads())", "\(d.peak)", "\(all > 0 ? silent * 100 / all : 100)"] + spent(t)
         counts = c; was = d; mainTime = main; longest = 0; drawing = 0; drawingLongest = 0
         return (row.joined(separator: "\t"), Notes.shared.take())
     }
@@ -88,6 +89,25 @@ final class Profile {
         let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), data = plain.withUnsafeBytes { Data($0) }
         guard let from = CGDataProvider(data: data as CFData), let i = CGImage(width: Int(w), height: Int(h), bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Int(w) * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info, provider: from, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return }
         try? UIImage(cgImage: i).pngData()?.write(to: file.deletingPathExtension().appendingPathExtension("png"))
+    }
+
+    private var billed: (nj: UInt64, cycles: UInt64, time: UInt64)?
+    /// The energy, and the clock, since the last second.
+    private func spent(_ t: Double) -> [String] {
+        guard let now = Self.energy() else { return ["-1", "-1"] }
+        defer { billed = now }
+        guard let was = billed, now.time > was.time else { return ["-1", "-1"] }
+        var b = mach_timebase_info_data_t(); mach_timebase_info(&b)
+        let ns = Double(now.time - was.time) * Double(b.numer) / Double(b.denom)
+        return [now.nj > 0 ? "\(Int(Double(now.nj - was.nj) / t / 1e6))" : "-1", "\(Int(Double(now.cycles - was.cycles) / ns * 1000))"]
+    }
+    /// proc_pid_rusage is not in the device's headers: the testing build alone may ask for it by name.
+    private static let ask: (@convention(c) (Int32, Int32, UnsafeMutableRawPointer) -> Int32)? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "proc_pid_rusage").map { unsafeBitCast($0, to: (@convention(c) (Int32, Int32, UnsafeMutableRawPointer) -> Int32).self) }
+    private static func energy() -> (nj: UInt64, cycles: UInt64, time: UInt64)? {
+        var r = rusage_info_v6(); let size = MemoryLayout<rusage_info_v6>.size; memset(&r, 0, size)
+        guard let ask else { return nil }
+        if ask(getpid(), 6, &r) == 0 { return (r.ri_energy_nj, r.ri_cycles, r.ri_user_time + r.ri_system_time) }
+        return ask(getpid(), 4, &r) == 0 ? (0, r.ri_cycles, r.ri_user_time + r.ri_system_time) : nil          // the first fields are the same
     }
 
     // ---- what the system says of the app

@@ -22,13 +22,14 @@ Scream Tracker 3	ST3.EXE					tried
 Adlib Tracker II	ADTRACK2.EXE					named	
 Cubic Player	CP.EXE,CP.INI					named	
 Inertia Player	IPLAY.EXE					named	
+MP3 JukeBox	JUKEMP3.EXE			pentium	Enter plays, h is its help.	tried	
 MegaMID	MEGAMID.EXE,BACK.GBM			slow486	Its option is the song's name.	tried	
 X-Tracker	XT.EXE,XTRACKER.CFG			slow486	Its option is the song's name.	tried	
 Sequencer Plus Gold	SPG.EXE,SPG_411.OV1	SEQ.BAT		slow486	Wait some 15 seconds for its screen. Space plays, R then Space records.	tried	piano
-Midget II	MIDGET.EXE,MIDGET2.INI					tried	piano
+Midget II	MIDGET.EXE,MIDGET2.INI			pentium		tried	piano
 MIDI BigBand	BIGBAND.EXE,BIGBAND.INI			slow486	Alt and F1 is its help.	tried	piano
 Band-in-a-Box	BB.EXE,*.STY					named	piano
-Doom	DOOM.EXE,DOOM*.WAD		SETUP.EXE=Doom: sound setup	fast486	Run its sound setup once first.	tried	pad
+Doom	DOOM.EXE,DOOM*.WAD		SETUP.EXE=Doom: sound setup	pentium	Run its sound setup once first.	tried	pad
 Doom II	DOOM2.EXE,DOOM2.WAD		SETUP.EXE=Doom II: sound setup		Run its sound setup once first.	named	pad
 Heretic	HERETIC.EXE,HERETIC*.WAD		SETUP.EXE=Heretic: sound setup		Run its sound setup once first.	tried	pad
 Hexen	HEXEN.EXE,HEXEN.WAD		SETUP.EXE=Hexen: sound setup		Run its sound setup once first.	tried	pad

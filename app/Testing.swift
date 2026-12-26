@@ -167,7 +167,7 @@ struct TestingSection: View {
                 Button("Give up these runs", role: .destructive) { suite.drop() }
             } else {
                 ForEach(Plan.Kind.allCases, id: \.self) { k in
-                    Button(k == .once ? "Run every program (about \(Plan(id: "", kind: k, trials: Trial.all).minutes) min)" : "Every program at four speeds (about \(Plan(id: "", kind: k, trials: Trial.all).minutes) min)") { suite.begin(k) }
+                    Button(k == .once ? "Run every program (about \(Plan(id: "", kind: k, trials: Trial.all).minutes) min)" : "Every program at five speeds (about \(Plan(id: "", kind: k, trials: Trial.all).minutes) min)") { suite.begin(k) }
                 }
             }
             if let s = endurance.says { HStack { ProgressView(); Text(s) }; Button("Stop") { endurance.cancel() } }

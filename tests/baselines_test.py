@@ -13,6 +13,7 @@ for m, k in ((new, 1), (old, 2)):                                      # IT, who
     for s, a in (('full', 99), ('fast486', 40), ('slow486', 30), ('pc386', 10)): report(m, 'IT', s, min(99, a * k), min(99, a * k), rest=0)
 for s, p in (('full', 60), ('fast486', 60), ('slow486', 20), ('pc386', 9)): report(new, 'QSEQ', s, 99, 99, pictures=p, rest=0)          # the same sound at every speed, but not the pictures
 for s in ('full', 'fast486', 'slow486', 'pc386'): report(new, 'BASS', s, 99, 99, rest=0)       # another sound at any slower one
+for s in ('full', 'fast486', 'slow486', 'pc386'): report(new, 'JUKEMP3', s, 99, 99, rest=0)       # the same at Pentium, which was not run, and at none slower
 report(old, 'LIGHT', 'fast486', 90, 90, pictures=30); report(new, 'LIGHT', 'fast486', 40, 40); report(new, 'LIGHT', 'full', 99, 99, rest=0)
 report(new, 'RESTS', 'full', 30, 30); report(new, 'RESTS', 'pc386', 9, 10)
 report(new, 'HEARD', 'full', 99, 99, rest=0); report(new, 'HEARD', 'pc386', 9, 10, extra='heard=slow\nnote=the song drags\n'); report(old, 'HEARD', 'slow486', 9, 20, extra='heard=good\n')
@@ -25,6 +26,8 @@ L = {x['folder']: x for x in csv.DictReader(open(T + '/out/launch.tsv'), delimit
 sys.path.insert(0, H + '/scripts'); import baselines; check('models by name', baselines.called('iPad14,1') == 'iPad mini (6th generation)' and baselines.called('iPhone12,8') == 'iPhone SE (2nd generation)' and '| iPhone 15 | iPhone 6s |' in md)
 check('the slowest speed that sounds the same, one for all devices', L['IT']['speed'] == 'slow486' and L['IT']['basis'] == 'sound compared' and 'sounds different' in L['IT']['why'])
 check('not one that shows fewer pictures', L['QSEQ']['speed'] == 'fast486' and '20 pictures a second of 60' in L['QSEQ']['why'])
+check('Pentium, when it is the slowest that sounds the same', L['JUKEMP3']['speed'] == 'pentium')
+check('what is chosen is never among what is not', all(baselines.NAMES[x['speed']] + ' not:' not in x['why'] for x in L.values()))
 check('pictures are compared on one model only', 'pictures' not in L['LIGHT']['why'])
 check('none, when no slower one sounds the same', L['BASS']['speed'] == 'full')
 check('nor when the program rests', L['RESTS']['speed'] == 'full' and L['RESTS']['basis'] == 'it rests')

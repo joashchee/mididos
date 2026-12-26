@@ -55,13 +55,13 @@ final class Device: ObservableObject {
     struct Advice: Identifiable { let id = UUID(); let text: String, action: String, act: () -> Void }
     func learn(from r: Report.Result, program p: Program, options: Options) {
         if r.finding == .trouble, level == .full { advice = Advice(text: "\(p.title) had trouble keeping up. Light sound takes about half the work.", action: "Use light sound") { self.choice = .light } }
-        else if r.finding == .restless, options.speed == .full {       // it never rests: the speed is wasted
-            advice = Advice(text: "\(p.title) never rests, so it keeps the processor busy and uses the battery. A slower speed usually changes nothing you hear.", action: "Use 386 speed") { var o = options; o.speed = .pc386; o.keep(for: p) }
+        else if r.finding == .restless, options.speed == .full, (measured?.processor ?? 0) > 150 {       // it never rests: the speed is wasted
+            advice = Advice(text: "\(p.title) never rests, so it keeps the processor busy and uses the battery. Pentium speed takes far less and usually changes nothing you hear.", action: "Use Pentium speed") { var o = options; o.speed = .pentium; o.keep(for: p) }
         }
     }
     /// Old programs time a loop to know the computer, and a fast one makes the result too large.
     func divided(_ p: Program, options: Options) {
-        let slower: Speed = options.speed == .full ? .pc386 : options.speed == .pc386 ? .pc286 : .xt
+        let slower: Speed = options.speed == .pc386 ? .pc286 : [.pc286, .xt].contains(options.speed) ? .xt : .pc386
         advice = Advice(text: "\(p.title) ended with \u{201C}Divide overflow\u{201D}. Old programs that measure the computer do that when it is faster than they expected. A slower speed often helps.", action: "Use \(slower.name) speed") { var o = options; o.speed = slower; o.keep(for: p) }
     }
 

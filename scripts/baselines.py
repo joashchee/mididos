@@ -8,7 +8,7 @@ the runs hardly play it. Where the sound cannot be compared the program keeps th
 """
 import glob, os, re, statistics as st, sys, tempfile, zipfile
 from collections import defaultdict
-SPEEDS = ['xt', 'pc286', 'pc386', 'slow486', 'fast486', 'full']; NAMES = dict(zip(SPEEDS, ['PC XT', '286 AT', '386', '486', 'Fast 486', 'As fast as it needs'])); MIPS = dict(zip(SPEEDS, [.4, 2, 8, 25, 50, 1e9]))
+SPEEDS = ['xt', 'pc286', 'pc386', 'slow486', 'fast486', 'pentium', 'full']; NAMES = dict(zip(SPEEDS, ['PC XT', '286 AT', '386', '486', 'Fast 486', 'Pentium', 'As fast as it needs'])); MIPS = dict(zip(SPEEDS, [.4, 2, 8, 25, 50, 100, 1e9]))
 BAD = {'sound', 'picture', 'slow', 'fast', 'input', 'fails'}
 HERE = os.path.dirname(os.path.abspath(__file__))
 def models_():
@@ -50,7 +50,7 @@ def run(h, rows):
     rest = med(a + b for a, b in zip(g('halted'), g('waited')))
     return dict(folder=h.get('folder') or os.path.splitext(h.get('program', '?'))[0], program=h.get('program', '?'), model=h.get('device', '?'), unit=h.get('unit', '-'), speed=h.get('speed', 'full'), own=h.get('own_speed', ''), level=h.get('level', 'full'),
         vesa=h.get('vesa', '1'), alone='suite' in h, state=state, seconds=len(rows), load=med(g('load')), load_high=high(g('load')), mips=med(g('mips')), mips_high=high(g('mips')), rest=rest, app=med(g('app')), pictures=med(g('pictures')),
-        sound=med(g('sound')), flat=med(g('load')) > 92 and rest <= 2, sound_ms=max(g('sound_longest_ms') or [0]), lost=int(sum(g('late')) + sum(g('gaps'))), peak=high(g('peak')) if g('peak') else -1, memory=max(g('memory_mb') or [0]), slice_ms=max(g('slice_longest_ms') or [0]),
+        sound=med(g('sound')), flat=med(g('load')) > 92 and rest <= 2, sound_ms=max(g('sound_longest_ms') or [0]), lost=int(sum(g('late')) + sum(g('gaps'))), peak=high(g('peak')) if g('peak') else -1, memory=max(g('memory_mb') or [0]), energy=med(x for x in g('energy_mw') if x >= 0) if any(x >= 0 for x in g('energy_mw')) else -1, slice_ms=max(g('slice_longest_ms') or [0]),
         heat_from=int(rows[0]['heat']) if rows else 0, heat_to=int(rows[-1]['heat']) if rows else 0, battery=round((spent[0] - spent[-1]) / hours) if hours >= .25 else '', heard=set(filter(None, h.get('heard', '').split(','))), note=h.get('note', ''), low=h.get('low_power', '0'), build=h.get('build', ''), file=h['file'])
 def sounds():
     try: l = [x.rstrip('\n').split('\t') for x in open(os.path.join(HERE, '../bench/sound.tsv')) if x[0] != '#'][1:]
@@ -95,9 +95,10 @@ def choose(runs, sound, game):
     for s, x in sound.items():
         if s == 'full' or s in no: continue
         if x['start'] < 0: no[s] = 'silent on a Mac'
-        elif x['alike'] < .88 * x['itself']: no[s] = f"sounds different ({x['alike']:.2f}, and {x['itself']:.2f} is the same)"
+        elif x['alike'] < .9 * x['itself']: no[s] = f"sounds different ({x['alike']:.2f}, and {x['itself']:.2f} is the same)"
         elif x['start'] > full['start'] + 2: no[s] = f"begins {x['start'] - full['start']:.0f} s later"
-    left = [s for s in SPEEDS if s in by and s in sound and s not in no]; s = left[0] if left else 'full'
+    left = [s for s in SPEEDS if s in sound and s not in no and (s in by or s == 'pentium')]        # Pentium: not among the first devices' runs
+    s = left[0] if left else 'full'
     return dict(speed=s, basis='sound compared', why=(f"sounds the same ({sound[s]['alike']:.2f} of {sound[s]['itself']:.2f})" if s != 'full' else 'no slower one sounds the same') + ''.join(f'; {NAMES[k]} not: {w}' for k, w in no.items()))
 def main(a):
     out = 'build/baselines'
@@ -134,7 +135,7 @@ def main(a):
             launch.append([f, c['speed'], c['basis'], f"{MIPS[c['speed']] * 1.5:.0f}" if c['speed'] != 'full' else '', c['why']]); cells = []
             for m in models:
                 l = [r for r in by[f].get(m, []) if r['speed'] == c['speed'] and r['state'] in ('fine', 'too much')]; u = [r for r in by[f].get(m, []) if r['speed'] == 'full' and r['state'] in ('fine', 'too much')]
-                cells.append('' if not l else '**too much**' if sum(r['state'] == 'too much' for r in l) * 2 >= len(l) else f"{med(r['load'] for r in l):.0f} %" + (' \u2020' if all(r['flat'] for r in l) else '') + (f" ({med(r['load'] for r in u):.0f})" if u and c['speed'] != 'full' else ''))
+                cells.append(('' if not any(by[f].get(m, [])) else 'not run at it') if not l else '**too much**' if sum(r['state'] == 'too much' for r in l) * 2 >= len(l) else f"{med(r['load'] for r in l):.0f} %" + (' \u2020' if all(r['flat'] for r in l) else '') + (f" ({med(r['load'] for r in u):.0f})" if u and c['speed'] != 'full' else '') + (f", {med(r['energy'] for r in l if r['energy'] >= 0):.0f} mW" if any(r['energy'] >= 0 for r in l) else ''))
             wide.append([f, NAMES[c['speed']], c['basis'], *cells])
         full = [r for l in by[f].values() for r in l if r['speed'] == 'full' and r['state'] in ('fine', 'too much') and r['seconds'] >= 12]
         if full:
@@ -157,7 +158,7 @@ Processor: million DOS instructions a second, mixing sound; synth: times real ti
 {table(head, [[called(r[0])] + r[1:] for r in rows])}
 ## The speed for each program
 
-And the machine's share of one core with it on each model, in brackets that of full speed. \u2020 the whole processor without a rest, at full speed: a program that never rests looks the same there as one that cannot keep up; listen.
+And the machine's share of one core with it on each model, in brackets that of full speed. A light load runs on a slow core at a low clock, so half the load is far less than half the energy: where the system tells it, in milliwatts. \u2020 the whole processor without a rest, at full speed: a program that never rests looks the same there as one that cannot keep up; listen.
 
 {table(['program', 'speed', 'on what grounds'] + [called(m) for m in models], wide)}
 ## Why

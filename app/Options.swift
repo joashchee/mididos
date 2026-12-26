@@ -20,11 +20,12 @@ struct DosFile: Hashable, Identifiable {
     }
 }
 enum Speed: String, CaseIterable, Codable {
-    case full, fast486, slow486, pc386, pc286, xt
+    case full, pentium, fast486, slow486, pc386, pc286, xt
     var name: String {
-        switch self { case .full: return "As fast as it needs"; case .fast486: return "Fast 486"; case .slow486: return "486"; case .pc386: return "386"; case .pc286: return "286 AT"; case .xt: return "PC XT" }
+        switch self { case .full: return "As fast as it needs"; case .pentium: return "Pentium"; case .fast486: return "Fast 486"; case .slow486: return "486"; case .pc386: return "386"; case .pc286: return "286 AT"; case .xt: return "PC XT" }
     }
-    var mips: Double { switch self { case .full: return 0; case .fast486: return 50; case .slow486: return 25; case .pc386: return 8; case .pc286: return 2; case .xt: return 0.4 } }
+    /// Pentium: enough for nearly all, and on a fast device a fifth of the energy of full speed (measured on a Mac: 0.8 W and 4.1 W), as the processor need not run at its highest clock.
+    var mips: Double { switch self { case .full: return 0; case .pentium: return 100; case .fast486: return 50; case .slow486: return 25; case .pc386: return 8; case .pc286: return 2; case .xt: return 0.4 } }
 }
 struct Options: Codable, Equatable {
     var arguments = "", speed = Speed.full, noVesa = false
@@ -105,7 +106,7 @@ struct OptionsView: View {
                     if !options.arguments.isEmpty { Button("Clear", role: .destructive) { options.arguments = "" } }
                 } header: { Text("Options") } footer: { Text("What you would type after \(program.name) in DOS.") }
                 Section { Picker("Speed", selection: $options.speed) { ForEach(Speed.allCases, id: \.self) { Text($0.name) } } }
-                    footer: { Text("Choose a slower one when a program runs too fast, or keeps the processor busy for nothing.") }
+                    footer: { Text("Choose a slower one when a program runs too fast. Pentium saves much battery with programs that keep the processor busy all the time.") }
                 Section { Toggle("No VESA", isOn: $options.noVesa) }
                     footer: { Text("Gives the program a plain VGA. Try it when an old game shows a black or wrong picture. Programs that need 640x480 in 256 colours, or more, will not run with it.") }
                 StatisticsSection(key: program.key)

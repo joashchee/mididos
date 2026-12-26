@@ -10,7 +10,7 @@ import Foundation
         check("keys: when, and Ctrl before the letter", k.map(\.code) == [0x1C, 0x1C, 0x1D, 0x26, 0x26, 0x1D, 0xE04D, 0xE04D] && k[0].time == 4 && k[2].time == 7 && k[3].time == 7.1 && k[6].time == 7.5)
         check("every key goes up again", Set(k.filter(\.down).map(\.code)) == Set(k.filter { !$0.down }.map(\.code)) && KeyScript.read("/15 39")[0].time == 15 && KeyScript.read("zz 39").count == 2 && KeyScript.read("").isEmpty)
         var p = Plan(id: "x", kind: .speeds, trials: two)
-        check("four speeds, a program's own first", p.runs.count == 8 && p.runs[0].speed == "full" && p.runs[4] == .init(trial: 1, speed: "pc386") && Set(p.runs[4...].map(\.speed)).count == 4)
+        check("five speeds, a program's own first", p.runs.count == 10 && p.runs[0].speed == "full" && p.runs[5] == .init(trial: 1, speed: "pc386") && Set(p.runs[5...].map(\.speed)).count == 5)
         check("each once", Plan(id: "x", kind: .once, trials: two).runs.map(\.speed) == ["full", "pc386"])
         p.start(); let kept = try! JSONEncoder().encode(p); var again = try! JSONDecoder().decode(Plan.self, from: kept); again.resume()
         check("a run that ended the app is passed over", again.next == 1 && !again.began && again.now == p.runs[1])

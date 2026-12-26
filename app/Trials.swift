@@ -37,11 +37,11 @@ enum KeyScript {
     }
 }
 
-/// Every program once as it is set up, or at each of four speeds. Kept in a file before each run, so that one that ends the app is known and the rest go on.
+/// Every program once as it is set up, or at each of five speeds. Kept in a file before each run, so that one that ends the app is known and the rest go on.
 struct Plan: Codable, Equatable {
     enum Kind: String, Codable, CaseIterable { case once, speeds }
     struct Run: Codable, Equatable { let trial: Int, speed: String }
-    static let speeds = ["full", "fast486", "slow486", "pc386"], seconds = 25.0
+    static let speeds = ["full", "pentium", "fast486", "slow486", "pc386"], seconds = 25.0
     let id: String, kind: Kind, runs: [Run]
     var next = 0                                        // the run that is on, or comes
     var began = false                                   // it was begun and its end not seen
