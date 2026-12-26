@@ -49,6 +49,10 @@ echo "PASS the VGA's ROM and state, the pause after a line, a copy by the latche
 nasm -f bin tests/programs/clock.asm -o $T/c/CLOCK.COM
 build/host/run -t 20 $T/c 'C:\CLOCK.COM' || { echo "FAIL clock: check $?"; exit 1; }
 echo "PASS a clock of ticks and count that never goes back, and no tick lost in long copies"
+nasm -f bin tests/programs/tempo.asm -o $T/c/TEMPO.COM
+tempo() { for try in 1 2 3; do build/host/run -t 10 $1 $T/c 'C:\TEMPO.COM' $2 >/dev/null 2>&1 && return; done; echo "FAIL tempo: a timer set anew at each tick loses time ($*)"; exit 1; }     # three times, for a busy computer
+tempo "" H; tempo "-x 25" W
+echo "PASS the tempo of a player that sets the timer anew at each tick"
 nasm -f bin tests/programs/sectors.asm -o $T/c/SECTORS.COM
 build/host/run -t 10 $T/c 'C:\SECTORS.COM' || { echo "FAIL sectors: INT 25h or 26h"; exit 1; }
 echo "PASS sectors"

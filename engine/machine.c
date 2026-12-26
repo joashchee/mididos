@@ -331,6 +331,17 @@ bool machine_run(Machine *m) {
 }
 static bool run(Machine *m) {
     resting = m;
+    double mips = m->setup.mips;
+    int slice = waiting(m) ? 256 : 10240;
+    if (mips > 0) {                                                  // it may run a rest's length ahead of the clock, and then rests until that is paid.
+                                                                     // Before the interrupts are raised, or one would wait for as long as this rests
+        double most = rest_ns(m, 1000000) / 1000.0;                  // us; the timer's ticks go before it
+        uint64_t now = micros(); long done = cpui386_get_cycle(m->cpu);
+        if (slice > mips * most) slice = mips * most < 64 ? 64 : (int)(mips * most);
+        m->owed += (double)(done - m->done) / mips - (double)(now - m->paced); m->done = done; m->paced = now;
+        if (m->owed < -4000) m->owed = -4000;
+        if (m->owed > most / 2) { struct timespec t = {0, (long)((m->owed < most ? m->owed : most) * 1000)}; nanosleep(&t, NULL); m->counts.paced++; vga_step(m->vga); return !m->ended; }
+    }
     i8254_update_irq(m->pit);
     cmos_update_irq(m->cmos);
     kbd_step(m->i8042);
@@ -341,16 +352,6 @@ static bool run(Machine *m) {
     i8257_dma_run(m->dma);
     i8257_dma_run(m->hdma);
     m->rested = false;
-    double mips = m->setup.mips;
-    int slice = waiting(m) ? 256 : 10240;
-    if (mips > 0) {                                                  // it may run a rest's length ahead of the clock, and then rests until that is paid
-        double most = rest_ns(m, 1000000) / 1000.0;                  // us; the timer's ticks go before it
-        uint64_t now = micros(); long done = cpui386_get_cycle(m->cpu);
-        if (slice > mips * most) slice = mips * most < 64 ? 64 : (int)(mips * most);
-        m->owed += (double)(done - m->done) / mips - (double)(now - m->paced); m->done = done; m->paced = now;
-        if (m->owed < -4000) m->owed = -4000;
-        if (m->owed > most / 2) { struct timespec t = {0, (long)((m->owed < most ? m->owed : most) * 1000)}; nanosleep(&t, NULL); m->counts.paced++; slice = 0; }
-    }
     // a program that single-steps itself goes by the interpreter, its handler too, until it has left off for a while
     if (cpu_trapping(m->cpu)) m->single = 400;
     for (int i = 0; i < 4000 && !m->ended && m->single; i++) { cpu_trap_step(m->cpu); m->single = cpu_trapping(m->cpu) ? 400 : m->single - 1; }

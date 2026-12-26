@@ -20,7 +20,7 @@ Impulse Tracker	IT.EXE,IT*.DRV			slow486		tried
 FastTracker 2	FT2.EXE					tried	
 Scream Tracker 3	ST3.EXE					tried	
 Adlib Tracker II	ADTRACK2.EXE					tried	
-Cubic Player	CP.EXE,CP.INI					named	
+Cubic Player	CP.EXE,CP.INI			pentium	Its option is the song's name; without one it shows a list.	tried	
 Inertia Player	IPLAY.EXE				Run ISETUP once first: it chooses the sound card.	tried	
 MP3 JukeBox	JUKEMP3.EXE			pentium	Enter plays, h is its help.	tried	
 Scream Tracker 2	ST.EXE,ST.ILB				Ctrl and R loads a module, Shift and F5 plays it.	tried	

@@ -672,3 +672,52 @@
  	}
  	}
  	return true;
+--- a/i8254.c
++++ b/i8254.c
+@@ -52,6 +52,7 @@
+ 	uint16_t stopped_count;
+ 	uint32_t count_load_time;
+ 	uint32_t last_irq_count;
++	uint32_t late, raised;	/* MIDIDOS: by how many us the last interrupt came too late, and when it came */
+ 	int irq;
+ } PITChannelState;
+ 
+@@ -129,12 +130,22 @@
+ 	return out;
+ }
+ 
++/* MIDIDOS: an interrupt comes late here (the thread slept), as it never does on a PC. A program that loads
++   the count anew in answer to it (Cubic Player) counts from when it was due, or it loses that much each time. */
++static void pit_was_late(PITChannelState *s, uint32_t uticks, uint32_t over)
++{
++	s->late = over < s->count / 2 ? (uint64_t) over * 1000000 / PIT_FREQ : 0;
++	s->raised = uticks;
++}
++
+ static inline void pit_load_count(PITState *pit, PITChannelState *s, int val)
+ {
+ 	if (val == 0)
+ 		val = 0x10000;
+ 	s->reload_pending = 0;
+ 	s->count_load_time = get_uticks();
++	if (s->late && s->count_load_time - s->raised < 2000 && s->late < (uint64_t) val * 500000 / PIT_FREQ)
++		s->count_load_time -= s->late;
+ 	s->last_irq_count = 0;
+ 	s->count = val;
+ }
+@@ -311,6 +322,7 @@
+ 				   next interrupt stays in step with the counter. */
+ 				if (d - s->last_irq_count >= 2 * s->count)
+ 					s->last_irq_count = d - d % s->count - s->count;
++				pit_was_late(s, uticks, d - s->last_irq_count - s->count);
+ 				pit->set_irq(pit->pic, s->irq, 1);
+ 				pit->set_irq(pit->pic, s->irq, 0);
+ 				s->last_irq_count += s->count;
+@@ -329,6 +341,7 @@
+ 		   was loaded (last_irq_count marks it as sent) */
+ 		if (s->last_irq_count == 0 && d - s->count < 0x80000000) {
+ 			if (s->irq != -1) {
++				pit_was_late(s, uticks, d - s->count);
+ 				pit->set_irq(pit->pic, s->irq, 1);
+ 				pit->set_irq(pit->pic, s->irq, 0);
+ 			}
