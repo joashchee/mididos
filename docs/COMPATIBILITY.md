@@ -110,6 +110,8 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **SPECGRAM** 2 (specgrm2) | Works | Mac | Drew the spectrogram of a tone of 440 Hz at 800x600 | hearing it; an iPhone or iPad; its settings | in SPECGRAM.INI, Soundcard: 3 (Sound Blaster 16) |
 | **Daqarta** 1.15 | Works | Mac | Its main screen, drawing the 500 Hz wave it makes itself | hearing it; an iPhone or iPad; the microphone | checks the date of its help file: unpack it so that files keep their dates, as the app does |
 | **Christmas Card 98** 1998 | Works | Mac | Its picture moved and its music played | hearing it; an iPhone or iPad; to its end | needs CWSDPMI.EXE beside it, as it comes; as LMUSe: cause not known |
+| **CACHECHK** 7 | Works | Mac | Its table of memory times, even in all sizes | an iPhone or iPad | needs the engine of 2026-12-26 or later: the clock jumped before; its figures say nothing about a real processor |
+| **MEMSPEED** 3.10 | Partly | Mac | All nine measurements, with times that agree | an iPhone or iPad | some of its sizes are negative: too much memory a second for its numbers |
 
 ## A whole archive, each program for six seconds
 

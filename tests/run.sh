@@ -31,6 +31,9 @@ echo "PASS video, letters and memory"
 nasm -f bin tests/programs/oldgames.asm -o $T/c/OLDGAMES.COM
 build/host/run -t 10 $T/c 'C:\OLDGAMES.COM' || { echo "FAIL old games: check $?"; exit 1; }
 echo "PASS padded names, the VESA list, CGA palettes and a program's own letters"
+nasm -f bin tests/programs/clock.asm -o $T/c/CLOCK.COM
+build/host/run -t 20 $T/c 'C:\CLOCK.COM' || { echo "FAIL clock: check $?"; exit 1; }
+echo "PASS a clock of ticks and count that never goes back, and no tick lost in long copies"
 nasm -f bin tests/programs/sectors.asm -o $T/c/SECTORS.COM
 build/host/run -t 10 $T/c 'C:\SECTORS.COM' || { echo "FAIL sectors: INT 25h or 26h"; exit 1; }
 echo "PASS sectors"

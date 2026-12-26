@@ -526,3 +526,118 @@
  	uword pte = pload32(cpu, base_addr2 + j * 4);
  	if (!(pte & 1))
  		return false;
+--- a/fast/fast.h
++++ b/fast/fast.h
+@@ -632,6 +632,7 @@
+ 	cpu->next_ip = eip;
+ 	cpu->ifetch.paddr = 0;
+ 	{
++		uword cx0 = REGi(1);
+ 		bool ok = cpu_exec1(cpu, 1);
+ 		cpu->ifetch.paddr = 0;
+ 		if (!ok) {
+@@ -639,6 +640,8 @@
+ 			return false;
+ 		}
+ 		ftlb_check(cpu);
++		if (cx0 - REGi(1) >= 64 && REGi(1) < cx0)   /* MIDIDOS: a long REP, or as good as one: it counts for more (fast_ops.h) */
++			steps -= (int) ((cx0 - REGi(1) < 65536 ? cx0 - REGi(1) : 65536) >> 2);
+ 	}
+ 	/* cpu_exec1 counted it: into nslow only with its step, or FAST_COUNT leaves it out twice when stopping here */
+ 	if (cpu->halt || (cpu->flags & VM) != vm0 || ((cpu->intr && (cpu->flags & IF)) || (cpu->flags & TF)) || (nslow++, --steps < 0)) {
+--- a/fast/fast_ops.h
++++ b/fast/fast_ops.h
+@@ -863,6 +863,7 @@
+ 		SET_SI(si + cnt * dir);
+ 		SET_DI(di + cnt * dir);
+ 		SET_CX(CX_ - cnt);
++		steps -= (int) (cnt * n >> 9);   // MIDIDOS: a long copy counts for more, or a slice of them would outlast the timer's ticks
+ 	}
+ 	NEXT; }
+ FL(op_stosb): strn = 1; goto FL(stos);
+@@ -907,6 +908,7 @@
+ FL(stos_rep_next):
+ 		SET_DI(di + cnt * dir);
+ 		SET_CX(CX_ - cnt);
++		steps -= (int) (cnt * n >> 9);   // MIDIDOS: a long copy counts for more, or a slice of them would outlast the timer's ticks
+ 	}
+ 	NEXT; }
+ FL(op_lodsb): strn = 1; goto FL(lods);
+@@ -932,6 +934,7 @@
+ FL(op_scas): strn = opsz16 ? 2 : 4;
+ FL(scas): { int n = strn;
+ 	int dir = (cpu->flags & DF) ? -n : n;
++	uword cx0 = CX_;
+ 	do {
+ 		if (rep && !CX_) break;
+ 		u8 *d; FPTR(d, SEG_ES, DI_, n, 0);
+@@ -942,12 +945,14 @@
+ 		else { u32 a = lreg32(0), b = fm32(d); FCMPd(a, b, limm, 0, limm, 0) }
+ 		if (rep && ((cpu->cc.dst == 0) == (rep == 2))) break;
+ 	} while (rep);
++	if (rep) steps -= (int) ((cx0 - CX_) >> 2);
+ 	NEXT; }
+ FL(op_cmpsb): strn = 1; goto FL(cmps);
+ FL(op_cmps): strn = opsz16 ? 2 : 4;
+ FL(cmps): { int n = strn;
+ 	int dir = (cpu->flags & DF) ? -n : n;
+ 	int ss = STR_SEG;
++	uword cx0 = CX_;
+ 	do {
+ 		if (rep && !CX_) break;
+ 		u8 *s, *d;
+@@ -961,6 +966,7 @@
+ 		else { u32 a = fm32(s), b = fm32(d); FCMPd(a, b, limm, 0, limm, 0) }
+ 		if (rep && ((cpu->cc.dst == 0) == (rep == 2))) break;
+ 	} while (rep);
++	if (rep) steps -= (int) ((cx0 - CX_) >> 2);
+ 	NEXT; }
+ 
+ 	// port I/O without permission checks (real mode, or CPL <= IOPL)
+--- a/fast/fast_ops.h
++++ b/fast/fast_ops.h
+@@ -979,6 +979,7 @@
+ 	if (!(b & 1)) fw8(0, cpu->cb.io_read8(cpu->cb.io, port));
+ 	else if (opsz16) sreg16(0, cpu->cb.io_read16(cpu->cb.io, port));
+ 	else sreg32(0, cpu->cb.io_read32(cpu->cb.io, port));
++	if ((cpu->intr && (cpu->flags & IF)) || (cpu->flags & TF)) { FV_END(EIP_OF(pc)); goto out; }   // MIDIDOS: the device may have raised one: taken now
+ 	NEXT; }
+ FL(op_out_ib): FL(op_out_dx): {
+ 	if (!IO_ALLOWED) goto slow;
+@@ -988,6 +989,7 @@
+ 	if (!(b & 1)) cpu->cb.io_write8(cpu->cb.io, port, fr8(0));
+ 	else if (opsz16) cpu->cb.io_write16(cpu->cb.io, port, lreg16(0));
+ 	else cpu->cb.io_write32(cpu->cb.io, port, lreg32(0));
++	if ((cpu->intr && (cpu->flags & IF)) || (cpu->flags & TF)) { FV_END(EIP_OF(pc)); goto out; }   // MIDIDOS: the device may have raised one: taken now
+ 	NEXT; }
+ 
+ 	// two-byte opcodes
+--- a/fast/fast_pd_ops.h
++++ b/fast/fast_pd_ops.h
+@@ -210,13 +210,20 @@
+ 	else sreg32(6, lreg32(6) + _dir);
+ 	PD_NEXT; }
+ 	// ---- IN, OUT (tiny386 when IOPL forbids)
++	// MIDIDOS: an interrupt the device raised is taken now, not at the end of the slice
++#define PD_IO_NEXT do { \
++		if (unlikely(((cpu->intr && (cpu->flags & IF)) || (cpu->flags & TF)))) { \
++			pc = PD_NEXTIP; FV_END(EIP_OF(pc)); --steps; cpu->next_ip = EIP_OF(pc); goto out_ip; \
++		} \
++		PD_NEXT; \
++	} while (0)
+ #define PD_IO(N, PORT) \
+-pd_in_##N##b: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; fw8(0, cpu->cb.io_read8(cpu->cb.io, PORT)); PD_NEXT; } \
+-pd_in_##N##w: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; sreg16(0, cpu->cb.io_read16(cpu->cb.io, PORT)); PD_NEXT; } \
+-pd_in_##N##d: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; sreg32(0, cpu->cb.io_read32(cpu->cb.io, PORT)); PD_NEXT; } \
+-pd_out_##N##b: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; cpu->cb.io_write8(cpu->cb.io, PORT, fr8(0)); PD_NEXT; } \
+-pd_out_##N##w: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; cpu->cb.io_write16(cpu->cb.io, PORT, lreg16(0)); PD_NEXT; } \
+-pd_out_##N##d: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; cpu->cb.io_write32(cpu->cb.io, PORT, lreg32(0)); PD_NEXT; }
++pd_in_##N##b: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; fw8(0, cpu->cb.io_read8(cpu->cb.io, PORT)); PD_IO_NEXT; } \
++pd_in_##N##w: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; sreg16(0, cpu->cb.io_read16(cpu->cb.io, PORT)); PD_IO_NEXT; } \
++pd_in_##N##d: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; sreg32(0, cpu->cb.io_read32(cpu->cb.io, PORT)); PD_IO_NEXT; } \
++pd_out_##N##b: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; cpu->cb.io_write8(cpu->cb.io, PORT, fr8(0)); PD_IO_NEXT; } \
++pd_out_##N##w: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; cpu->cb.io_write16(cpu->cb.io, PORT, lreg16(0)); PD_IO_NEXT; } \
++pd_out_##N##d: { PD_BEGIN; if (!IO_ALLOWED) goto pd_slow; FV_SKIP; cpu->cb.io_write32(cpu->cb.io, PORT, lreg32(0)); PD_IO_NEXT; }
+ 	PD_IO(i, pu->i)
+ 	PD_IO(dx, lreg16(2))
+ 	// ---- segment registers (protected mode: set_seg), PUSHA POPA ENTER, POP to memory

@@ -6,7 +6,11 @@
 
 // what tiny386 asks of its host
 static uint64_t micros(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000 + (uint64_t)t.tv_nsec / 1000; }
-uint32_t get_uticks(void) { return (uint32_t)micros(); }
+static _Thread_local bool still; static _Thread_local uint32_t still_at;
+uint32_t get_uticks(void) { return still ? still_at : (uint32_t)micros(); }
+// The timer's ports. A tick that is due is raised first, and the count is that of the same instant: a program that puts the BIOS's ticks and the
+// count together must never see the count begun anew without its tick, or its clock goes back by 55 ms.
+static void timer_begin(Machine *m) { still_at = (uint32_t)micros(); still = true; i8254_update_irq(m->pit); }
 void *bigmalloc(size_t n) { void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); return p == MAP_FAILED ? NULL : p; }
 
 // A halted processor rests here (the Makefile and project.yml name it in place of tiny386's usleep(1), which woke a thread tens of thousands of
@@ -162,7 +166,7 @@ static uint8_t in8(void *o, int p) {
     if (is_gus(p)) return (uint8_t)gus_read(m->gus, p, micros());
     switch (p) {
     case 0x20: case 0x21: case 0xA0: case 0xA1: return (uint8_t)i8259_ioport_read(m->pic, (uint32_t)p);
-    case 0x40: case 0x41: case 0x42: case 0x43: return (uint8_t)i8254_ioport_read(m->pit, (uint32_t)p);
+    case 0x40: case 0x41: case 0x42: case 0x43: { timer_begin(m); uint8_t b = (uint8_t)i8254_ioport_read(m->pit, (uint32_t)p); still = false; return b; }
     case 0x60: return (uint8_t)read_key_port(m);
     case 0x3DA: case 0x3BA:                                         // bit 0 also in the short pause after each line, which CGA programs wait for
         machine_look(m);
@@ -194,7 +198,7 @@ static void out8(void *o, int p, uint8_t v) {
     case 0x20: case 0x21: case 0xA0: case 0xA1: i8259_ioport_write(m->pic, (uint32_t)p, v); return;
     case 0x42: case 0x43: speaker_timer(m->cone, p, v, micros());        // and on
         __attribute__((fallthrough));
-    case 0x40: case 0x41: i8254_ioport_write(m->pit, (uint32_t)p, v); return;
+    case 0x40: case 0x41: timer_begin(m); i8254_ioport_write(m->pit, (uint32_t)p, v); still = false; return;
     case 0x60: kbd_write_data(m->i8042, (uint32_t)p, v); return;
     case 0x61: speaker_port(m->cone, v, micros()); pcspk_ioport_write(m->speaker, v); return;
     case 0x64: kbd_write_command(m->i8042, (uint32_t)p, v); return;
