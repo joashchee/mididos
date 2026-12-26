@@ -30,7 +30,9 @@ but no sequencer that needs it has been tried.
 
     scripts/draw-icon.py         # the app's icon, drawn anew after a change to it
 
-    scripts/pull-reports.sh      # copies the app's reports from a connected device to build/reports
+    scripts/put-testing.sh       # builds MIDIDOS Test and installs it on every connected device
+    scripts/pull-reports.sh      # copies the app's reports from every connected device to build/reports, and works out the baselines
+    scripts/baselines.py         # the baselines again, or from the .zip files the testing app shares: build/baselines/BASELINES.md
 
 GitHub runs the three tests and compiles the app at each push (`.github/workflows/test.yml`). `DEVELOPER_DIR` names another Xcode than `/Applications/Xcode.app`.
 
@@ -55,6 +57,13 @@ The button beside a program's name opens its options: a name of the person's own
 display card is a plain VGA without VESA.
 
 The app's Privacy page shows `app/PRIVACY.txt`; what the app does with data and that text change together.
+
+Each program's options have its statistics: times run, total time, processor use, trouble keeping up, heat and battery. They stay on the device.
+
+MIDIDOS Test, the testing build, measures more: in every report the app's memory, the main thread, the longest slice and picture, how long sound blocks took, the loudest sample, the engine's and the system's messages, and a
+picture of the screen at the end; Apple's own figures and crash reports when they come. It runs every program by itself, once or at four speeds (25 seconds each, with the keys of `TESTS.tsv`'s seventh column; it waits for a hot device to cool,
+and goes on after a crash), and measures the device one kind of work at a time and for 90 seconds on end. After a run by hand it asks how it was. Programs a person has run are green in its list, those run only by themselves blue.
+`FOLDER/TESTFILE.zip` is unpacked to D:. `scripts/baselines.py` makes of all reports the best speed for each program on each model, what each needs of a device, and what went wrong.
 
 The app writes a report of each run (Files, On My iPhone, MIDIDOS, Reports): the device's model, load, sound and heat, second by second.
 

@@ -2,7 +2,7 @@
 # The iPhone and iPad app. Makes build/ios/mididos-ios.xcodeproj (needs XcodeGen): open it, choose a team, pick the device, press Run.
 # MIDIDOS_SHIPPED=FOLDER puts the DOS programs of shipped/PIN into it.
 # MIDIDOS_TESTING=FOLDER makes the testing build instead, MIDIDOS Test: an app of its own beside the real one, with the programs of FOLDER/TESTS.tsv
-# to try. For the maker's own devices: never sent to anyone. Its project is build/ios-testing; build/ios never has any of it.
+# to try, and those of FOLDER/TESTFILE.zip, if it is there, on D:. For the maker's own devices: never sent to anyone. Its project is build/ios-testing; build/ios never has any of it.
 #   scripts/build-app.sh check      instead, compiles and links everything for a device, unsigned
 set -eu
 cd "$(dirname "$0")/.."
@@ -12,7 +12,7 @@ D=(); SPEC=app/project.yml; OUT=build/ios; NAME=mididos-ios
 if [ -n "${MIDIDOS_TESTING:-}" ]; then
 	[ -f "$MIDIDOS_TESTING/TESTS.tsv" ] || { echo "build-app: no TESTS.tsv in $MIDIDOS_TESTING" >&2; exit 1; }
 	rm -rf build/ios-testing/Testing; mkdir -p build/ios-testing/Testing; cp "$MIDIDOS_TESTING"/*.zip "$MIDIDOS_TESTING/TESTS.tsv" build/ios-testing/Testing/
-	D=(-D MIDIDOS_TESTING); SPEC=app/testing.yml; OUT=build/ios-testing; NAME=mididos-testing; echo "TESTING BUILD, not for release: $(ls build/ios-testing/Testing/*.zip | wc -l | tr -d ' ') programs to try"
+	D=(-D MIDIDOS_TESTING); SPEC=app/testing.yml; OUT=build/ios-testing; NAME=mididos-testing; echo "TESTING BUILD, not for release: $(ls build/ios-testing/Testing/*.zip | wc -l | tr -d ' ') archives with it"
 fi
 # which sources a device's report speaks of
 echo "$(git rev-parse --short ios 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || echo none)+$(cat engine/* app/*.swift parts/PIN | shasum -a 256 | cut -c1-8)" > build/BUILD.txt

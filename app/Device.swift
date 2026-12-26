@@ -76,6 +76,16 @@ final class Device: ObservableObject {
         13,1 12 mini|13,2 12|13,3 12 Pro|13,4 12 Pro Max|14,4 13 mini|14,5 13|14,2 13 Pro|14,3 13 Pro Max|14,6 SE (3rd generation)|14,7 14|14,8 14 Plus|15,2 14 Pro|15,3 14 Pro Max|15,4 15|15,5 15 Plus|16,1 15 Pro|16,2 15 Pro Max|\
         17,3 16|17,4 16 Plus|17,1 16 Pro|17,2 16 Pro Max|17,5 16e
         """.split(separator: "|") { let p = l.split(separator: " ", maxSplits: 1); n["iPhone" + p[0]] = "iPhone " + p[1] }
+        for l in """
+        5,3 5,4 Air 2|11,3 11,4 Air (3rd generation)|13,1 13,2 Air (4th generation)|13,16 13,17 Air (5th generation)|14,8 14,9 Air 11-inch (M2)|14,10 14,11 Air 13-inch (M2)|15,3 15,4 Air 11-inch (M3)|15,5 15,6 Air 13-inch (M3)|\
+        5,1 5,2 mini 4|11,1 11,2 mini (5th generation)|14,1 14,2 mini (6th generation)|16,1 16,2 mini (A17 Pro)|6,11 6,12 (5th generation)|7,5 7,6 (6th generation)|7,11 7,12 (7th generation)|11,6 11,7 (8th generation)|\
+        12,1 12,2 (9th generation)|13,18 13,19 (10th generation)|15,7 15,8 (A16)|6,3 6,4 Pro 9.7-inch|7,3 7,4 Pro 10.5-inch|6,7 6,8 Pro 12.9-inch (1st generation)|7,1 7,2 Pro 12.9-inch (2nd generation)|\
+        8,1 8,2 8,3 8,4 Pro 11-inch (1st generation)|8,9 8,10 Pro 11-inch (2nd generation)|13,4 13,5 13,6 13,7 Pro 11-inch (3rd generation)|14,3 14,4 Pro 11-inch (4th generation)|16,3 16,4 Pro 11-inch (M4)|\
+        8,5 8,6 8,7 8,8 Pro 12.9-inch (3rd generation)|8,11 8,12 Pro 12.9-inch (4th generation)|13,8 13,9 13,10 13,11 Pro 12.9-inch (5th generation)|14,5 14,6 Pro 12.9-inch (6th generation)|16,5 16,6 Pro 13-inch (M4)
+        """.split(separator: "|") {
+            let words = l.split(separator: " "), codes = words.prefix { $0.contains(",") && $0.first!.isNumber }
+            for c in codes { n["iPad" + c] = "iPad " + words.dropFirst(codes.count).joined(separator: " ") }
+        }
         return n
     }()
 }

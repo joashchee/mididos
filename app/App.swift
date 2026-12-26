@@ -7,7 +7,18 @@ import UniformTypeIdentifiers
     @StateObject private var library = Library()
     @StateObject private var midi = MIDIDevices()
     @StateObject private var device = Device()
-    var body: some Scene { WindowGroup { Root().environmentObject(session).environmentObject(library).environmentObject(midi).environmentObject(device).onAppear { session.midi = midi; session.device = device }.onOpenURL { library.open($0, arrived: true) }.preferredColorScheme(.dark) } }
+    #if MIDIDOS_TESTING
+    @StateObject private var suite = Suite()
+    @StateObject private var endurance = Endurance()
+    #endif
+    var body: some Scene { WindowGroup { root.environmentObject(session).environmentObject(library).environmentObject(midi).environmentObject(device).onAppear { session.midi = midi; session.device = device }.onOpenURL { library.open($0, arrived: true) }.preferredColorScheme(.dark) } }
+    private var root: some View {
+        #if MIDIDOS_TESTING
+        Root().environmentObject(suite).environmentObject(endurance).onAppear { suite.session = session; suite.library = library }
+        #else
+        Root()
+        #endif
+    }
 }
 
 struct Root: View {
@@ -71,7 +82,17 @@ struct Root: View {
             Button("Keep both") { library.unpack(t.url, .beside, arrived: t.arrived) }
             Button("Cancel", role: .cancel) { }
         } message: { _ in Text("Files of the same name are replaced, settings among them. Everything else in the folder stays.") }
-        .onChange(of: session.running) { on in if on { library.began(session.program) } else { library.refresh(); library.ended() } }
+        .onChange(of: session.running) { on in
+            #if MIDIDOS_TESTING
+            if session.attempt != nil { return }                 // what a run by itself installed is asked of nobody
+            #endif
+            if on { library.began(session.program) } else { library.refresh(); library.ended() }
+        }
+        #if MIDIDOS_TESTING
+        .sheet(isPresented: Binding(get: { session.judging != nil }, set: { if !$0 { session.judging = nil } })) {
+            if let f = session.judging { HeardView(file: f, title: session.program?.title ?? "it") { session.judging = nil } }
+        }
+        #endif
     }
     private func note(_ said: String, bad: Bool, _ ok: @escaping () -> Void) -> some View {
         ZStack {
@@ -98,8 +119,15 @@ struct Root: View {
     private var chooser: some View {
         Pages {
             List {
+                #if MIDIDOS_TESTING
+                TestingSection()
+                #endif
                 Section("Programs") {
+                    #if MIDIDOS_TESTING
+                    ForEach(library.added) { p in tried(p, Statistics.of(p.key)) }
+                    #else
                     ForEach(library.added) { row($0) }
+                    #endif
                     Button { choosing = true } label: { Label("Add DOS Program\u{2026}", systemImage: "plus") }
                 }
                 Section { Button { session.start(library.prompt) } label: { Label("DOS prompt", systemImage: "terminal") } } footer: { Text("Type EXIT to come back.") }
@@ -117,6 +145,13 @@ struct Root: View {
             }
         }
     }
+    #if MIDIDOS_TESTING
+    /// Green: a person has run it. Blue: only the runs by themselves have.
+    private func tried(_ p: Program, _ t: Statistics) -> some View {
+        row(p).listRowBackground(t.runs > 0 ? Color(red: 0.08, green: 0.32, blue: 0.16) : t.alone > 0 ? Color(red: 0.10, green: 0.20, blue: 0.40) : nil)
+            .accessibilityValue(t.runs > 0 ? "tried" : t.alone > 0 ? "run by itself only" : "not tried")
+    }
+    #endif
     private func row(_ p: Program) -> some View {
         HStack {
             Button { session.start(p) } label: {

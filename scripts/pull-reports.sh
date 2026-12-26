@@ -1,18 +1,14 @@
 #!/bin/bash
-# Copies the app's reports from a connected iPhone or iPad (one this Mac installs apps on) to build/reports. MIDIDOS_DEVICE names one of several.
+# Copies the app's reports from every connected iPhone and iPad (cable, or Wi-Fi when this Mac knows it) to build/reports, a folder for each, and works out
+# the baselines (scripts/baselines.py). MIDIDOS_DEVICE names one of several; MIDIDOS_BUNDLE=com.scorelessmusic.mididos.testing takes the testing build's.
 set -eu
 cd "$(dirname "$0")/.."
-ID=${MIDIDOS_BUNDLE:-com.scorelessmusic.mididos}; J=$(mktemp); trap 'rm -f "$J"' EXIT
-D=${MIDIDOS_DEVICE:-}
-if [ -z "$D" ]; then
-	xcrun devicectl list devices --json-output "$J" >/dev/null
-	D=$(python3 -c '
-import json, sys
-found = [d["identifier"] for d in json.load(open(sys.argv[1]))["result"]["devices"] if d.get("hardwareProperties", {}).get("platform") in ("iOS", "iPadOS") and d.get("connectionProperties", {}).get("tunnelState") != "unavailable"]
-print(found[0] if found else "")' "$J")
-fi
-[ -n "$D" ] || { echo "pull-reports: no iPhone or iPad is connected" >&2; exit 1; }
-mkdir -p build/reports
-xcrun devicectl device copy from --device "$D" --domain-type appDataContainer --domain-identifier "$ID" --source Documents/Reports --destination build/reports >/dev/null
-N=$(find build/reports -name '*.txt' | sort | tail -1)
-echo "$N"; python3 scripts/report-summary.py "$N"
+ID=${MIDIDOS_BUNDLE:-com.scorelessmusic.mididos}; got=0
+for D in ${MIDIDOS_DEVICE:-$(sh scripts/devices.sh)}; do
+	T=build/reports/$(echo "$D" | tr -d - | cut -c1-8); mkdir -p "$T"
+	if xcrun devicectl device copy from --device "$D" --domain-type appDataContainer --domain-identifier "$ID" --source Documents/Reports --destination "$T" >/dev/null 2>"$T/.error"; then
+		got=$((got + 1)); N=$(find "$T" -name '*.txt' | sort | tail -1); echo "== $(sed -n 's/^device=//p' "$N" | head -1): $(find "$T" -name '*.txt' | wc -l | tr -d ' ') reports, the newest $(basename "$N")"
+	else echo "== $D: no reports ($(tail -1 "$T/.error"))" >&2; fi
+done
+[ $got -gt 0 ] || { echo "pull-reports: no iPhone or iPad with reports is connected" >&2; exit 1; }
+python3 scripts/collect-bench.py; python3 scripts/baselines.py

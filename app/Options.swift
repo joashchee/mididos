@@ -43,6 +43,40 @@ extension Options {
     }
 }
 
+/// What the program's runs on this device came to.
+struct StatisticsSection: View {
+    let key: String
+    @State private var s = Statistics()
+    @State private var asking = false
+    private static let day: DateFormatter = { let f = DateFormatter(); f.dateStyle = .medium; f.timeStyle = .short; return f }()
+    private static let heats = ["Cool", "Warm", "Hot", "Too hot"]
+    var body: some View {
+        Section {
+            if s.runs == 0 { Text("Not run yet").foregroundStyle(.secondary) } else {
+                row("Times run", "\(s.runs)")
+                row("Total time", Statistics.time(s.seconds))
+                if s.runs > 1 { row("Average, longest", Statistics.time(s.average) + ", " + Statistics.time(s.longest)) }
+                if let d = s.last { row("Last run", Self.day.string(from: d)) }
+                if s.runs > 1, let d = s.first { row("First run", Self.day.string(from: d)) }
+                if let l = s.load { row("Processor use", "\(l) %, at most \(s.highest) %") }
+                if let m = s.mips { row("DOS instructions", "\(m) million a second") }
+                if s.bySpeed.count > 1, let u = s.usualSpeed.flatMap(Speed.init) { row("Usual speed", u.name) }
+                if s.measured > 0 { row("Trouble keeping up", s.strained == 0 ? "None" : Statistics.time(Double(s.strained))) }
+                row("Device at its hottest", Self.heats[min(max(s.hottest, 0), 3)])
+                if let b = s.battery { row("Battery", "about \(b) % an hour") }
+                if s.crashes > 0 { row("Ended by a fault", "\(s.crashes)") }
+            }
+            #if MIDIDOS_TESTING
+            if s.alone > 0 { row("Runs by themselves", "\(s.alone), " + Statistics.time(s.aloneSeconds)) }
+            #endif
+            if s != Statistics() { Button("Reset statistics", role: .destructive) { asking = true } }
+        } header: { Text("Statistics") } footer: { Text("Of this program on this device. They are kept here and sent nowhere.") }
+        .onAppear { s = Statistics.of(key) }
+        .confirmationDialog("Reset this program's statistics?", isPresented: $asking, titleVisibility: .visible) { Button("Reset", role: .destructive) { Statistics.forget(key); s = Statistics() } }
+    }
+    private func row(_ a: String, _ b: String) -> some View { HStack { Text(a); Spacer(minLength: 12); Text(b).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }.accessibilityElement(children: .combine) }
+}
+
 struct OptionsView: View {
     let program: Program, files: [DosFile], start: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -74,6 +108,7 @@ struct OptionsView: View {
                     footer: { Text("Choose a slower one when a program runs too fast, or keeps the processor busy for nothing.") }
                 Section { Toggle("No VESA", isOn: $options.noVesa) }
                     footer: { Text("Gives the program a plain VGA. Try it when an old game shows a black or wrong picture. Programs that need 640x480 in 256 colours, or more, will not run with it.") }
+                StatisticsSection(key: program.key)
                 if !files.isEmpty {
                     Section("Add a file") {
                         ForEach(files, id: \.self) { f in

@@ -3,6 +3,7 @@
 // -i: MIDI that comes in after so many seconds. The keys may be written with a wait, as 1C,2.5 : half a second or what is said until the next.
 // -n: no VESA, a plain VGA.
 //   run bench FOLDER      how fast this computer is
+//   run parts FOLDER      the same, one kind of work at a time, and three seconds on end
 //   run [-t SECONDS] [-d FOLDER_D] [-w SOUND.raw] [-p PICTURE.ppm] [-e NAME=VALUE]... [-s SECONDS_BEFORE_KEYS] [-k KEYS] [-l SECONDS] [-m SOUNDFONT|own] [-x MIPS] [-n] [-o MIDI.txt] [-v VOICES] [-r SOUND_IN.raw] [-i "SECONDS HEX..."]... FOLDER_C PROGRAM [ARGUMENTS]
 #include <pthread.h>
 #include <stdio.h>
@@ -35,7 +36,9 @@ static void *audio(void *p) {                               // in real time, as 
     sound_cpu = cpu();
     return NULL;
 }
+static bool told(void *u, int second, double mips, double real) { (void)u; printf("second %d: %.0f million instructions, %.0f in real time\n", second, mips, real); return true; }
 int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "parts")) { bool ok = true; for (int i = 0; i < BENCH_PARTS; i++) { double t = bench_part(argv[2], i); printf("%s %.1f ms\n", bench_part_names[i], t); ok = ok && t > 0; } return !bench_long(argv[2], 3, told, NULL) || !ok; }
     if (argc == 3 && !strcmp(argv[1], "bench")) { Bench b; bool ok = bench_run(argv[2], &b); printf("processor %.0f million instructions a second, synthesizer %.0f times real time\n", b.mips, b.synth); return !ok; }
     const char *env[40] = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", NULL}; const char *come[16]; int comes = 0; int envs = 4, o; double limit = 60, before = 0.5, from = 0; const char *picture = NULL, *keys = "";
     MachineSetup s = { .text = text, .midi_out = midi, .sound_in = wanted };

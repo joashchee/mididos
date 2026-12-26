@@ -33,10 +33,21 @@ final class Session: ObservableObject {
     private let sound = UnsafeMutablePointer<SoundCounts>.allocate(capacity: 1)
     private var report: Report?
     @Published private(set) var lastReport: URL?
+    #if MIDIDOS_TESTING
+    var attempt: Attempt?                       // a run by itself: the testing build's
+    var attempted: (@MainActor (Bool) -> Void)?            // it is over; true: Stop was pressed
+    @Published var judging: URL?                // the report of a run a person made, to say how it was
+    private var seconds = 0.0, keys: [KeyScript.Press] = []
+    #endif
 
     func start(_ p: Program) {
         guard !running else { return }
-        let program = p.name, options = Options.of(p), data = Library.d
+        #if MIDIDOS_TESTING
+        let options = attempt?.options ?? Options.of(p); seconds = attempt?.seconds ?? 0; keys = attempt?.keys ?? []; Notes.shared.begin()
+        #else
+        let options = Options.of(p)
+        #endif
+        let program = p.name, data = Library.d
         do { try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true) } catch { problem = error.localizedDescription; return }
         let level = self.device?.level ?? .full; fastest = level == .light ? 30 : 60; current = (p, options)
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
@@ -54,7 +65,12 @@ final class Session: ObservableObject {
             gate.withLock { if self.playing { self.waiting.append { m in bytes.withUnsafeBufferPointer { machine_midi_in(m, $0.baseAddress, Int32($0.count)) } } } }
         }
         size = nil; display.clear(); lastReport = nil
-        report = Report(program: program, options: options, midi: midi?.playing == nil ? "synth" : "device", keyboards: midi?.keyboards ?? 0, measured: self.device?.measured, level: level)
+        #if MIDIDOS_TESTING
+        let trying = "folder=\(p.path.split(separator: "\\").dropFirst().dropLast().first.map(String.init) ?? "-")\n\(attempt?.label ?? "by=person")\narguments=\(options.arguments)\n"
+        #else
+        let trying = ""
+        #endif
+        report = Report(program: program, options: options, midi: midi?.playing == nil ? "synth" : "device", keyboards: midi?.keyboards ?? 0, measured: self.device?.measured, level: level, trying: trying)
         UIApplication.shared.isIdleTimerDisabled = true
         let thread = Thread { [self] in work(machine) }
         thread.qualityOfService = .userInteractive; thread.name = "mididos machine"; thread.start()
@@ -68,6 +84,9 @@ final class Session: ObservableObject {
         list[strings.count] = nil
         var setup = MachineSetup()
         setup.drive_c = UnsafePointer(cc); setup.drive_d = UnsafePointer(dd); setup.env = UnsafePointer(list)
+        #if MIDIDOS_TESTING
+        setup.text = { _, line in if let line { Notes.shared.add(String(cString: line)) } }
+        #endif
         setup.synth = true; setup.mips = mips; setup.no_vesa = noVesa; setup.voices = voices
         let bank = Bundle.main.path(forResource: "FluidR3_GM", ofType: "sf2").flatMap { strdup($0) }; defer { free(bank) }      // the machine keeps its own copy
         setup.bank = UnsafePointer(bank)
@@ -88,13 +107,28 @@ final class Session: ObservableObject {
         return machine_new(&setup)
     }
     private func work(_ m: OpaquePointer) {
+        #if MIDIDOS_TESTING
+        var pressed = 0, timed = false
+        #endif
         let began = CACurrentMediaTime(), pause = 1 / fastest; var shown = began, told = began, more = true, pictures = 0, stopped = false, drawn = CGSize.zero
         while more {
             gate.lock(); let todo = waiting; waiting.removeAll(); let end = stopping; gate.unlock()
             todo.forEach { $0(m) }
+            #if MIDIDOS_TESTING
+            let before = CACurrentMediaTime()
+            while pressed < keys.count, before - began >= keys[pressed].time { machine_key(m, keys[pressed].code, keys[pressed].down); pressed += 1 }
+            #endif
             more = machine_run(m) && !end; stopped = end
             let now = CACurrentMediaTime()
-            if now - shown >= pause, machine_picture_changed(m) { shown = now; pictures += 1; if let new = display.take(m), new != drawn { drawn = new; DispatchQueue.main.async { self.size = new } } }
+            #if MIDIDOS_TESTING
+            report?.profile.slice(now - before)
+            if more, seconds > 0, now - began >= seconds { more = false; stopped = true; timed = true }
+            #endif
+            if now - shown >= pause, machine_picture_changed(m) { shown = now; pictures += 1; if let new = display.take(m), new != drawn { drawn = new; DispatchQueue.main.async { self.size = new } }
+                #if MIDIDOS_TESTING
+                report?.profile.picture(CACurrentMediaTime() - now)
+                #endif
+            }
             if now - told >= 1 {
                 told = now
                 let percent = report?.second(cpu: cpu(), counts: machine_counts(m), pictures: pictures, sound: sound) ?? 0
@@ -102,16 +136,34 @@ final class Session: ObservableObject {
             }
         }
         let code = machine_exit_code(m), crashed = machine_crashed(m), divided = machine_divided(m)
+        #if MIDIDOS_TESTING
+        if let f = report?.file { Profile.save(m, beside: f) }
+        let ending = "crashed=\(crashed ? 1 : 0) divided=\(divided ? 1 : 0) timed=\(timed ? 1 : 0)\n", byPerson = stopped && !timed
+        #endif
         DispatchQueue.main.async { [self] in
             ear.stop(); watchNoMore()
             engine?.stop(); engine = nil; midi?.wire.onInput(nil); gate.withLock { playing = false }; machine_free(m); machine = nil; running = false
             UIApplication.shared.isIdleTimerDisabled = false
-let r = report?.end(code: code, stopped: stopped, sound: sound.pointee); lastRun = r?.line ?? "No report could be written."
-            if let r, let (p, o) = current { device?.learn(from: r, program: p, options: o) }
+            #if MIDIDOS_TESTING
+            let r = report?.end(code: code, stopped: stopped, sound: sound.pointee, ending: ending); lastRun = r?.line ?? "No report could be written."
             lastReport = report?.file; report = nil
+            count(r, crashed, alone: attempt != nil)
+            if attempt != nil { attempted?(byPerson); return }               // nobody is there to be told
+            if let (p, _) = current, p.path != "C:\\COMMAND.COM" { judging = lastReport }
+            #else
+            let r = report?.end(code: code, stopped: stopped, sound: sound.pointee); lastRun = r?.line ?? "No report could be written."
+            lastReport = report?.file; report = nil
+            count(r, crashed, alone: false)
+            #endif
+            if let r, let (p, o) = current { device?.learn(from: r, program: p, options: o) }
             if divided, let (p, o) = current { device?.divided(p, options: o) }
             if crashed { problem = "\(current?.0.name ?? "The program") did something the computer in MIDIDOS cannot go on from, and was ended. What it had saved is there." }
         }
+    }
+    /// The program's statistics.
+    private func count(_ r: Report.Result?, _ crashed: Bool, alone: Bool) {
+        guard let r, let (p, o) = current else { return }
+        var run = r.run; run.crashed = crashed; run.speed = o.speed.rawValue; Statistics.add(run, to: p.key, alone: alone)
     }
     private func cpu() -> Double { var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
     private func startSound(_ m: OpaquePointer) throws {
@@ -119,16 +171,28 @@ let r = report?.end(code: code, stopped: stopped, sound: sound.pointee); lastRun
         try s.setCategory(.playback); try s.setPreferredSampleRate(Double(MACHINE_RATE)); try s.setPreferredIOBufferDuration(0.01); try s.setActive(true)
         let engine = AVAudioEngine(), format = AVAudioFormat(standardFormatWithSampleRate: Double(MACHINE_RATE), channels: 2)!
         let block = UnsafeMutablePointer<Int16>.allocate(capacity: 1024)
+        #if MIDIDOS_TESTING
+        let detail = Profile.detail, times = Profile.took          // made here: the sound thread must not be the first to ask
+        #endif
         let node = AVAudioSourceNode(format: format) { [sound] _, time, count, list in
+            #if MIDIDOS_TESTING
+            var peak: Int32 = 0
+            #endif
             let out = UnsafeMutableAudioBufferListPointer(list), began = CACurrentMediaTime()
             var at = 0
             while at < Int(count) {                                  // 512 frames a call at most
                 let n = min(512, Int(count) - at)
                 machine_audio(m, block, Int32(n))
                 for (c, b) in out.enumerated() { let f = b.mData!.assumingMemoryBound(to: Float.self); for i in 0..<n { f[at + i] = Float(block[i * 2 + min(c, 1)]) / 32768 } }
+                #if MIDIDOS_TESTING
+                for i in 0..<n * 2 { peak = max(peak, abs(Int32(block[i]))) }
+                #endif
                 at += n
             }
             let took = CACurrentMediaTime() - began, start = time.pointee.mSampleTime
+            #if MIDIDOS_TESTING
+            Profile.block(detail, times, peak: peak, share: took * format.sampleRate / Double(count))
+            #endif
             sound.pointee.blocks += 1; sound.pointee.busy += took; sound.pointee.longest = max(sound.pointee.longest, took)
             if took > Double(count) / format.sampleRate { sound.pointee.late += 1 }
             if sound.pointee.next >= 0, start > sound.pointee.next + 1 { sound.pointee.gaps += 1 }

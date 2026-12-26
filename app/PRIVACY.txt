@@ -1,10 +1,10 @@
-For MIDIDOS on iPhone and iPad, by Scoreless Music. Last changed on 25 December 2026.
+For MIDIDOS on iPhone and iPad, by Scoreless Music. Last changed on 26 December 2026.
 
 **We collect no data about you.** MIDIDOS has no accounts, no ads, no analytics and no tracking, and it makes no network connections. What you do in it stays on your device unless you send it somewhere yourself.
 
 # What is kept on your device
 - **Your DOS programs and files**, on the app's two drives. You can see them in the Files app, in the MIDIDOS folder.
-- **Your settings**: your list of programs and their options, the MIDI device you chose, and how fast the app found your device to be.
+- **Your settings**: your list of programs and their options, each program's statistics (how often and how long you ran it, and how much of the processor and battery it used), the MIDI device you chose, and how fast the app found your device to be.
 - **Reports.** Each time a program runs, the app writes a text file about how well it ran: the program's file name, the date and time, the model of your device and its system version, the kind of sound output, whether MIDI devices were used, and, second by second, processor use, sound, heat, battery level and screen brightness. It does not contain your name or your device's name. The newest 40 are kept, in the Reports folder. We never receive one unless you share it with us.
 
 # Microphone

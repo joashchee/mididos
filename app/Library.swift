@@ -215,6 +215,14 @@ struct Found: Identifiable { let unpacked: Unpacker.Unpacked; var arrived = fals
     /// The testing build's programs: each unpacked once, and put in the list with its options.
     private func putTrials() {
         guard let home = Trial.home else { return }
+        // files of every type the programs open: D:\TESTFILE
+        work { [weak self] in
+            let from = home.appendingPathComponent("TESTFILE.zip"); guard let d = try? Data(contentsOf: from) else { return }
+            let hash = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
+            if UserDefaults.standard.string(forKey: "testfiles") == hash, FileManager.default.fileExists(atPath: Self.d.appendingPathComponent("TESTFILE").path) { return }
+            _ = try Unpacker(c: Self.d, work: Self.unpacker.work).unpack(d, name: "TESTFILE.zip", taken: .replace) { p in DispatchQueue.main.async { if self?.working != nil { self?.working = p } } }
+            UserDefaults.standard.set(hash, forKey: "testfiles")
+        }
         for t in Trial.all {
             work { [weak self] in
                 let d = try Data(contentsOf: home.appendingPathComponent(t.folder + ".zip")), key = "trial." + t.folder, hash = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()

@@ -7,15 +7,44 @@
 #include "bench_com.h"
 #include "machine.h"
 #include "midi.h"
+#include "parts_com.h"
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
 static double cpu(void) { struct timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
-bool bench_run(const char *folder, Bench *b) {
-    char path[1200]; snprintf(path, sizeof path, "%s/BENCH.COM", folder);
-    FILE *f = fopen(path, "wb"); bool ok = f && fwrite(BENCH_COM, 1, sizeof BENCH_COM, f) == sizeof BENCH_COM;
+static Machine *with(const char *folder, char path[1200], const unsigned char *com, size_t size) {
+    snprintf(path, 1200, "%s/BENCH.COM", folder);
+    FILE *f = fopen(path, "wb"); bool ok = f && fwrite(com, 1, size, f) == size;
     if (f) fclose(f);
     MachineSetup s = { .drive_c = folder };
-    Machine *m = ok ? machine_new(&s) : NULL;
+    return ok ? machine_new(&s) : NULL;
+}
+const char *const bench_part_names[BENCH_PARTS] = { "words", "copies", "maths", "planes", "ports", "calls" };
+double bench_part(const char *folder, int part) {
+    char path[1200], which[2] = { (char)('1' + part), 0 }; double best = -1;
+    for (int i = 0; i < 3; i++) {
+        Machine *m = with(folder, path, PARTS_COM, sizeof PARTS_COM);
+        if (m && machine_start(m, "C:\\BENCH.COM", which)) {
+            double c = cpu(), t = now(); bool more;
+            while ((more = machine_run(m)) && now() - t < 20) ;
+            double took = (cpu() - c) * 1000;
+            if (!more && !machine_crashed(m) && !machine_exit_code(m) && (best < 0 || took < best)) best = took;
+        }
+        machine_free(m); unlink(path);
+    }
+    return best;
+}
+bool bench_long(const char *folder, int seconds, bool (*each)(void *user, int second, double mips, double real), void *user) {
+    char path[1200]; Machine *m = with(folder, path, BENCH_COM, sizeof BENCH_COM); bool good = m && machine_start(m, "C:\\BENCH.COM", "");
+    for (int i = 1; good && i <= seconds; i++) {
+        long long n = machine_counts(m).instructions; double t = now(), c = cpu();
+        while (now() - t < 1 && (good = machine_run(m))) ;
+        double did = (double)(machine_counts(m).instructions - n) / 1e6;
+        if (!each(user, i, did / (cpu() - c), did / (now() - t))) break;
+    }
+    machine_free(m); unlink(path); return good;
+}
+bool bench_run(const char *folder, Bench *b) {
+    char path[1200]; Machine *m = with(folder, path, BENCH_COM, sizeof BENCH_COM);
     b->mips = b->synth = 0;
     if (m && machine_start(m, "C:\\BENCH.COM", "")) {
         double t = now();                                           // the device takes a moment to give its full speed

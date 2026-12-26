@@ -119,6 +119,8 @@ make -s build/host/midi_time_test; within 120 build/host/midi_time_test || exit 
 echo "PASS notes in time, however late the sound is asked for"
 make -s build/host/fm_time_test; within 120 build/host/fm_time_test || exit 1
 echo "PASS FM notes in time, none lost, and the timers at once"
+rm -rf $T/reports; mkdir -p $T/reports; python3 -I tests/baselines_test.py $T/reports > $T/baselines.log || { grep -v PASS $T/baselines.log; exit 1; }
+echo "PASS baselines from the reports of several devices ($(grep -c PASS $T/baselines.log) checks)"
 make -s build/host/speaker_test; within 120 build/host/speaker_test || exit 1
 nasm -f bin tests/programs/speaker.asm -o $T/c/SPEAKER.COM; build/host/run -t 10 -w $T/speaker.raw $T/c 'C:\SPEAKER.COM' || { echo "FAIL speaker"; exit 1; }
 python3 -I tests/speaker.py $T/speaker.raw || exit 1
@@ -136,6 +138,9 @@ echo "PASS recording"
 nasm -f bin tests/programs/bench.asm -o $T/BENCH.COM; python3 scripts/bench-com.py $T/BENCH.COM | cmp -s - engine/bench_com.h || { echo "FAIL bench: engine/bench_com.h is not tests/programs/bench.asm's"; exit 1; }
 within 60 build/host/run bench $T > $T/bench.txt 2>/dev/null || { echo "FAIL bench"; exit 1; }
 echo "PASS bench ($(cat $T/bench.txt))"
+nasm -f bin tests/programs/parts.asm -o $T/PARTS.COM; python3 scripts/bench-com.py $T/PARTS.COM parts | cmp -s - engine/parts_com.h || { echo "FAIL bench: engine/parts_com.h is not tests/programs/parts.asm's"; exit 1; }
+within 60 build/host/run parts $T > $T/parts.txt 2>/dev/null || { echo "FAIL the parts of the measurement"; cat $T/parts.txt; exit 1; }
+echo "PASS the measurement in parts ($(grep ms $T/parts.txt | tr '\n' ' '))"
 printf '\061\333\367\363\315\040' > $T/c/OVER.COM          # xor bx,bx; div bx; int 20h
 make -s build/host/again; within 120 build/host/again $T/c $T/d 2>/dev/null || exit 1
 echo "PASS 25 machines one after another"
@@ -150,5 +155,8 @@ if command -v swiftc >/dev/null 2>&1; then
 	within 60 $T/wire-test || exit 1
 	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library app/HardKeys.swift app/SoundBreak.swift tests/keys_test.swift -o $T/keys-test
 	within 60 $T/keys-test > $T/keys.log || { grep FAIL $T/keys.log; exit 1; }
+	$S -sdk $X/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -target arm64-apple-macos13.0 -module-cache-path build/modules -parse-as-library -D MIDIDOS_TESTING app/Trials.swift app/Statistics.swift tests/trials_test.swift -o $T/trials-test
+	within 60 $T/trials-test > $T/trials.log || { grep FAIL $T/trials.log; exit 1; }
+	echo "PASS the statistics, and the testing build's plan ($(grep -c PASS $T/trials.log) checks)"
 	echo "PASS a connected keyboard's keys, and breaks in the sound ($(grep -c PASS $T/keys.log) checks)"
 fi
