@@ -48,7 +48,7 @@ def run(h, rows):
     rest = med(a + b for a, b in zip(g('halted'), g('waited')))
     return dict(folder=h.get('folder') or os.path.splitext(h.get('program', '?'))[0], program=h.get('program', '?'), model=h.get('device', '?'), unit=h.get('unit', '-'), speed=h.get('speed', 'full'), own=h.get('own_speed', ''), level=h.get('level', 'full'),
         vesa=h.get('vesa', '1'), alone='suite' in h, state=state, seconds=len(rows), load=med(g('load')), load_high=high(g('load')), mips=med(g('mips')), mips_high=high(g('mips')), rest=rest, app=med(g('app')), pictures=med(g('pictures')),
-        sound=med(g('sound')), sound_ms=max(g('sound_longest_ms') or [0]), lost=int(sum(g('late')) + sum(g('gaps'))), peak=high(g('peak')) if g('peak') else -1, memory=max(g('memory_mb') or [0]), slice_ms=max(g('slice_longest_ms') or [0]),
+        sound=med(g('sound')), flat=med(g('load')) > 92 and rest <= 2, sound_ms=max(g('sound_longest_ms') or [0]), lost=int(sum(g('late')) + sum(g('gaps'))), peak=high(g('peak')) if g('peak') else -1, memory=max(g('memory_mb') or [0]), slice_ms=max(g('slice_longest_ms') or [0]),
         heat_from=int(rows[0]['heat']) if rows else 0, heat_to=int(rows[-1]['heat']) if rows else 0, battery=round((spent[0] - spent[-1]) / hours) if hours >= .25 else '', heard=set(filter(None, h.get('heard', '').split(','))), note=h.get('note', ''), low=h.get('low_power', '0'), build=h.get('build', ''), file=h['file'])
 def choose(runs):
     """The runs of one program on one model: speed, figures and why, or None."""
@@ -66,11 +66,11 @@ def choose(runs):
         if len(fine) * 2 <= len(l): no[s] = max((r['state'] for r in l if r['state'] != 'fine'), key=[r['state'] for r in l].count); continue
         if best >= 5 and med(r['pictures'] for r in fine) < .85 * best: no[s] = f"{med(r['pictures'] for r in fine):.0f} pictures a second of {best:.0f}"; continue
         if sounding and all(0 <= r['peak'] <= 200 for r in fine): no[s] = 'silent'; continue
-        good[s] = dict(app=med(r['app'] for r in fine), load=med(r['load'] for r in fine), heard='good' in last, runs=len(fine))
+        good[s] = dict(app=med(r['app'] for r in fine), load=med(r['load'] for r in fine), heard='good' in last, runs=len(fine), flat=all(r['flat'] for r in fine))
     if not good: return dict(speed=None, why='; '.join(f'{NAMES[s]}: {w}' for s, w in no.items()), tried=len(by))
     pool = {s: g for s, g in good.items() if g['heard']} or good                 # what a person called good goes before what only counts well
     least = min(g['app'] for g in pool.values()); s = max((s for s, g in pool.items() if g['app'] <= least + 3), key=SPEEDS.index)
-    return dict(speed=s, heard=good[s]['heard'], tried=len(by), why='; '.join([f"{NAMES[k]} {g['app']:.0f} %" for k, g in sorted(good.items(), key=lambda x: -SPEEDS.index(x[0]))] + [f'{NAMES[k]} not: {w}' for k, w in no.items()]), **{k: good[s][k] for k in ('app', 'load')})
+    return dict(speed=s, heard=good[s]['heard'], tried=len(by), why='; '.join([f"{NAMES[k]} {g['app']:.0f} %" for k, g in sorted(good.items(), key=lambda x: -SPEEDS.index(x[0]))] + [f'{NAMES[k]} not: {w}' for k, w in no.items()]), **{k: good[s][k] for k in ('app', 'load', 'flat')})
 def main(a):
     out = 'build/baselines'
     if '-o' in a: i = a.index('-o'); out = a[i + 1]; del a[i:i + 2]
@@ -106,7 +106,7 @@ def main(a):
             c = choose(by[f][m]) if by[f].get(m) else None
             if not c: cells.append('no good run: ' + ', '.join(sorted({r['state'] for r in by[f][m]})) if by[f].get(m) else ''); continue
             launch.append([f, m, c['speed'] or 'none', 'heard' if c.get('heard') else 'figures', str(c['tried']), f"{c.get('app', 0):.0f}", c['why']]); picks += [c] if c['speed'] else []
-            cells.append(f"{NAMES[c['speed']]}, {c['app']:.0f} %" + ('' if c['heard'] else ' \\*') if c['speed'] else '**does not keep up**')
+            cells.append(f"{NAMES[c['speed']]}, {c['app']:.0f} %" + ('' if c['heard'] else ' \\* \u2020' if c['flat'] else ' \\*') if c['speed'] else '**does not keep up**')
         own = next((r['own'] for l in by[f].values() for r in l if r['own']), ''); votes = [c['speed'] for c in picks]
         launch.append([f, 'any', max(set(votes), key=lambda s: (votes.count(s), SPEEDS.index(s))) if votes else 'none', 'heard' if any(c['heard'] for c in picks) else 'figures', str(len(picks)), '', 'as set up now: ' + NAMES.get(own, 'not said')]); wide.append([f, *cells])
         full = [r for l in by[f].values() for r in l if r['speed'] == 'full' and r['state'] in ('fine', 'too much') and r['seconds'] >= 12]
@@ -130,7 +130,8 @@ Processor: million DOS instructions a second, mixing sound; synth: times real ti
 {table(head, [[called(r[0])] + r[1:] for r in rows])}
 ## Launch options by program and model
 
-The speed that keeps up and costs least, and the whole app's share of one core with it. \\* by figures only: nobody has listened to it.
+The speed that keeps up and costs least, and the whole app's share of one core with it. \\* by figures only: nobody has listened to it. \u2020 it took the whole processor and never rested: some programs always do, and one that cannot keep up looks
+the same, for the system's sound goes on when the program's own falls behind. Listen to these first, or see whether a slower speed does as well.
 
 {table(['program'] + [called(m) for m in models], wide)}
 ## What each program needs

@@ -5,9 +5,8 @@ targets:
     type: application
     platform: iOS
     sources:
-      - { path: ../app, excludes: ["*.yml", "*.xcprivacy", "*.txt"] }
-      - { path: ../app/PRIVACY.txt, buildPhase: resources }
-      - { path: ../app/PrivacyInfo.xcprivacy, buildPhase: resources }
+      # PRIVACY.txt and PrivacyInfo.xcprivacy go into the app as resources by themselves. Named one by one, XcodeGen 2.49 loses their folder
+      - { path: ../app, excludes: ["*.yml"] }
       - { path: ../engine, excludes: ["cpu.c"] }
       - { path: ../engine/cpu.c, compilerFlags: "-w -include unistd.h -Dusleep=machine_rest" }
       - { path: ../build/parts/tiny386, excludes: ["fast/**", "i386.c", "LICENSE", "*.def", "*.inc"], compilerFlags: "-w" }
