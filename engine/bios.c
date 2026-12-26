@@ -391,25 +391,42 @@ static void key_irq(Machine *m) {                           // IRQ 1: set 1 scan
 }
 
 // ---- the mouse, INT 33h: the host gives places, not movement
+// A program that puts the pointer back to one spot again and again (function 4) wants movement: it gets the way from there. For every other the pointer is
+// where the finger is, wherever the program last put it.
+enum { PUT_BACK = 8 };                                       // so many times to one spot, with no more moves than this in between
+static int between(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
 void bios_mouse_moved(Machine *m) {
     int w = m->mouse.maxx - m->mouse.minx + 1, h = m->mouse.maxy - m->mouse.miny + 1;
-    m->mouse.mx = m->mouse.minx + m->mouse.x * w / 65536; m->mouse.my = m->mouse.miny + m->mouse.y * h / 65536;
+    int x = m->mouse.minx + m->mouse.x * w / 65536, y = m->mouse.miny + m->mouse.y * h / 65536;
+    if (++m->mouse.moves > PUT_BACK) m->mouse.put = 0;
+    if (m->mouse.put >= PUT_BACK) { x = between(m->mouse.putx + x - m->mouse.fromx, m->mouse.minx, m->mouse.maxx); y = between(m->mouse.puty + y - m->mouse.fromy, m->mouse.miny, m->mouse.maxy); }
+    m->mouse.mx = x; m->mouse.my = y;
+}
+static void mouse_put(Machine *m, int x, int y) {
+    int w = m->mouse.maxx - m->mouse.minx + 1, h = m->mouse.maxy - m->mouse.miny + 1;
+    x = between(x, m->mouse.minx, m->mouse.maxx); y = between(y, m->mouse.miny, m->mouse.maxy);
+    if (x != m->mouse.putx || y != m->mouse.puty) m->mouse.put = 0;
+    if (m->mouse.put < PUT_BACK) m->mouse.put++;
+    m->mouse.moves = 0; m->mouse.putx = x; m->mouse.puty = y;
+    m->mouse.fromx = m->mouse.minx + m->mouse.x * w / 65536; m->mouse.fromy = m->mouse.miny + m->mouse.y * h / 65536;
+    m->mouse.px += x - m->mouse.mx; m->mouse.py += y - m->mouse.my;                         // no movement for 0Bh
+    m->mouse.mx = x; m->mouse.my = y;
 }
 static void mouse(Machine *m) {
     static const int step = 8;
     unsigned b = r16(m, BX) & 3; if (b > 2) b = 2;
     switch (r16(m, AX)) {
-    case 0x00: case 0x21: set16(m, AX, 0xFFFF); set16(m, BX, 2); m->mouse.mask = m->mouse.pending = 0; m->mouse.shown = 0; m->mouse.minx = m->mouse.miny = 0;
+    case 0x00: case 0x21: set16(m, AX, 0xFFFF); set16(m, BX, 2); m->mouse.mask = m->mouse.pending = 0; m->mouse.put = 0; m->mouse.shown = 0; m->mouse.minx = m->mouse.miny = 0;
         m->mouse.maxx = 639; if (!m->vbe_mode) m->mouse.maxy = m->high - 1; bios_mouse_moved(m); break;
     case 0x01: m->mouse.shown++; break;
     case 0x02: m->mouse.shown--; break;
     case 0x03: set16(m, BX, (unsigned)m->mouse.buttons); set16(m, CX, (unsigned)m->mouse.mx); set16(m, DX, (unsigned)m->mouse.my); break;
-    case 0x04: break;
+    case 0x04: mouse_put(m, (int16_t)r16(m, CX), (int16_t)r16(m, DX)); break;
     case 0x05: set16(m, AX, (unsigned)m->mouse.buttons); set16(m, BX, (unsigned)m->mouse.press[b].n); set16(m, CX, (unsigned)m->mouse.press[b].x); set16(m, DX, (unsigned)m->mouse.press[b].y); m->mouse.press[b].n = 0; break;
     case 0x06: set16(m, AX, (unsigned)m->mouse.buttons); set16(m, BX, (unsigned)m->mouse.release[b].n); set16(m, CX, (unsigned)m->mouse.release[b].x); set16(m, DX, (unsigned)m->mouse.release[b].y); m->mouse.release[b].n = 0; break;
     case 0x07: m->mouse.minx = (int16_t)r16(m, CX); m->mouse.maxx = (int16_t)r16(m, DX); bios_mouse_moved(m); break;
     case 0x08: m->mouse.miny = (int16_t)r16(m, CX); m->mouse.maxy = (int16_t)r16(m, DX); bios_mouse_moved(m); break;
-    case 0x0B: { static int px, py; set16(m, CX, (unsigned)(m->mouse.mx - px)); set16(m, DX, (unsigned)(m->mouse.my - py)); px = m->mouse.mx; py = m->mouse.my; break; }
+    case 0x0B: set16(m, CX, (unsigned)(m->mouse.mx - m->mouse.px)); set16(m, DX, (unsigned)(m->mouse.my - m->mouse.py)); m->mouse.px = m->mouse.mx; m->mouse.py = m->mouse.my; break;
     case 0x0C: case 0x14: {
         unsigned was = (unsigned)m->mouse.mask, off = m->mouse.handler, seg = m->mouse.handler_seg;
         m->mouse.mask = (int)r16(m, CX); m->mouse.handler = r16(m, DX); m->mouse.handler_seg = m->r.seg[ES]; m->mouse.pending = 0;
@@ -563,6 +580,8 @@ void bios_start(Machine *m) {
     static const uint8_t divide[] = { 0xE6, 0, 0x72, 0x01, 0xCF, 0x2E, 0xFF, 0x2E, DIVIDE_TARGET & 255, DIVIDE_TARGET >> 8 };       // out; jc on; iret; on: jmp far [cs:]
     static const uint8_t xms[] = { 0xEB, 0x03, 0x90, 0x90, 0x90, 0xE6, 0xF7, 0xCB };      // as every driver's begins, so that others can hook it
     static const uint8_t irq9[] = { 0x50, 0xB0, 0x20, 0xE6, 0xA0, 0x58, 0xCD, 0x0A, 0xCF };     // the first PC's IRQ 2: its handlers are at INT 0Ah still
+    // a disk's sectors: there are none (AX 8002h, not ready). DOS comes back from these two with the flags still on the stack, for the program to take off
+    static const uint8_t sectors[] = { 0xFB, 0xB8, 0x02, 0x80, 0xF9, 0xCB };                   // sti; mov ax,8002h; stc; retf
     uint8_t *rom = m->mem + ROM_SEG * 16;
     memcpy(rom + XMS_ENTRY, xms, sizeof xms);
     for (int n = 0; n < 256; n++) {
@@ -571,6 +590,7 @@ void bios_start(Machine *m) {
         else if (n > 0x08 && n < 0x10) memcpy(s, n == 9 ? irq1 : irq1 + 2, n == 9 ? sizeof irq1 : sizeof irq1 - 2);
         else if (n == 0x71) memcpy(s, irq9, sizeof irq9);
         else if (n >= 0x70 && n < 0x78) memcpy(s, irq2, sizeof irq2);
+        else if (n == 0x25 || n == 0x26) memcpy(s, sectors, sizeof sectors);
         else s[0] = 0xCF;
         for (int i = 0; i < TRAP_COUNT; i++) if (TRAPS[i][0] == n) {
             if (n == 0x74) { memcpy(s, irq12, sizeof irq12); s[4] = (uint8_t)TRAPS[i][1]; continue; }

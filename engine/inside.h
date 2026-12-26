@@ -64,7 +64,7 @@ struct Machine {
     bool drawn_on; uint64_t blink;     // the picture is no longer what machine_picture gave
     int mode, cols, rows, tall, wide, high; int vbe_mode, vbe_w, mouse_h;     // vbe_w, mouse_h: the picture's size in a VESA mode
     // mouse (INT 33h)
-    struct { int x, y, buttons, minx, maxx, miny, maxy, shown; int mx, my, mask, pending; unsigned handler, handler_seg;
+    struct { int x, y, buttons, minx, maxx, miny, maxy, shown; int mx, my, mask, pending; unsigned handler, handler_seg; int px, py, put, moves, putx, puty, fromx, fromy;
              struct { int n, x, y; } press[3], release[3]; } mouse;
     Mpu *mpu;
     // the Sound Blaster's MIDI port, in front of tiny386's card: the command being read, its bytes to come, and the UART mode

@@ -1,0 +1,34 @@
+; our own test: the mouse pointer is where the program puts it (INT 33h, 4), within its limits, and that is no movement. Exit code 0 when it is so.
+org 100h
+ xor ax,ax
+ int 33h
+ mov ax,0bh
+ int 33h
+ mov cx,320
+ mov dx,96
+ mov ax,4
+ int 33h
+ mov ax,3
+ int 33h
+ cmp cx,320
+ jne bad
+ cmp dx,96
+ jne bad
+ mov ax,0bh
+ int 33h
+ or cx,dx
+ jnz bad
+ mov cx,9999
+ mov dx,-5
+ mov ax,4
+ int 33h
+ mov ax,3
+ int 33h
+ cmp cx,639
+ jne bad
+ test dx,dx
+ jnz bad
+ mov ax,4c00h
+ int 21h
+bad: mov ax,4c01h
+ int 21h

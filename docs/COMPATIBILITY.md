@@ -22,6 +22,8 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **BASS** 2.5 | Works | Mac | Played St. Louis Blues by the MPU-401: bass, piano and drums (426 messages in 10 s) | hearing it; an iPhone or iPad; writing a MIDI file | the song as an option; for General MIDI, the drums on channel 10 and programs 33 and 4 in BASS.RC; keeps the processor full |
 | **MIDI BigBand** 1.0 demo | Opens | Mac | Its setup found the MPU-401 and set the instruments; its main screen | hearing it; an iPhone or iPad; a MIDI keyboard; playing a rhythm | run SETUP.EXE first: colour, MPU-401, 330h; speed: a limit, as it never rests |
 | **Karaoke** 2.50 | Opens | Mac | Its main menu | hearing it; an iPhone or iPad; its mouse; playing | none needed |
+| **Sequencer Plus Gold** 4.11 | Works | Mac | Installed itself with the MPU-401 driver; loaded MAPLERAG and played it through the built-in synthesizer (204 notes in 10 s); recorded from MIDI in as a new track, with MIDI start and stop | hearing it; an iPhone or iPad; editing, saving; the Sound Blaster driver; recording with the mouse on | speed: 486 (at full speed it stops while loading: it times a loop); install: Voyetra V-400x series (MPU compatible), port 330; needs the engine of 2026-12-26 or later: INT 25h in its installer and the mouse; wait some 15 s for its screen before a key |
+| **MegaMID** 1.66 | Works | Mac | Played two of its songs by the MPU-401 (351 notes in 20 s), with its 640x480 screen moving | hearing it; an iPhone or iPad; karaoke files; its Sound Blaster port | none; the song as an option; never rests |
 
 ## Trackers and other music programs
 
@@ -48,6 +50,16 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Silicium** 3.57 | Opens | Mac | Its list of files | hearing it; an iPhone or iPad; playing | needs VESA 800x600 to start |
 | **X-MOD** 3.1 | Works | Mac | X-MOD and X-MODPRO played their song, with a fractal, a picture and the instruments | hearing it; an iPhone or iPad | options: SONG.MOD 22000 3 /10I7MS100E PICTURE; X-MODPRO shows its picture only when started from its own menu |
 | **GMS** 1.1 | Opens | Mac | Its tracker screen, behind a reminder to register | hearing it; an iPhone or iPad; playing | needs CWSDPMI.EXE beside it |
+| **Cubic Player** 2.0a | Works | Mac | Played an S3M and an XM named as an option, with its spectrum and pattern moving | hearing it; an iPhone or iPad; MIDI files; its file selector | the song as an option; never rests |
+| **Cubic Player** 1.7 | Fails | Mac | Stopped at once: it needs DOS4GW.EXE, which is not in its package | with DOS4GW.EXE beside it | needs DOS4GW.EXE beside it; 2.0a does not |
+| **Digitrakker** 3.1 | Works | Mac | Its music disk THEBEST played; the tracker showed its main screen at 640x480 with the mouse pointer | hearing it; an iPhone or iPad; loading and playing in the tracker itself | the disk is at full scale now and then |
+| **Extreme's Tracker** 0.7 beta | Opens | Mac | Its main screen at 640x480, after a notice | hearing it; an iPhone or iPad; loading and playing | keeps the processor full |
+| **Protracker for GUS** 0.4 | Opens | Mac | Its main screen | hearing it; an iPhone or iPad; loading and playing | keeps the processor full |
+| **Composer 667** by Tran | Opens | Mac | Its main screen, with a new song | hearing it; an iPhone or iPad; playing | a file name as an option, or it only says how it is used; its screen says Soundcard: None |
+| **Composer 669** 1.3 | Partly | Mac | Its main screen | hearing it; an iPhone or iPad | playing its song gave one click and hung: cause not known |
+| **Inertia Player** 1.21 | Fails | Mac | Its setup program ran; the player stopped at once by an instruction the processor does not know | the player after its setup | cause not known; under DOSBox it starts and asks for its setup |
+| **Scream Tracker 2** 2.3 | Fails | Mac | Stopped at once: divided by zero in what protects its program file | everything else | cause not known; under DOSBox it runs |
+| **Adlib Tracker II** G3 2.3.58 | Fails | Mac | Stopped at once: "Insufficient extended memory", with 16 MB and with 64 | everything else | cause not known; under DOSBox it needs more than 16 MB |
 
 ## Games
 
@@ -126,7 +138,6 @@ What many people will want, and what each needs. Nobody has run these here: repo
 | Deluxe Paint II Enhanced | drawing | VGA picture modes, mouse |
 | Autodesk Animator | drawing | 320x200 in 256 colours, mouse |
 | AutoCAD R10 to R12 | drawing | a maths processor, a DOS extender |
-| Sequencer Plus (Voyetra) | MIDI sequencer | the MPU-401 |
 | Texture, early Cakewalk (to 3.0) | MIDI sequencer | the MPU-401's intelligent mode |
 | Band-in-a-Box | accompaniment | General MIDI |
 | Ballade, Musicator | MIDI notation | the MPU-401 |

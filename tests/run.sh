@@ -28,6 +28,12 @@ build/host/run -t 10 -p $T/video.ppm $T/c 'C:\VIDEO.COM' || { echo "FAIL video: 
 build/host/run -t 10 $T/c 'C:\PACKED.EXE' || { echo "FAIL packed: not 600,000 bytes free"; exit 1; }
 nasm -f bin -DPKLITE tests/programs/packed.asm -o $T/c/PACKED2.EXE; build/host/run -t 10 $T/c 'C:\PACKED2.EXE' || { echo "FAIL packed: PKLITE loaded too low"; exit 1; }
 echo "PASS video, letters and memory"
+nasm -f bin tests/programs/sectors.asm -o $T/c/SECTORS.COM
+build/host/run -t 10 $T/c 'C:\SECTORS.COM' || { echo "FAIL sectors: INT 25h or 26h"; exit 1; }
+echo "PASS sectors"
+nasm -f bin tests/programs/mouse.asm -o $T/c/MOUSE.COM
+build/host/run -t 10 $T/c 'C:\MOUSE.COM' || { echo "FAIL mouse: the pointer's place"; exit 1; }
+echo "PASS mouse"
 nasm -f bin tests/programs/keys.asm -o $T/c/KEYS.COM
 build/host/run -t 10 -s 0.5 -k "1E 30 1C" $T/c 'C:\KEYS.COM' || { echo "FAIL keys"; exit 1; }
 echo "PASS keys"
