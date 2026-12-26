@@ -4,7 +4,7 @@ A DOS machine for sound and MIDI. This branch shares no code and no history with
 
 **Early.** The app has run one music program cleanly on a real device; the rest was tried in the test runner on a Mac.
 
-- A 486 with 16 MB, the VGA's text and picture modes and the CGA's and EGA's before them, VESA 640x400, 640x480 and 800x600; Sound Blaster 16 (220h, IRQ 7,
+- A 486 with 32 MB, the VGA's text and picture modes and the CGA's and EGA's before them, VESA 640x400, 640x480 and 800x600; Sound Blaster 16 (220h, IRQ 7,
   DMA 1 and 5) that records from the microphone, OPL3, UltraSound with 1 MB (240h, IRQ 5, DMA 3), PC speaker, MPU-401 (330h, IRQ 9; UART mode, and
   the intelligent mode) and the Sound Blaster's own MIDI port, with a
   General MIDI synthesizer behind it (Fluid (R3) GM); in the app, MIDI can go to a connected

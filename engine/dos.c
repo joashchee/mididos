@@ -404,6 +404,11 @@ static int load(Machine *m, const char *name, int kind, uint8_t *block, const ch
     uint32_t lin = image * 16;
     if (ours) { memset(m->mem + lin, 0, size); memcpy(m->mem + lin, SHELL_COM, sizeof SHELL_COM); }
     else if (lin + size > 0xA0000 || pread(fd, m->mem + lin, size, start) != (ssize_t)size) { close(fd); return BAD_FORMAT; }
+    // DOS reads whole blocks of 512 and does not look at how much of the last one the header counts: some protections and packers have their data there (Scream Tracker 2)
+    if (exe && kind != 3 && get16(head + 2)) {
+        uint32_t whole = get16(head + 4) * 512u - start, room = (get16(mcb(m, psp - 1) + 3) + psp) * 16u - lin; if (whole > room) whole = room;
+        if (whole > size && pread(fd, m->mem + lin + size, whole - size, start + size) < 0) { close(fd); return from_errno(); }
+    }
     if (exe) for (unsigned i = 0, n = get16(head + 6); i < n; i++) {
         uint8_t r[4];
         if (pread(fd, r, 4, get16(head + 24) + i * 4) != 4) break;

@@ -279,7 +279,8 @@ Machine *machine_new(const MachineSetup *setup) {
     Machine *m = calloc(1, sizeof *m);
     CPU_CB *cb = NULL;
     m->setup = *setup;
-    m->mem_size = (uint32_t)(setup->memory_mb ? setup->memory_mb : 16) << 20;
+    // 32 MB: some programs want more than 15 above the first one (Adlib Tracker II), and the old calls and programs that take the size for a number with a sign still have it right
+    m->mem_size = (uint32_t)(setup->memory_mb ? setup->memory_mb : 32) << 20;
     m->mem = bigmalloc(m->mem_size);
     m->vram_size = 2u << 20; m->vram = bigmalloc(m->vram_size);
     m->picture = bigmalloc(MACHINE_W * MACHINE_H * 4);
@@ -288,6 +289,10 @@ Machine *machine_new(const MachineSetup *setup) {
     m->pic = i8259_init(raise_irq, m->cpu); m->key_vector = 9;
     m->pit = i8254_init(0, m->pic, set_irq);
     m->cmos = cmos_init(m->mem_size, 8, m->pic, set_irq);
+    // the memory, as a PC's setup writes it down: 640 KB, and what is above the first megabyte. Programs read it there
+    unsigned above = (m->mem_size >> 10) - 1024; if (above > 65535) above = 65535;
+    const uint8_t size[][2] = {{0x15, 640 & 255}, {0x16, 640 >> 8}, {0x17, above & 255}, {0x18, above >> 8}, {0x30, above & 255}, {0x31, above >> 8}};
+    for (unsigned i = 0; i < sizeof size / sizeof *size; i++) { cmos_ioport_write(m->cmos, 0x70, size[i][0]); cmos_ioport_write(m->cmos, 0x71, size[i][1]); }
     m->vga = vga_init((char *)m->vram, (int)m->vram_size, (uint8_t *)m->picture, MACHINE_W, MACHINE_H);
     m->i8042 = i8042_init(&m->kbd, &m->ps2mouse, 1, 12, m->pic, set_irq, m, reset_asked);
     m->dma = i8257_new((char *)m->mem, m->mem_size, 0x00, 0x80, 0x480, 0);
@@ -359,12 +364,24 @@ static void drawn(void *o, int x, int y, int w, int h) { (void)o; (void)x; (void
 bool machine_picture_changed(Machine *m) {              // text has a cursor that blinks: eight looks a second are enough
     return m->drawn_on || (!m->vbe_mode && m->mode <= 7 && micros() - m->blink > 125000);
 }
+// A text screen a program has made larger than the usual 720 by 400 by itself, as 90 columns of 40 rows: what the CRT controller says
+static void text_size(Machine *m, int *w, int *h) {
+    int at = vga_ioport_read(m->vga, 0x3CC) & 1 ? 0x3D4 : 0x3B4; uint32_t was = vga_ioport_read(m->vga, at), seq = vga_ioport_read(m->vga, 0x3C4), v[3];
+    static const uint8_t which[3] = {0x01, 0x07, 0x12};
+    for (int i = 0; i < 3; i++) { vga_ioport_write(m->vga, at, which[i]); v[i] = vga_ioport_read(m->vga, at + 1); }
+    vga_ioport_write(m->vga, 0x3C4, 1); uint32_t clock = vga_ioport_read(m->vga, 0x3C5);
+    vga_ioport_write(m->vga, at, was); vga_ioport_write(m->vga, 0x3C4, seq);
+    int high = (int)(v[2] | (v[1] & 2) << 7 | (v[1] & 0x40) << 3) + 1, wide = (int)(v[0] + 1) * (clock & 1 ? 8 : 9) * (clock & 8 ? 2 : 1);
+    if (high > *h && high <= MACHINE_H) *h = high;
+    if (wide > *w && wide <= MACHINE_W) *w = wide;
+}
 const uint32_t *machine_picture(Machine *m, int *w, int *h) {
     m->drawn_on = false; m->blink = micros();
     vga_refresh(m->vga, drawn, NULL, 1);
     bool text = !m->vbe_mode && (m->mode <= 3 || m->mode == 7);
     *w = m->vbe_mode ? m->vbe_w : text && m->cols == 80 ? 720 : 640;                    // drawn in the middle; 200 lines are drawn twice
     *h = m->vbe_mode ? m->mouse_h : text ? 400 : m->high == 200 ? 400 : m->high;
+    if (text) text_size(m, w, h);
     return m->picture + (MACHINE_H - *h) / 2 * MACHINE_W + (MACHINE_W - *w) / 2;
 }
 bool machine_picture_to(Machine *m, void *to, int row_bytes, int *w, int *h) {

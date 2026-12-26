@@ -11,7 +11,7 @@ typedef struct Machine Machine;
 typedef struct {
     const char *drive_c, *drive_d;     // host folders; drive_d may be NULL
     const char *const *env;            // "NAME=value" strings, NULL at the end; may be NULL
-    int memory_mb;                     // 0: 16
+    int memory_mb;                     // 0: 32
     double mips;                       // the most million instructions a second; 0: no limit
     bool no_vesa;                      // a plain VGA: no VESA calls and no ports of a larger card
     bool synth;                        // the built-in MIDI synthesizer

@@ -38,6 +38,11 @@ echo "PASS padded names, the VESA list, CGA palettes and a program's own letters
 nasm -f bin tests/programs/calls.asm -o $T/c/CALLS.COM
 build/host/run -t 5 -s 1 -k "1E 38+1E" $T/c 'C:\CALLS.COM' || { echo "FAIL calls: check $?"; exit 1; }
 echo "PASS a folder's name is no file, F1h, the device drivers, a key after the keyboard is emptied, which Alt is down"
+nasm -f bin tests/programs/music.asm -o $T/c/MUSIC.COM; nasm -f bin tests/programs/block.asm -o $T/c/BLOCK.EXE
+build/host/run -t 10 -p $T/music.ppm $T/c 'C:\MUSIC.COM' || { echo "FAIL music programs: check $?"; exit 1; }
+[ "$(head -c 15 $T/music.ppm | tr '\n' ' ')" = "P6 720 480 255 " ] || { echo "FAIL music programs: a text screen of 480 lines is not shown whole"; exit 1; }
+build/host/run -t 10 $T/c 'C:\BLOCK.EXE' || { echo "FAIL the last block of an EXE"; exit 1; }
+echo "PASS the setup's memory, the UltraSound's copies both ways and in time, a tall text screen, an EXE's last block"
 nasm -f bin tests/programs/vgacard.asm -o $T/c/VGACARD.COM
 build/host/run -t 10 $T/c 'C:\VGACARD.COM' || { echo "FAIL VGA and disk: check $?"; exit 1; }
 echo "PASS the VGA's ROM and state, the pause after a line, a copy by the latches, a disk's parameters"

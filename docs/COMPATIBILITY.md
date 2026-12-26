@@ -41,7 +41,7 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Player Piano II** public domain, 1986 | Works | Mac | Notes played on the keyboard are heard and written on its roll | hearing it; an iPhone or iPad; its songs | none needed |
 | **Nut Chords** 1.3 | Works | Mac | Its screen; moving the bass changed the chord shown | the mouse | none needed |
 | **PLAYMUS** 1.0 | Works | Mac | Played the song it holds by the FM chip | hearing it; an iPhone or iPad | none needed |
-| **Analogic** 1.1 | Fails | Mac | Read its presets, then stopped with ERROR while it set up the Sound Blaster | the UltraSound | cause not known |
+| **Analogic** 1.1 | Works | Mac | By the UltraSound: its panel, and notes played on the keyboard | an iPhone or iPad; hearing it | start it with /W2, the UltraSound; with /W1, the Sound Blaster, it stops with ERROR, and hangs in DOSBox Pure too |
 | **ProMod** 1.1 | Works | Mac | Played a small MOD made for the test, in stereo, with its screen: title, instruments, tracks and volumes | hearing it; an iPhone or iPad; albums; its volume keys | the song's name as an option; /E for English; without a song it only says that it cannot read the file; it never rests, so a slower speed saves battery |
 | **GMOD** 1.3 | Works | Mac | Played its song by the Sound Blaster 16, with its screen moving | hearing it; an iPhone or iPad; its converter; the UltraSound | run CONFIG.EXE first: Sound Blaster 16, and save; its sound touches full scale now and then |
 | **X-Tracker** demo, 1994 | Works | Mac | Loaded its song and played it, with the pattern moving | hearing it; an iPhone or iPad; editing; other sound cards | the song as an option; keeps the processor full |
@@ -56,10 +56,10 @@ Programs are not provided; bring your own copy. This list is for the iPhone and 
 | **Extreme's Tracker** 0.7 beta | Opens | Mac | Its main screen at 640x480, after a notice | hearing it; an iPhone or iPad; loading and playing | keeps the processor full |
 | **Protracker for GUS** 0.4 | Opens | Mac | Its main screen | hearing it; an iPhone or iPad; loading and playing | keeps the processor full |
 | **Composer 667** by Tran | Opens | Mac | Its main screen, with a new song | hearing it; an iPhone or iPad; playing | a file name as an option, or it only says how it is used; its screen says Soundcard: None |
-| **Composer 669** 1.3 | Partly | Mac | Its main screen | hearing it; an iPhone or iPad | playing its song gave one click and hung: cause not known |
-| **Inertia Player** 1.21 | Fails | Mac | Its setup program ran; the player stopped at once by an instruction the processor does not know | the player after its setup | cause not known; under DOSBox it starts and asks for its setup |
-| **Scream Tracker 2** 2.3 | Fails | Mac | Stopped at once: divided by zero in what protects its program file | everything else | cause not known; under DOSBox it runs |
-| **Adlib Tracker II** G3 2.3.58 | Fails | Mac | Stopped at once: "Insufficient extended memory", with 16 MB and with 64 | everything else | cause not known; under DOSBox it needs more than 16 MB |
+| **Composer 669** 1.3 | Works | Mac | Loaded its song and played it by the Sound Blaster | an iPhone or iPad; hearing it; editing | press a key at its first message; /fHARDWIRE /p plays the song |
+| **Inertia Player** 1.21 | Works | Mac | Its setup; played a MOD and an S3M by the UltraSound, with its scopes and spectrum, and an S3M by the Sound Blaster 16 | an iPhone or iPad; hearing it | needs the engine of 2026-12-26 or later: its scopes are read back from the UltraSound. Run ISETUP first |
+| **Scream Tracker 2** 2.3 | Works | Mac | Loaded a song and played it, with its meters moving | an iPhone or iPad; hearing it; editing | needs the engine of 2026-12-26 or later: its protection has its data past what its header counts |
+| **Adlib Tracker II** G3 2.3.58 | Works | Mac | Its player played HSC and RAD songs; the tracker loaded an HSC song and played it, on its screen of 90 columns and 40 rows | an iPhone or iPad; hearing it; editing; its SVGA screens | needs the engine of 2026-12-26 or later: it wants more than 16 MB |
 
 ## Games
 

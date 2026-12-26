@@ -20,6 +20,7 @@ struct Gus {
     uint32_t dram; int dram_lo;
     int timer_ctrl, timer_count[2], timer_mask; bool timer_on[2]; uint64_t timer_due[2]; int timer_hit; // hit: bits 0 and 1
     bool tc;                                        // a DMA transfer ended
+    uint64_t seen, tc_due;                          // the last moment told; when the transfer that is on ends, 0 for none
     int32_t left[RING], right[RING]; uint32_t made, taken; double phase; int32_t was[2], is[2];
     uint64_t began; uint64_t clock;                 // frames due since `began`
     float gain[4096], side[16];
@@ -81,6 +82,8 @@ static void make(Gus *g, uint32_t frames) {
     }
 }
 static void catch_up(Gus *g, uint64_t now) {        // the voices move with the clock, so a program that watches them sees them move
+    g->seen = now;
+    if (g->tc_due && now >= g->tc_due) { g->tc_due = 0; g->tc = true; g->dma_ctrl &= ~1; }
     if (!g->began) g->began = now;
     uint64_t due = (now - g->began) * 441 / 10000;
     if (due > g->clock) {
@@ -107,9 +110,14 @@ static void tell(Gus *g) {
 }
 static int moved(void *o, int channel, int pos, int size) {         // the DMA controller offers bytes: all are taken at once
     Gus *g = o; void *d = g->dma[channel > 3]; uint8_t b[512]; int at = pos;
-    if (!(g->dma_ctrl & 1)) return pos;
+    if (!(g->dma_ctrl & 1) || g->tc_due) return pos;
     while (at < size) {
         int n = size - at < (int)sizeof b ? size - at : (int)sizeof b;
+        if (g->dma_ctrl & 2) {                                      // from the card into memory: a player that draws what it plays (Inertia Player)
+            for (int i = 0; i < n; i++) b[i] = (uint8_t)(g->ram[((uint32_t)(g->dma_addr << 4) + (uint32_t)(at - pos + i)) % RAM] ^ (g->dma_ctrl & 0x80 && (!(g->dma_ctrl & 0x40) || (at - pos + i) & 1) ? 0x80 : 0));
+            n = i8257_dma_write_memory(d, channel & 3, b, at, n); if (n <= 0) break;
+            at += n; continue;
+        }
         n = i8257_dma_read_memory(d, channel & 3, b, at, n);
         if (n <= 0) break;
         for (int i = 0; i < n; i++) {
@@ -119,7 +127,9 @@ static int moved(void *o, int channel, int pos, int size) {         // the DMA c
         }
         at += n;
     }
-    g->dma_ctrl &= ~1; g->tc = true;
+    // the bytes are there at once, but the end is told when the card would be done: 650,000 transfers a second, or a half, a third or a quarter of that. A program that
+    // begins the next one at each end (Inertia Player) had no time for anything else
+    int transfers = (at - pos) >> (channel > 3); g->tc_due = g->seen + 1 + (uint64_t)transfers * (unsigned)((g->dma_ctrl >> 3 & 3) + 1) * 100 / 65;
     i8257_dma_release_DREQ(d, channel & 3);
     return at;
 }
@@ -166,7 +176,7 @@ static void reg_write(Gus *g, int x, uint64_t now) {                // 16 bits; 
     case 0x0C: v->pan = h & 15; break;
     case 0x0D: v->ramp = h & 0x7F; if (h & 2) v->ramp |= 1; break;
     case 0x0E: g->active = (h & 31) + 1; if (g->active < 14) g->active = 14; break;
-    case 0x41: g->dma_ctrl = h;
+    case 0x41: g->dma_ctrl = h; g->tc_due = 0;
         if (h & 1) { void *d = g->dma[g->channel > 3]; i8257_dma_hold_DREQ(d, g->channel & 3); } break;
     case 0x42: g->dma_addr = x; break;
     case 0x43: g->dram = (g->dram & 0xF0000) | (uint32_t)x; break;
@@ -176,7 +186,7 @@ static void reg_write(Gus *g, int x, uint64_t now) {                // 16 bits; 
     case 0x47: g->timer_count[1] = h; break;
     case 0x49: g->sampling = h; break;
     case 0x4C:
-        if (!(h & 1)) { for (int i = 0; i < 32; i++) { g->v[i] = (Voice){ .ctrl = 1, .ramp = 1, .pan = 7 }; } g->tc = false; g->timer_hit = 0; g->timer_ctrl = 0; g->dma_ctrl = 0; }
+        if (!(h & 1)) { for (int i = 0; i < 32; i++) { g->v[i] = (Voice){ .ctrl = 1, .ramp = 1, .pan = 7 }; } g->tc = false; g->tc_due = 0; g->timer_hit = 0; g->timer_ctrl = 0; g->dma_ctrl = 0; }
         g->reset = h & 7; break;
     }
     (void)now;

@@ -52,7 +52,7 @@ final class Session: ObservableObject {
         let level = self.device?.level ?? .full; fastest = level == .light ? 30 : 60; current = (p, options)
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let env = ["PATH=C:\\", "COMSPEC=C:\\COMMAND.COM", "BLASTER=A220 I7 D1 H5 T6", "ULTRASND=240,3,3,5,5", "ANSIHOST=1", "AH_HOST=mididos", "AH_DEVICE=\(device)",
-                   "AH_MEMORY=16", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=1", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=1", "AH_SOUNDIN=\(SoundIn.allowed ? 1 : 0)"] + (level == .light ? ["AH_MIXER=0"] : [])
+                   "AH_MEMORY=32", "AH_SOUND=gus,sb16,opl,speaker,midi", "AH_MIDIIN=1", "AH_INPUT=touch,mouse,keyboard", "AH_LFN=1", "AH_SOUNDIN=\(SoundIn.allowed ? 1 : 0)"] + (level == .light ? ["AH_MIXER=0"] : [])
         machine = make(c: p.drive, d: data.path, env: env, mips: options.speed.mips, noVesa: options.noVesa, voices: level == .light ? 32 : 0)
         guard let machine, machine_start(machine, p.path, options.arguments) else {
             machine_free(self.machine); self.machine = nil; problem = "\(program) cannot be started."; return
