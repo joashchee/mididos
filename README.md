@@ -1,17 +1,19 @@
 # mididos
 
 A DOS host for sound and MIDI, built on the [DOSBox Pure](https://codeberg.org/schelling/dosbox-pure) core. For the R36S
-handheld (under [Pockette](https://github.com/joashchee/pockette)), the Mac, iPad and iPhone.
+handheld (under [Pockette](https://github.com/joashchee/pockette)) and the Mac.
+
+**The app for iPhone and iPad (it runs on the Mac too) is another program**, on the branch [`ios`](https://github.com/joashchee/mididos/tree/ios): it has a DOS machine of its own and
+no code from DOSBox or DOSBox Pure. This page is not about it.
 
 **Early: there is no release. On a real R36S an early build has run a sound benchmark; the on-screen keyboard, the keymaps and
-what a program is told about the machine have not run there. Nothing has run on an iPhone or iPad. The Mac app has run
+what a program is told about the machine have not run there. The Mac app has run
 programs without its window; nobody has used its screens yet.**
 
 | Platform | State |
 |---|---|
 | R36S (Linux, arm64) | a working host (`host/linux`): picture, sound, pad, MIDI in and out. Kept up with all nine loads of a sound benchmark on a unit |
 | macOS | an app (`host/apple`), universal, with the recompiler; not released |
-| iPadOS, iOS | the same app, interpreter only; compiles, never run |
 
 ## Build
 
@@ -23,27 +25,23 @@ tests/test_linux.sh           # runs DOS programs with it, headless, pressing th
 tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
 tests/test_midi.sh            # the MIDI queues and plugging, on this computer
 tests/test_report.sh          # what a program is told about the machine, on this computer
-tests/test_archives.sh        # the Apple app's unpacking of old archives, on a Mac
-tests/test_drives.sh          # the Apple app's own C: and D:, on a Mac
+tests/test_archives.sh        # the Mac app's unpacking of old archives, on a Mac
+tests/test_drives.sh          # the Mac app's own C: and D:, on a Mac
+tests/test_apple_runner.sh    # the Mac app's runner, on a Mac
 ```
 
-Xcode, for the Apple apps:
+Xcode, for the Mac app:
 
 ```sh
 MIDIDOS_UNSIGNED=1 scripts/build-release.sh   # build/release/mididos.app, for this Mac
                                               # MIDIDOS_SHIPPED=FOLDER: with the DOS program in shipped/PIN, from that folder
-scripts/build-ios.sh                          # the Xcode project of the iPad and iPhone app (needs XcodeGen)
 ```
 
 The app keeps two drives: C: (`DOSBOOT`) for programs and D: (`DOSDATA`) for what is made with them; Show Drives in Finder opens them. An archive
 (ZIP, LZH, ARJ, ARC, ZOO, or a program that unpacks itself and is one of these; `host/apple/Unpack`) gets a folder of its own on C:. A folder of yours can be opened too: it is C: where it is, with the same D:. Then choose a program
 (`.EXE`, `.COM` or `.BAT`, with a DOS name). The Mac's keyboard is
 the program's, and its mouse is direct: the DOS pointer is wherever the Mac's is over the picture (a game that turns with
-endless mouse movement stops at the picture's edge). On iPad and iPhone a drag moves the mouse, a tap clicks (two fingers: right button), and there is a
-keyboard with the keys DOS needs.
-
-How fast is an iPhone or iPad? `scripts/build-speedtest.sh` (Xcode and XcodeGen) makes the project of a small app that runs a
-sound benchmark on the device. `tests/test_apple_runner.sh` tries its runner on a Mac.
+endless mouse movement stops at the picture's edge).
 
 To test a DOS program of your own on this computer, headless, as the R36S's machine (after the build above):
 
