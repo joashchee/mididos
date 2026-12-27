@@ -92,6 +92,16 @@ rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$
   sh -c "SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 30 /md/mididos --core /md/dosbox_pure_libretro.so /t/mpuend.conf" > "$T/log" 2>&1 || rc=$?
 chk "intelligent mode: a track's end mark is not sent out as a MIDI Stop" "[ $rc = 0 ] && od -An -v -tx1 '$T/mpuend.bin' | tr -d ' \n' | grep -q 'fa903c64fcb07b00' && [ \"\$(od -An -v -tx1 '$T/mpuend.bin' | tr ' ' '\n' | grep -c fc)\" = 1 ]"
 
+# and recording (MPUREC.COM, tests/midi/mpurec.py; core/mpu_record.h): two messages half a second apart arrive with the time before each, 200 ticks a second here,
+# and STOP RECORD gives the mark FCh; MIDI IN goes on to MIDI OUT
+mkdir -p "$T/mpurec"; python3 "$REPO/tests/midi/mpurec.py" "$T/mpurec"
+conf mpurec MPUREC.COM > "$T/mpurec.conf"
+rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_MIDI_FILE=/t/mpurec.out -e MIDIDOS_MIDI_IN_FILE=/tmp/keys mididos-build \
+  sh -c "mkfifo /tmp/keys; (sleep 6; printf '\\220\\074\\144'; sleep 0.5; printf '\\200\\074\\100') > /tmp/keys & SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/mpurec.conf" > "$T/log" 2>&1 || rc=$?
+hex() { od -An -v -tx1 "$1" | tr -d ' \n'; }
+chk "intelligent mode records: each message with its time, the end with its mark, and MIDI IN goes on to MIDI OUT" \
+  "[ $rc = 0 ] && hex '$T/mpurec/MPUREC.BIN' | grep -Eq '^..903c64(5[0-9a-f]|6[0-9a-f]|7[0-9a-f])803c40fe..fc\$' && hex '$T/mpurec.out' | grep -q '903c64803c40'"
+
 # the pad alone: the on-screen keyboard types at the prompt, and a running program gets its own keymap (screenshots in build/test/shots)
 mkdir -p "$T/typed" "$T/keys" "$T/km" "$T/shots"
 python3 "$REPO/tests/pad-scripts.py" type > "$T/type.txt"; python3 "$REPO/tests/pad-scripts.py" keymap > "$T/keymap.txt"

@@ -1,0 +1,240 @@
+--- a/src/hardware/mpu401.cpp
++++ b/src/hardware/mpu401.cpp
+@@ -27,6 +27,7 @@
+ #include "cpu.h"
+ #include "support.h"
+ #include "timer.h"
++#include "mididos_mpu_record.h"
+ #include "../../libretro-common/include/libretro.h"
+ 
+ void MIDI_RawOutByte(Bit8u data);
+@@ -97,9 +98,12 @@
+ } mpu;
+ 
+ 
++static MididosMpuRecord mididos_rec; // mididos: recording, and the rest of what MIDI IN gives a program in intelligent mode
++static Bitu mididos_raw_used; // how many bytes of the queue are of it
++
+ static void QueueByte(Bit8u data) {
+ 	if (mpu.state.block_ack) {mpu.state.block_ack=false;return;}
+-	if (mpu.queue_used==0 && mpu.intelligent) {
++	if (mpu.queue_used==mididos_raw_used && mpu.intelligent) { // mididos: MIDI that came in may be waiting before it
+ 		mpu.state.irq_pending=true;
+ 		PIC_ActivateIRQ(mpu.irq);
+ 	}
+@@ -117,42 +121,42 @@
+ // real one raises. Looked for every emulated millisecond, at most four bytes (MIDI's own speed is about three).
+ bool DBP_GetRetroMidiInterface(retro_midi_interface* res);
+ static retro_midi_interface mpu_in;
+-static bool mididos_excl_host, mididos_in_sysex;
++static void mididos_pump(void) { // whole messages, as there is room for them (and for an answer to a command after them)
++	bool more=false;
++	while (mididos_rec.host.next() && mpu.queue_used+mididos_rec.host.next()<=MPU401_QUEUE-6) {
++		Bit8u m[8]; unsigned n=mididos_rec.host.get(m);
++		for (unsigned i=0;i<n;i++) {
++			Bitu pos=(mpu.queue_pos+mpu.queue_used)%MPU401_QUEUE;
++			mpu.queue[pos]=m[i]; mpu.queue_raw[pos]=1; mpu.queue_used++; mididos_raw_used++;
++		}
++		more=true;
++	}
++	if (more) PIC_ActivateIRQ(mpu.irq);
++}
+ static void MPU401_ReceiveTick(void) {
+-	if (!mpu_in.read || !mpu_in.input_enabled || !mpu_in.input_enabled()) return;
+ 	Bit8u data;
+-	extern bool mididos_sb_uart;
+-	if (mididos_sb_uart) return; // the Sound Blaster's MIDI UART mode is listening instead
+-	if (mpu.mode!=M_UART) {
+-		// mididos: in intelligent mode MIDI System Exclusive that comes in reaches the host only after EXCLUSIVE TO HOST : ON ($97), each message
+-		// as the MPU-401 mark $FF then the message from $F0 to $F7 (Roland's Technical Reference Manual, 4.3 and 5.2); nothing else comes in
+-		// (recording, with its timing bytes, is not done). Bytes wait in the frontend while the queue has no room.
+-		if (!mididos_excl_host) { while (mpu_in.read(&data)) {} return; }
+-		for (int n=0;n<4 && mpu.queue_used<MPU401_QUEUE-2;n++) {
+-			if (!mpu_in.read(&data)) break;
+-			Bit8u out[2]; int count=0;
+-			if (data==0xf0) { out[count++]=0xff; out[count++]=0xf0; mididos_in_sysex=true; }
+-			else if (mididos_in_sysex) {
+-				if (data<0x80) out[count++]=data;
+-				else if (data==0xf7) { out[count++]=0xf7; mididos_in_sysex=false; }
+-				else if (data<0xf8) mididos_in_sysex=false; // any other status ends it
+-			}
+-			for (int i=0;i<count;i++) {
+-				Bitu pos=(mpu.queue_pos+mpu.queue_used)%MPU401_QUEUE;
+-				mpu.queue[pos]=out[i]; mpu.queue_raw[pos]=1; mpu.queue_used++;
+-			}
+-			if (count) { mpu.state.irq_pending=true; PIC_ActivateIRQ(mpu.irq); }
++	extern bool mididos_sb_uart; // the Sound Blaster's MIDI UART mode is listening instead
++	const bool in=(mpu_in.read && mpu_in.input_enabled && mpu_in.input_enabled() && !mididos_sb_uart);
++	if (mpu.mode!=M_UART) { // mididos: intelligent mode (core/mpu_record.h)
++		for (int n=0;in && n<4 && mpu_in.read(&data);n++) mididos_rec.receive(data,mpu.state.midi_mask);
++		while (mididos_rec.thru.next() && !mpu.state.wsd && !mpu.state.wsm) { // not into the middle of a message the program is sending
++			Bit8u m[8]; unsigned n=mididos_rec.thru.get(m);
++			for (unsigned i=0;i<n;i++) MIDI_RawOutByte(m[i]);
+ 		}
++		mididos_pump();
+ 		return;
+-	} // nobody is listening otherwise: the old notes are not kept for later
++	}
++	if (!in) return;
+ 	for (int n=0;n<4 && mpu.queue_used<MPU401_QUEUE && mpu_in.read(&data);n++) {
+ 		mpu.queue[(mpu.queue_pos+mpu.queue_used)%MPU401_QUEUE]=data;
++		mpu.queue_raw[(mpu.queue_pos+mpu.queue_used)%MPU401_QUEUE]=0;
+ 		mpu.queue_used++;
+ 		if (mpu.intelligent) PIC_ActivateIRQ(mpu.irq);
+ 	}
+ }
+ 
+ static void ClrQueue(void) {
++	mididos_raw_used=0;
+ 	mpu.queue_used=0;
+ 	mpu.queue_pos=0;
+ }
+@@ -164,6 +168,13 @@
+ 	return ret;
+ }
+ 
++static bool mididos_clocked(void) { return mpu.state.playing || mpu.clock.clock_to_host || mididos_rec.on(); }
++static void mididos_clock(bool was) { // the clock ticks while anything needs it
++	if (mididos_clocked()==was) return;
++	if (was) PIC_RemoveEvents(MPU401_Event);
++	else PIC_AddEvent(MPU401_Event,MPU401_TIMECONSTANT/(mpu.clock.tempo*mpu.clock.timebase));
++}
++
+ static void MPU401_WriteCommand(Bitu /*port*/,Bitu val,Bitu /*iolen*/) {
+ 	{ // mididos: with MIDIDOS_TRACE_MPU set, every command a program gives the MPU-401 is said on stderr (for finding what a program needs)
+ 		static int trace = -1;
+@@ -179,17 +190,16 @@
+ 		PIC_RemoveEvents(MPU401_ResetDone);
+ 		mpu.state.reset=false;
+ 	}
++	const bool clocked=mididos_clocked(); // mididos
++	mididos_rec.command((Bit8u)val);
+ 	if (val<=0x2f) {
+ 		switch (val&3) { /* MIDI stop, start, continue */
+ 			case 1: {MIDI_RawOutByte(0xfc);mpu.clock.cth_savecount=mpu.clock.cth_counter;break;}
+ 			case 2: {MIDI_RawOutByte(0xfa);mpu.clock.cth_counter=mpu.clock.cth_savecount=0;break;}
+ 			case 3: {MIDI_RawOutByte(0xfb);mpu.clock.cth_counter=mpu.clock.cth_savecount;break;}
+ 		}
+-		if (val&0x20) LOG(LOG_MISC,LOG_ERROR)("MPU-401:Unhandled Recording Command %" sBitfs(X),val);
+ 		switch (val&0xc) {
+ 			case 0x4:	/* Stop */
+-				if (mpu.state.playing && !mpu.clock.clock_to_host)
+-					PIC_RemoveEvents(MPU401_Event);
+ 				mpu.state.playing=false;
+ 				for (Bitu i=0xb0;i<0xbf;i++) {	/* All notes off */
+ 					MIDI_RawOutByte(i);
+@@ -199,12 +209,11 @@
+ 				break;
+ 			case 0x8:	/* Play */
+ 				LOG(LOG_MISC,LOG_NORMAL)("MPU-401:Intelligent mode playback started");
+-				if (!mpu.state.playing && !mpu.clock.clock_to_host)
+-					PIC_AddEvent(MPU401_Event,MPU401_TIMECONSTANT/(mpu.clock.tempo*mpu.clock.timebase));
+ 				mpu.state.playing=true;
+ 				ClrQueue();
+ 				break;
+ 		}
++		mididos_clock(clocked);
+ 	}
+ 	else if (val>=0xa0 && val<=0xa7) {	/* Request play counter */
+ 		if (mpu.state.cmask&(1<<(val&7))) QueueByte(mpu.playbuf[val&7].counter);
+@@ -230,14 +239,12 @@
+ 			mpu.state.cond_set=true;
+ 			break;
+ 		case 0x94: /* Clock to host */
+-			if (mpu.clock.clock_to_host && !mpu.state.playing)
+-				PIC_RemoveEvents(MPU401_Event);
+ 			mpu.clock.clock_to_host=false;
++			mididos_clock(clocked);
+ 			break;
+ 		case 0x95:
+-			if (!mpu.clock.clock_to_host && !mpu.state.playing)
+-				PIC_AddEvent(MPU401_Event,MPU401_TIMECONSTANT/(mpu.clock.tempo*mpu.clock.timebase));
+ 			mpu.clock.clock_to_host=true;
++			mididos_clock(clocked);
+ 			break;
+ 		case 0xc2: /* Internal timebase */
+ 			mpu.clock.timebase=48;
+@@ -268,7 +275,7 @@
+ 		/* Commands 0xa# returning data */
+ 		case 0xab:	/* Request and clear recording counter */
+ 			QueueByte(MSG_MPU_ACK);
+-			QueueByte(0);
++			QueueByte((Bit8u)mididos_rec.take_since());
+ 			return;
+ 		case 0xac:	/* Request version */
+ 			QueueByte(MSG_MPU_ACK);
+@@ -282,12 +289,6 @@
+ 			QueueByte(MSG_MPU_ACK);
+ 			QueueByte(mpu.clock.tempo);
+ 			return;
+-		case 0x96: /* mididos: EXCLUSIVE TO HOST : OFF */
+-			mididos_excl_host=false; mididos_in_sysex=false;
+-			break;
+-		case 0x97: /* mididos: EXCLUSIVE TO HOST : ON */
+-			mididos_excl_host=true; mididos_in_sysex=false;
+-			break;
+ 		case 0xb1:	/* Reset relative tempo */
+ 			mpu.clock.tempo_rel=40;
+ 			break;
+@@ -341,7 +342,16 @@
+ 	if (!mpu.intelligent) return ret;
+ 
+ 	if (mpu.queue_used == 0) PIC_DeActivateIRQ(mpu.irq);
+-	if (raw) return ret; // mididos: a byte of MIDI that came in is data, never a request to the host
++	if (raw && mididos_raw_used) mididos_raw_used--;
++	if (mididos_raw_used>mpu.queue_used) mididos_raw_used=0;
++	if (mididos_raw_used) { PIC_DeActivateIRQ(mpu.irq); PIC_ActivateIRQ(mpu.irq); } // mididos: there is more, for a program that reads a byte an interrupt
++	if (raw) { // mididos: a byte of MIDI that came in is data, never a request to the host; a request that waited for its end can come now
++		if (!mididos_raw_used) {
++			if (mpu.queue_used) { PIC_DeActivateIRQ(mpu.irq); PIC_ActivateIRQ(mpu.irq); }
++			else if (!mpu.state.irq_pending && mpu.state.req_mask) MPU401_EOIHandler();
++		}
++		return ret;
++	}
+ 	if (mpu.mode==M_UART) return ret; // mididos: in UART mode a byte received is data, never a request to the host
+ 
+ 	if (ret>=0xf0 && ret<=0xf7) { /* MIDI data request */
+@@ -406,9 +416,15 @@
+ 			mpu.state.midi_mask&=0x00ff;
+ 			mpu.state.midi_mask|=((Bit16u)val)<<8;
+ 			return;
++		case 0xe4: /* mididos: MIDI clocks a beat of the metronome */
++			mpu.state.command_byte=0;
++			mididos_rec.metro=(unsigned)val;
++			return;
++		case 0xe6: /* mididos: beats a measure */
++			mpu.state.command_byte=0;
++			mididos_rec.beats=(unsigned)val;
++			return;
+ 		//case 0xe2:	/* Set graduation for relative tempo */
+-		//case 0xe4:	/* Set metronome */
+-		//case 0xe6:	/* Set metronome measure length */
+ 		default:
+ 			mpu.state.command_byte=0;
+ 			return;
+@@ -596,6 +612,7 @@
+ static void MPU401_Event(Bitu /*val*/) {
+ 
+ 	if (mpu.mode == M_UART) return;
++	mididos_rec.tick(mpu.clock.timebase); // mididos: before the rest, which waits while the program is asked for something
+ 
+ 	if (mpu.state.irq_pending) goto next_event;
+ 	if (mpu.state.playing) {
+@@ -617,7 +634,7 @@
+ 			mpu.state.req_mask|=(1<<13);
+ 		}
+ 	}
+-	if (!mpu.state.irq_pending && mpu.state.req_mask) MPU401_EOIHandler();
++	if (!mpu.state.irq_pending && mpu.state.req_mask && !mididos_raw_used) MPU401_EOIHandler();
+ next_event:
+ 	PIC_AddEvent(MPU401_Event,MPU401_TIMECONSTANT/(mpu.clock.tempo*mpu.clock.timebase));
+ }
+@@ -659,7 +676,7 @@
+ 	}
+ }
+ static void MPU401_Reset(void) {
+-	mididos_excl_host=false; mididos_in_sysex=false;
++	mididos_rec.reset();
+ 	PIC_DeActivateIRQ(mpu.irq);
+ 	mpu.mode=(mpu.intelligent ? M_INTELLIGENT : M_UART);
+ 	PIC_RemoveEvents(MPU401_Event);

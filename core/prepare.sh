@@ -26,9 +26,12 @@ grep -q 'mididos_sb_uart' "$SRC/src/hardware/sblaster.cpp" || patch -p1 -s --no-
 # MIDIDOS_TRACE_MPU: say every MPU-401 command a program gives (core/mpu-trace.patch)
 grep -q 'MIDIDOS_TRACE_MPU' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mpu-trace.patch"
 # MIDI System Exclusive from MIDI in reaches a program in the MPU-401's intelligent mode after EXCLUSIVE TO HOST : ON, $97 (core/mpu-sysex-in.patch)
-grep -q 'mididos_excl_host' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mpu-sysex-in.patch"
+grep -q 'mididos_excl_host\|mididos_mpu_record' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mpu-sysex-in.patch"
 # the mark that ends a track in the MPU-401's intelligent mode is not sent out as a MIDI Stop (core/mpu-end-mark.patch)
 grep -q 'mididos: the data end mark' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mpu-end-mark.patch"
+# recording in the MPU-401's intelligent mode, and the rest of what MIDI IN gives a program there: our source and the calls to it (core/mpu-record.patch)
+cmp -s "$HERE/mpu_record.h" "$SRC/src/hardware/mididos_mpu_record.h" || { cp "$HERE/mpu_record.h" "$SRC/src/hardware/mididos_mpu_record.h"; touch "$SRC/src/hardware/mpu401.cpp"; }
+grep -q 'mididos_mpu_record' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mpu-record.patch"
 # on a Mac with Apple silicon the recompiler uses MAP_JIT memory, so it runs under the hardened runtime (core/mac-jit.patch)
 grep -q 'mididos: MAP_JIT' "$SRC/src/cpu/dyn_cache.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mac-jit.patch"
 # the cell screen (INT 2Fh AX=E1xxh): our source and its glyph tables beside the core's, and the call to it (core/cells.patch)

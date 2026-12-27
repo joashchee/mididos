@@ -69,7 +69,7 @@ them; shorter is quicker to hear and likelier to crackle. When mididos ends it s
 The window shows a name and the seconds until the program's first picture. The system's notices (headphones, USB, the data card, power) show over the picture from the file `/run/r3i6nos-hotplug/events` (`MIDIDOS_TOASTS` names another): lines of a rising number, `info` or `error`, and the text; those there at the start are not shown, an info notice lasts 3 s, and an error stays until a key or button, which is used up.
 
 **MIDI, both ways:** a USB MIDI device (class-compliant) gets what the DOS program sends to its MPU-401 (port 330h), and
-what it plays arrives there, in UART mode with the MPU-401's interrupt (IRQ 9). There is nothing to set, and it may be plugged
+what it plays arrives there with the MPU-401's interrupt (IRQ 9), in UART mode and, for old sequencers that record that way, in intelligent mode. There is nothing to set, and it may be plugged
 in or pulled out while the program runs. `--midi` names a device instead, or `none` turns MIDI off. A configuration that chooses a
 synthesizer of its own (a SoundFont or ROMs in `midiconfig`) keeps it. Tested with files in place of a device, and on
 an R36S with one real device (an M-VAVE FM-1, 2026-12-12, version 0.2.1, a DOS test program); not yet with a music program there.

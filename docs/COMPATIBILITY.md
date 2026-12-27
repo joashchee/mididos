@@ -13,10 +13,10 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 | [Composer's Work Bench](#cwb) | 1.35 (shareware, 1992) | MIDI notator and sequencer | Works | a computer | MPU-401 (it asks for one; its mode was not determined) |
 | [BeatMaster](#beatmaster) | 2.1 (shareware, 1998) | MIDI sequencer | Works | a computer | MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which mididos does in UART mode only) |
 | [Cakewalk (for DOS)](#cakewalk5) | 5.00 (1994) | MIDI sequencer | Works | a computer | MPU-401 in UART mode (it gives FFh then 3Fh), with its shipped MPU401.DRV as MIDIPORT.DRV, port 330h, IRQ 2 |
+| [Cakewalk (for DOS)](#cakewalk3) | 3.0 (1989) | MIDI sequencer | Works | a computer | MPU-401 in intelligent mode (it gives FFh and never 3Fh); found by itself at 330h, IRQ 2 |
 | [QSEQ](#qseq) | 1.3b (demo, 1997) | MIDI sequencer (Sound Blaster MIDI port) | Works | a computer | Sound Blaster MIDI port in UART mode (DSP 35h), with the BLASTER settings DOSBox sets |
 | [MIDI Data Filer (MDF)](#mdf) | 3.1 (shareware, 1993) | SysEx dump sender and receiver | Works | a computer | MPU-401, put into UART mode by the program (commands FFh, 3Fh) |
 | [GetIt!](#getit) | 3.0 (shareware, 1988) | SysEx librarian, MIDI monitor and small sequencer | Works | a computer | MPU-401 in intelligent mode (it never switches to UART): commands FFh, then 97h (EXCLUSIVE TO HOST : ON) |
-| [Cakewalk (for DOS)](#cakewalk3) | 3.0 (1989) | MIDI sequencer | Partly | a computer | MPU-401 in intelligent mode (it gives FFh and never 3Fh); found by itself at 330h, IRQ 2 |
 
 <a id="karados"></a>
 ## KaraDos 1.7 (shareware, 1996)
@@ -73,6 +73,17 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 - **Settings to change:** none: the shipped MPU-401 settings work; the pad needs Space (play), R (record) and Y/N: a USB keyboard, or buttons mapped to those keys.
 - **Notes:** the disk images were unpacked on a computer with 7-Zip and then `expand -r *.*_ dir` inside mididos; files take the names the installer gives them (.EX_ to .EXE, .DR_ to .DRV and so on).
 
+<a id="cakewalk3"></a>
+## Cakewalk (for DOS) 3.0 (1989)
+
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos after 0.5.0 (core/mpu-record.patch and core/mpu-end-mark.patch are needed), 2026-12-27.
+- **Kind:** MIDI sequencer. **Licence:** commercial (an old copy from an abandonware archive); not provided here. **Source of the tested copy:** 'Cakewalk.ver.3.0.English.7z', a tester's own copy (the program, its help and CAKEWALK.SXT; no songs) (SHA-256 `e435f134c011bf3162717ad4125112dabaf728e696f8881df33c0cab2027559e`).
+- **Interface it used:** MPU-401 in intelligent mode (it gives FFh and never 3Fh); found by itself at 330h, IRQ 2.
+- **What was tried:** Started and drew its screen; loaded a standard MIDI file named on the command line (`cakewalk test.mid`) and played it with Space: all 32 notes of its two tracks and both program changes reached the output in the right order, with one MIDI Start and one Stop; recorded from MIDI in (R, notes sent in, Space, Y to Keep take?) on an empty track and played that back; recorded on a third track while the other two played, also with 400 notes in five seconds: none lost, and the tracks kept their tempo; what is played in is heard (MIDI THRU).
+- **Not tried:** hearing it; a real R36S; a real MIDI keyboard; editing, saving, .WRK files, step recording, punch-in, loops, sync, SysEx; its settings screen.
+- **Settings to change:** none; the pad needs Space (play, stop), R (record) and Y/N: a USB keyboard, or buttons mapped to those keys.
+- **Notes:** before the patches (0.5.0) it played, with extra MIDI Stops, and recorded nothing. It counts in a measure before it records.
+
 <a id="qseq"></a>
 ## QSEQ 1.3b (demo, 1997)
 
@@ -101,20 +112,9 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 - **Kind:** SysEx librarian, MIDI monitor and small sequencer. **Licence:** shareware (see its docs). **Source of the tested copy:** Simtel.Net msdos/music/getit30.zip (SHA-256 `e67aa7f3684e5a6a05efdfa9918ca1147f23d52b2e5925ca6aba1c9b739fe95b`).
 - **Interface it used:** MPU-401 in intelligent mode (it never switches to UART): commands FFh, then 97h (EXCLUSIVE TO HOST : ON).
 - **What was tried:** Transmit mode (`getit30 t file`): sent a 468-byte SysEx file, every byte identical at the output; Receive mode (`getit30 r`): a 468-byte dump (three SysEx blocks) sent in through MIDI in showed as 468 bytes received, and after answering its questions (Y, then a file name) the saved file was identical to the original.
-- **Not tried:** hearing it; a real R36S; the peek, script and sequencer modes (the sequencer records, which needs intelligent-mode recording we do not have); larger dumps.
+- **Not tried:** hearing it; a real R36S; the peek, script and sequencer modes (the sequencer records, in intelligent mode); larger dumps.
 - **Settings to change:** none for the sound; it asks questions at the keyboard (Enter to end the transfer, Y, a file name): a USB keyboard, or pad buttons mapped to those keys.
-- **Notes:** before the patch the core ignored command 97h and MIDI in reached a program only in UART mode, so nothing arrived; now the core hands System Exclusive from MIDI in to a program in intelligent mode after 97h (core/mpu-sysex-in.patch). Its recording and peek modes need more of the MPU-401 that is not done.
-
-<a id="cakewalk3"></a>
-## Cakewalk (for DOS) 3.0 (1989)
-
-- **Result:** Partly, tested on a computer set up as an R36S (not a real unit), mididos 0.5.0, 2026-12-27.
-- **Kind:** MIDI sequencer. **Licence:** commercial (an old copy from an abandonware archive); not provided here. **Source of the tested copy:** 'Cakewalk.ver.3.0.English.7z', a tester's own copy (the program, its help and CAKEWALK.SXT; no songs) (SHA-256 `e435f134c011bf3162717ad4125112dabaf728e696f8881df33c0cab2027559e`).
-- **Interface it used:** MPU-401 in intelligent mode (it gives FFh and never 3Fh); found by itself at 330h, IRQ 2.
-- **What was tried:** Started and drew its screen; loaded a standard MIDI file named on the command line (`cakewalk test.mid`) and played it with Space: all 32 notes of its two tracks and both program changes reached the output in the right order, and the built-in synthesizer sounded them; recording (R, two notes sent in, Space) does not work: the notes arrived but the track stayed empty.
-- **Not tried:** hearing it; a real R36S; the timing of the notes; editing, saving, .WRK files, step recording, punch-in, loops, sync, SysEx; its settings screen.
-- **Settings to change:** none; the pad needs Space (play, stop), R (record) and Y/N: a USB keyboard, or buttons mapped to those keys.
-- **Notes:** recording needs the MPU-401's intelligent-mode recording (it gives 2Ah), which the core does not have. 0.5.0 sends extra MIDI Stop messages (FCh) while it plays, which may halt a device that follows them; mended after it (core/mpu-end-mark.patch), and played again with that: one Start and one Stop.
+- **Notes:** before the patch the core ignored command 97h and MIDI in reached a program only in UART mode, so nothing arrived; now the core hands System Exclusive from MIDI in to a program in intelligent mode after 97h (core/mpu-sysex-in.patch). Its recording and peek modes need more of the MPU-401, which mididos has since 2026-12-27; they have not been tried with it.
 
 <a id="survey"></a>
 ## Started only

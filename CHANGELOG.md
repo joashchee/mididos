@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Recording in the MPU-401's intelligent mode**, which old sequencers such as Cakewalk 3.0 need: what arrives through MIDI in reaches the program with its
+  time, alone or while tracks play, and is passed on to MIDI out (MIDI THRU) as the program asks. Before, they played and recorded nothing. Also data in
+  stop mode, stand-by, measure ends, and the system messages a program asks for. Not done: following MIDI clock or tape, starting by a MIDI Start from
+  outside, and the metronome's sound. Tested on a computer with notes sent in by a file, not with a real keyboard.
 - **No false MIDI Stop from programs that play by the MPU-401's intelligent mode**, such as Cakewalk 3.0: the mark that ends each track (FCh) went out
   as a MIDI Stop, which could halt a drum machine or sequencer that follows it. The program's own Start and Stop still go out.
 
