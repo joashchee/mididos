@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-27, not released)
 
 - **Recording in the MPU-401's intelligent mode**, which old sequencers such as Cakewalk 3.0 need: what arrives through MIDI in reaches the program with its
   time, alone or while tracks play, and is passed on to MIDI out (MIDI THRU) as the program asks. Before, they played and recorded nothing. Also data in

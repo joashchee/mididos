@@ -76,7 +76,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="cakewalk3"></a>
 ## Cakewalk (for DOS) 3.0 (1989)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos after 0.5.0 (core/mpu-record.patch and core/mpu-end-mark.patch are needed), 2026-12-27.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.6.0 (its recording and end-mark patches were needed), 2026-12-27.
 - **Kind:** MIDI sequencer. **Licence:** commercial (an old copy from an abandonware archive); not provided here. **Source of the tested copy:** 'Cakewalk.ver.3.0.English.7z', a tester's own copy (the program, its help and CAKEWALK.SXT; no songs) (SHA-256 `e435f134c011bf3162717ad4125112dabaf728e696f8881df33c0cab2027559e`).
 - **Interface it used:** MPU-401 in intelligent mode (it gives FFh and never 3Fh); found by itself at 330h, IRQ 2.
 - **What was tried:** Started and drew its screen; loaded a standard MIDI file named on the command line (`cakewalk test.mid`) and played it with Space: all 32 notes of its two tracks and both program changes reached the output in the right order, with one MIDI Start and one Stop; recorded from MIDI in (R, notes sent in, Space, Y to Keep take?) on an empty track and played that back; recorded on a third track while the other two played, also with 400 notes in five seconds: none lost, and the tracks kept their tempo; what is played in is heard (MIDI THRU).
