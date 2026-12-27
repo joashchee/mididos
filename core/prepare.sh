@@ -36,7 +36,7 @@ grep -q 'mididos_mpu_record' "$SRC/src/hardware/mpu401.cpp" || patch -p1 -s --no
 grep -q 'mididos: MAP_JIT' "$SRC/src/cpu/dyn_cache.h" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/mac-jit.patch"
 # the cell screen (INT 2Fh AX=E1xxh): our source and its glyph tables beside the core's, and the call to it (core/cells.patch)
 cmp -s "$HERE/cells.cpp" "$SRC/src/dos/mididos_cells.cpp" || cp "$HERE/cells.cpp" "$SRC/src/dos/mididos_cells.cpp"
-sh "$HERE/cells-font.sh" > "$SRC/src/dos/mididos_cells_font.h.new"
-if cmp -s "$SRC/src/dos/mididos_cells_font.h.new" "$SRC/src/dos/mididos_cells_font.h"; then rm "$SRC/src/dos/mididos_cells_font.h.new"
-else mv "$SRC/src/dos/mididos_cells_font.h.new" "$SRC/src/dos/mididos_cells_font.h"; touch "$SRC/src/dos/mididos_cells.cpp"; fi
+FONT=$(mktemp "${TMPDIR:-/tmp}/mm-font.XXXXXX"); sh "$HERE/cells-font.sh" > "$FONT"
+if ! cmp -s "$FONT" "$SRC/src/dos/mididos_cells_font.h"; then cat "$FONT" > "$SRC/src/dos/mididos_cells_font.h"; touch "$SRC/src/dos/mididos_cells.cpp"; fi
+rm -f "$FONT"
 grep -q mididos_cells_multiplex "$SRC/src/dos/dos_misc.cpp" || patch -p1 -s --no-backup-if-mismatch -d "$SRC" < "$HERE/cells.patch"

@@ -16,9 +16,9 @@ case $P in
   macos-intel) LIB="$OUT/intel/dosbox_pure_libretro.dylib"; SDK=macosx ;;
   ios) LIB="$OUT/dosbox_pure_libretro_ios.dylib"; SDK=iphoneos ;;
 esac
-# what the core is made from: every source file's name and content, this script, the compiler, the SDK and the flags of the environment
+# what the core is made from (a Linux build leaves its objects and its .so in the same tree: neither is source): every source file's name and content, this script, the compiler, the SDK and the flags of the environment
 sum() { shasum -a 256 | cut -d' ' -f1; }
-MADE_FROM=$({ (cd "$SRC" && find . -path ./build -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
+MADE_FROM=$({ (cd "$SRC" && find . -path ./build -prune -o -type f ! -name .pin ! -name "dosbox_pure_libretro*.so" -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
   cat "$0"; xcrun --sdk $SDK clang++ --version; xcrun --sdk $SDK --show-sdk-path; xcrun --sdk $SDK --show-sdk-build-version
   echo "${CFLAGS:-}|${CXXFLAGS:-}|${CPPFLAGS:-}|${LDFLAGS:-}|${MAKEFLAGS:-}|${MACOSX_DEPLOYMENT_TARGET:-}"; } | sum)
 STAMP="$OUT/made-$P"
@@ -26,8 +26,8 @@ if [ -z "${MIDIDOS_REBUILD:-}" ] && [ -f "$LIB" ] && [ "$(cat "$STAMP" 2>/dev/nu
   echo "The $P core is up to date: $LIB"
   exit 0
 fi
-rm -f "$STAMP"; rm -rf "$W"; mkdir -p "$OUT"; cp -R "$SRC" "$W"
-rm -rf "$W/build"
+rm -f "$STAMP"; rm -rf "$W"; mkdir -p "$OUT"; mkdir "$W"
+(cd "$SRC" && tar cf - --exclude ./build --exclude "./dosbox_pure_libretro*.so" .) | tar xf - -C "$W"
 if [ "$P" = macos ]; then
   make -C "$W" -j"$J" CXX="xcrun clang++" ARCHFLAGS="-arch arm64"
   cp "$W/dosbox_pure_libretro.dylib" "$OUT/"
