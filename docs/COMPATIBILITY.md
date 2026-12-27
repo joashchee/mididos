@@ -114,7 +114,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 - **What was tried:** Started and drew its screen; loaded a standard MIDI file named on the command line (`cakewalk test.mid`) and played it with Space: all 32 notes of its two tracks and both program changes reached the output in the right order, and the built-in synthesizer sounded them; recording (R, two notes sent in, Space) does not work: the notes arrived but the track stayed empty.
 - **Not tried:** hearing it; a real R36S; the timing of the notes; editing, saving, .WRK files, step recording, punch-in, loops, sync, SysEx; its settings screen.
 - **Settings to change:** none; the pad needs Space (play, stop), R (record) and Y/N: a USB keyboard, or buttons mapped to those keys.
-- **Notes:** recording needs the MPU-401's intelligent-mode recording (it gives 2Ah), which the core does not have. While it plays, extra MIDI Stop messages (FCh) go out: the core sends the mark that ends a track to MIDI OUT, so a device that follows MIDI Start and Stop may stop early.
+- **Notes:** recording needs the MPU-401's intelligent-mode recording (it gives 2Ah), which the core does not have. 0.5.0 sends extra MIDI Stop messages (FCh) while it plays, which may halt a device that follows them; mended after it (core/mpu-end-mark.patch), and played again with that: one Start and one Stop.
 
 <a id="survey"></a>
 ## Started only

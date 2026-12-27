@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **No false MIDI Stop from programs that play by the MPU-401's intelligent mode**, such as Cakewalk 3.0: the mark that ends each track (FCh) went out
+  as a MIDI Stop, which could halt a drum machine or sequencer that follows it. The program's own Start and Stop still go out.
+
 ## 0.5.0 (2026-12-27, not released)
 
 - **The Mac's direct download has a bundle identifier of its own**, `com.scorelessmusic.mididos.direct`, so that it can stand beside the App Store's app.

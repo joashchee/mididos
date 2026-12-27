@@ -1,0 +1,11 @@
+--- a/src/hardware/mpu401.cpp
++++ b/src/hardware/mpu401.cpp
+@@ -554,7 +554,7 @@
+ 		case T_MARK:
+ 			val=mpu.playbuf[chan].sys_val;
+ 			if (val==0xfc) {
+-				MIDI_RawOutByte(val);
++				// mididos: the data end mark is between the program and the MPU-401, not a MIDI Stop for MIDI OUT
+ 				mpu.state.amask&=~(1<<chan);
+ 				mpu.state.req_mask&=~(1<<chan);
+ 			}

@@ -84,6 +84,14 @@ rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$
   sh -c "mkfifo /tmp/keys; (sleep 6; printf '\\360\\101\\020\\026\\022\\001\\002\\367') > /tmp/keys & SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 /md/mididos --core /md/dosbox_pure_libretro.so /t/mpusyx.conf" > "$T/log" 2>&1 || rc=$?
 chk "intelligent mode, command 97h: a SysEx message from MIDI in reaches the program after the MPU-401's mark" "[ $rc = 0 ] && od -An -v -tx1 '$T/mpusyx/MPUSYX.BIN' | tr -d ' \n' | grep -q '^fff0411016120102f7'"
 
+# the MPU-401's intelligent mode, playing: the mark that ends a track (FCh) is not sent out as a MIDI Stop; the only one is the program's own, by command 05h
+# (MPUEND.COM, tests/midi/mpuend.py; the same manual, "DATA END")
+mkdir -p "$T/mpuend"; python3 "$REPO/tests/midi/mpuend.py" "$T/mpuend"
+conf mpuend MPUEND.COM > "$T/mpuend.conf"
+rc=0; docker run --rm --platform linux/arm64 -v "$REPO/build/linux":/md:ro -v "$T":/t -e MIDIDOS_MIDI_FILE=/t/mpuend.bin mididos-build \
+  sh -c "SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 30 /md/mididos --core /md/dosbox_pure_libretro.so /t/mpuend.conf" > "$T/log" 2>&1 || rc=$?
+chk "intelligent mode: a track's end mark is not sent out as a MIDI Stop" "[ $rc = 0 ] && od -An -v -tx1 '$T/mpuend.bin' | tr -d ' \n' | grep -q 'fa903c64fcb07b00' && [ \"\$(od -An -v -tx1 '$T/mpuend.bin' | tr ' ' '\n' | grep -c fc)\" = 1 ]"
+
 # the pad alone: the on-screen keyboard types at the prompt, and a running program gets its own keymap (screenshots in build/test/shots)
 mkdir -p "$T/typed" "$T/keys" "$T/km" "$T/shots"
 python3 "$REPO/tests/pad-scripts.py" type > "$T/type.txt"; python3 "$REPO/tests/pad-scripts.py" keymap > "$T/keymap.txt"
