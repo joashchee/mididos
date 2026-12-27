@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 (2026-12-27, not released)
+
+- **Building only; the programs do as in 0.6.0.** The core is made again whenever one of our changes to it is changed: some were not looked at, and a
+  source tree already unpacked kept the older version of a patch. The Linux and Mac builds can run at once, and a Linux build no longer makes the Mac
+  core be built again.
+
 ## 0.6.0 (2026-12-27, not released)
 
 - **Recording in the MPU-401's intelligent mode**, which old sequencers such as Cakewalk 3.0 need: what arrives through MIDI in reaches the program with its
