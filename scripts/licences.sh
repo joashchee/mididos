@@ -37,6 +37,8 @@ title "The mididos host exception, for the files that name it"
 cat "$REPO/LICENSE-EXCEPTION"
 title "ANSIapps Mono, the font of the cell screen (MIT)"
 cat "$REPO/core/font/LICENSE-MIT"
+title "ANSIapps Mono Small, the letters the Linux host draws over the picture (MIT)"
+cat "$REPO/host/linux/font/LICENSE-MIT"
 title "Fluid (R3) GM, the built-in synthesizer's sound bank (MIT)"
 echo "FluidR3_GM.sf2, from Debian's fluid-soundfont 3.1 (soundfont/PIN). Its README credits:"
 sed -n '/constructed in part/,/Ethan Winer/p' "$REPO/build/soundfont/README" 2>/dev/null || \

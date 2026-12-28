@@ -20,7 +20,7 @@ CARGO      ?= cargo
 RUST_TARGET ?=
 RUSTFLAGS_CPU ?= -C target-cpu=cortex-a35
 
-HOST_CFLAGS := -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) -I$(CORE_SRC)/libretro-common/include \
+HOST_CFLAGS := -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) -Ivendor/libretro \
 	-DMIDIDOS_VERSION='"$(VERSION)"' -DMIDIDOS_CORE_PIN='"$(DBP_VERSION) at $(shell echo $(DBP_COMMIT) | cut -c1-10)"' $(shell $(PKG_CONFIG) --cflags sdl2)
 HOST_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2) -ldl -pthread
 SYNTH_LIB  := $(OUT)/synth/$(if $(RUST_TARGET),$(RUST_TARGET)/)release/libmididos_synth.a
@@ -84,15 +84,15 @@ $(OUT)/midi.o: host/linux/midi.c host/linux/midi.h
 	$(CC) $(HOST_CFLAGS) -pthread $(CFLAGS) -c -o $@ $<
 
 $(OUT)/pad.o: host/linux/pad.cpp $(HOST_HEADERS) $(OUT)/font8x8.h
-	$(CXX) -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) $(CFLAGS) -I$(OUT) -I$(CORE_SRC)/libretro-common/include \
+	$(CXX) -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) $(CFLAGS) -I$(OUT) -Ivendor/libretro \
 		$(shell $(PKG_CONFIG) --cflags sdl2) -c -o $@ $<
 
-# DOSBox's 8x8 font, for what is drawn over the picture, taken from the core's source
-$(OUT)/font8x8.h: core/PIN
+# the letters drawn over the picture: ANSIapps Mono Small, code page 437, 8 bytes a character (host/linux/font)
+$(OUT)/font8x8.h: host/linux/font/ANSICP437.F08
 	mkdir -p $(OUT)
-	sed -n '/^Bit8u int10_font_08\[256 \* 8\] = {/,/^};/p' $(CORE_SRC)/src/ints/int10_memory.cpp | \
-		sed 's/^Bit8u /static const unsigned char /' > $@.new
-	grep -q int10_font_08 $@.new && mv $@.new $@
+	{ echo '// Made from host/linux/font/ANSICP437.F08 (ANSIapps Mono Small, MIT). Do not edit.'; echo 'static const unsigned char small_font[256 * 8] = {'; \
+		od -An -v -tu1 $< | sed 's/[0-9][0-9]*/&,/g'; echo '};'; } > $@.new
+	[ $$(grep -o , $@.new | wc -l) = 2049 ] && mv $@.new $@
 
 # everything of ours that goes into the core. A tree that has an older version of a patch must be unpacked anew: scripts/fetch-core.sh does it
 CORE_OURS := core/PIN $(wildcard core/*.sh core/*.patch core/*.cpp core/*.h core/font/*.bdf)

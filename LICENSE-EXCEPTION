@@ -12,6 +12,5 @@ everything else in the result you must follow the GNU General Public License in 
 
 If you change these files you may extend this exception to your version, but you need not: then take this statement away from it.
 
-The exception does not cover, and cannot: DOSBox Pure, DOSBox and whatever is taken from them (the files in core/ that change them,
-and the 8x8 font that the Makefile takes from DOSBox Pure's source for host/linux/pad.cpp), as those belong to others. A build that
-has any of that in it must not be combined with the engine and given to others.
+The exception does not cover, and cannot: DOSBox Pure, DOSBox and whatever is taken from them (the files in core/ that change them),
+as those belong to others. The host has nothing of theirs in it, and is built without their source.

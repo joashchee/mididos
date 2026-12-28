@@ -31,7 +31,7 @@
 #include <string>
 #include <vector>
 
-#include "font8x8.h" // made at build time from the core's source: int10_font_08, DOSBox's 8x8 CP437 font
+#include "font8x8.h" // made at build time from font/ANSICP437.F08: ANSIapps Mono Small, 8x8, code page 437
 #include "keyboard.h"
 #include "keymap.h"
 #include "osk.h"
@@ -689,7 +689,7 @@ public:
 		SDL_Rect rects[64];
 		int n = 0;
 		for (int gy = 0; gy < 8; ++gy) {
-			const uint8_t bits = int10_font_08[code * 8 + gy];
+			const uint8_t bits = small_font[code * 8 + gy];
 			for (int gx = 0; gx < 8; ++gx) {
 				if (bits & (0x80 >> gx)) {
 					const int x0 = x + static_cast<int>(gx * px), x1 = x + static_cast<int>((gx + 1) * px);

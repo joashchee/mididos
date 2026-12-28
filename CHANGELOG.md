@@ -2,6 +2,8 @@
 
 ## Next (not released)
 
+- **The on-screen keyboard, the menu and the notices are drawn with ANSIapps Mono Small**, our own 8x8 letters, in place of DOSBox's. The Linux host has
+  nothing of DOSBox Pure in it now and is built without its source. Seen in pictures at 640x480, not on a unit.
 - **An exception to the licence of the Linux host's own files** (`LICENSE-EXCEPTION`): they may be combined with the MIDIDOS engine of the branch `ios`,
   which is not under the GPL. Nothing changes for DOSBox Pure and what is taken from it.
 - **A file keeps the date a DOS program sets on it** (INT 21h AX=5701h) in a mounted folder, and COPY keeps the date of what it copies. Before, both were
