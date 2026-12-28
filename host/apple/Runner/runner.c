@@ -400,6 +400,7 @@ bool mm_start(const char *core_path, const char *conf_path, const char *scratch_
 		core.unload_game();
 		core.deinit();
 		unload();
+		atomic_store(&ended, true);   // it ran: not a failure to start
 		return false;
 	}
 	core_fps = av.timing.fps;

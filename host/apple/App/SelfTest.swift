@@ -12,6 +12,11 @@ enum SelfTest {
         }
         let limit = arguments.count > 2 ? Double(arguments[2]) ?? 60 : 60
         let folder = URL(fileURLWithPath: arguments[0], isDirectory: true)
+        // DOS would only say "Illegal command" and end, which looks like a program that ended at once
+        guard FileManager.default.fileExists(atPath: folder.appendingPathComponent(arguments[1].replacingOccurrences(of: "\\", with: "/")).path) else {
+            FileHandle.standardError.write(Data("There is no \(arguments[1]) in \(arguments[0]).\n".utf8))
+            return 1
+        }
         let scratch = ProcessInfo.processInfo.environment["TMPDIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? FileManager.default.temporaryDirectory
         do {
@@ -21,7 +26,7 @@ enum SelfTest {
             var why = [CChar](repeating: 0, count: 300)
             guard mm_start(core, conf.path, scratch.path, &why, why.count) else {
                 FileHandle.standardError.write(Data((String(cString: why) + "\n").utf8))
-                return 1
+                return mm_ended() ? 0 : 1          // ended before its first picture: it ran
             }
         } catch {
             FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))

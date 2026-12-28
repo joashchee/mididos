@@ -35,7 +35,7 @@ static void *listen_to(void *limit)
 static int one_run(char **argv, const char *conf)
 {
 	char why[300];
-	if (!mm_start(argv[1], conf, argv[3], why, sizeof why)) { fprintf(stderr, "%s\n", why); return 1; }
+	if (!mm_start(argv[1], conf, argv[3], why, sizeof why)) { fprintf(stderr, "%s\n", why); return mm_ended() ? 0 : 1; }
 	pthread_t t;
 	pthread_create(&t, NULL, listen_to, argv[4]);
 	mm_run();

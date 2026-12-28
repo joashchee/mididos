@@ -15,7 +15,8 @@ struct mm_figures {
 	unsigned long underruns;// times the sound ran out
 };
 
-// Loads the core and the configuration. On failure returns false with the reason in `why`.
+// Loads the core and the configuration. On failure returns false with the reason in `why`. False with mm_ended() true: the program
+// ran and ended before its first picture, so there is nothing to run and nothing went wrong.
 bool mm_start(const char *core_path, const char *conf_path, const char *scratch_dir, char *why, size_t why_size);
 // Runs until the program ends or mm_stop(). Call on a thread of its own. After it returns, mm_start may be called again.
 void mm_run(void);

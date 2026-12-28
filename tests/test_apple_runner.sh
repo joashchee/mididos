@@ -28,6 +28,20 @@ pause' > "$T/hello.conf"
 chk "a DOS command runs and writes its file" "grep -q hello '$T/c/HELLO.TXT'"
 chk "the run reports its figures" "grep -q '^ran [0-9]* s, ' '$T/hello.log'"
 
+# a program that ends before the first picture has run: once, and it is not a failure; an emulator that is not there is one
+conf "$T/c" 'echo once>>ONCE.TXT' > "$T/once.conf"
+rc=0; "$T/cli" "$CORE" "$T/once.conf" "$T" 5 > "$T/once.log" 2>&1 || rc=$?
+chk "a program that ends at once runs once, and that is no failure" "[ $rc = 0 ] && [ \"\$(grep -c once '$T/c/ONCE.TXT')\" = 1 ] && grep -q 'ended at once' '$T/once.log'"
+rc=0; "$T/cli" "$T/nowhere.dylib" "$T/once.conf" "$T" 5 > "$T/none.log" 2>&1 || rc=$?
+chk "an emulator that is not there is a failure" "[ $rc = 1 ] && grep -q 'could not be loaded' '$T/none.log'"
+
+# a file keeps the date a DOS program sets on it, and COPY keeps it (core/file-date.patch)
+mkdir "$T/dates"; python3 "$REPO/tests/dates/filedate.py" build "$T/dates"
+conf "$T/dates" 'FILEDATE.COM
+copy SET.TXT COPIED.TXT' > "$T/dates.conf"
+rc=0; TZ=UTC "$T/cli" "$CORE" "$T/dates.conf" "$T" 15 > "$T/dates.log" 2>&1 || rc=$?
+chk "a file keeps the date a DOS program sets on it" "[ $rc = 0 ] && python3 '$REPO/tests/dates/filedate.py' check '$T/dates' > '$T/dates.txt'"
+
 # the recompiler, signed as the app is: it may only make code in the memory the entitlement allows
 printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>' > "$T/jit.plist"
 codesign --force -s - --options runtime --entitlements "$T/jit.plist" "$T/cli" 2>/dev/null
