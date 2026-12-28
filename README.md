@@ -21,6 +21,7 @@ Docker (or Colima), for 64-bit ARM Linux:
 
 ```sh
 scripts/build-linux.sh        # build/linux/mididos, dosbox_pure_libretro.so and LICENCES.txt
+make host SYNTH=1 ENGINE=1 OUT=build/linux-engine   # in the container: the host for the MIDIDOS engine instead (LICENSE-EXCEPTION)
 tests/test_linux.sh           # runs DOS programs with it, headless, pressing the pad's buttons
 tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
 tests/test_midi.sh            # the MIDI queues and plugging, on this computer

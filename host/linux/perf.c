@@ -162,7 +162,7 @@ void mm_run_report(FILE *f, const struct mm_run *r)
 	line(f, "mididos run report (what to change is at the end)");
 	line(f, "");
 	line(f, "THE RUN");
-	line(f, "  mididos %s, DOSBox Pure %s", r->version, r->core_pin);
+	line(f, "  mididos %s, %s", r->version, r->core_pin);
 	line(f, "  ran %.1f s; %lu emulated frames at %.2f a second (%.1f ms each); %lu shown", r->ran_s, r->frames, r->fps, period, r->frames_shown);
 	for (int i = 0; i < r->n_programs; i++) line(f, "  program at %.1f s: %s", r->program_at[i], r->programs[i]);
 	line(f, "  sound %u Hz, %d frames a buffer, %d ms queued (SDL driver %s)", r->audio_rate, r->buffer_frames, r->queue_ms,

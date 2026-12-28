@@ -44,7 +44,7 @@ inline bool remappable(const int b)
 
 struct Action {
 	enum Kind { None, Key, Click, Increase, Osk } kind = None;
-	KBD_KEYS key                                       = KBD_NONE;
+	PadKey key                                       = NoKey;
 	int click                                          = 0; // 0 left, 1 right, 2 middle
 };
 
@@ -76,7 +76,7 @@ inline std::string program_line(const std::string& line)
 	return trimmed(t.substr(t.find('=') + 1));
 }
 
-inline Action key(const KBD_KEYS k)
+inline Action key(const PadKey k)
 {
 	Action a;
 	a.kind = Action::Key;
@@ -101,39 +101,39 @@ inline bool same(const Action& a, const Action& b)
 	return a.kind == b.kind && (a.kind != Action::Key || a.key == b.key) && (a.kind != Action::Click || a.click == b.click);
 }
 
-inline const std::vector<std::pair<std::string, KBD_KEYS>>& key_table()
+inline const std::vector<std::pair<std::string, PadKey>>& key_table()
 {
-	static const std::vector<std::pair<std::string, KBD_KEYS>> table = {
-	        {"esc", KBD_esc},           {"enter", KBD_enter},   {"space", KBD_space},       {"tab", KBD_tab},         {"backspace", KBD_backspace},
-	        {"up", KBD_up},             {"down", KBD_down},     {"left", KBD_left},         {"right", KBD_right},     {"home", KBD_home},
-	        {"end", KBD_end},           {"pgup", KBD_pageup},   {"pgdn", KBD_pagedown},     {"insert", KBD_insert},   {"delete", KBD_delete},
-	        {"lshift", KBD_leftshift},  {"lctrl", KBD_leftctrl}, {"lalt", KBD_leftalt},     {"minus", KBD_minus},     {"equals", KBD_equals},
-	        {"comma", KBD_comma},       {"period", KBD_period}, {"slash", KBD_slash},       {"backslash", KBD_backslash}, {"semicolon", KBD_semicolon},
-	        {"quote", KBD_quote},       {"lbracket", KBD_leftbracket}, {"rbracket", KBD_rightbracket}, {"grave", KBD_grave},
-	        {"f1", KBD_f1},             {"f2", KBD_f2},         {"f3", KBD_f3},             {"f4", KBD_f4},           {"f5", KBD_f5},
-	        {"f6", KBD_f6},             {"f7", KBD_f7},         {"f8", KBD_f8},             {"f9", KBD_f9},           {"f10", KBD_f10},
-	        {"f11", KBD_f11},           {"f12", KBD_f12},       {"0", KBD_0},               {"1", KBD_1},             {"2", KBD_2},
-	        {"3", KBD_3},               {"4", KBD_4},           {"5", KBD_5},               {"6", KBD_6},             {"7", KBD_7},
-	        {"8", KBD_8},               {"9", KBD_9},           {"a", KBD_a},               {"b", KBD_b},             {"c", KBD_c},
-	        {"d", KBD_d},               {"e", KBD_e},           {"f", KBD_f},               {"g", KBD_g},             {"h", KBD_h},
-	        {"i", KBD_i},               {"j", KBD_j},           {"k", KBD_k},               {"l", KBD_l},             {"m", KBD_m},
-	        {"n", KBD_n},               {"o", KBD_o},           {"p", KBD_p},               {"q", KBD_q},             {"r", KBD_r},
-	        {"s", KBD_s},               {"t", KBD_t},           {"u", KBD_u},               {"v", KBD_v},             {"w", KBD_w},
-	        {"x", KBD_x},               {"y", KBD_y},           {"z", KBD_z}};
+	static const std::vector<std::pair<std::string, PadKey>> table = {
+	        {"esc", RETROK_ESCAPE},           {"enter", RETROK_RETURN},   {"space", RETROK_SPACE},       {"tab", RETROK_TAB},         {"backspace", RETROK_BACKSPACE},
+	        {"up", RETROK_UP},             {"down", RETROK_DOWN},     {"left", RETROK_LEFT},         {"right", RETROK_RIGHT},     {"home", RETROK_HOME},
+	        {"end", RETROK_END},           {"pgup", RETROK_PAGEUP},   {"pgdn", RETROK_PAGEDOWN},     {"insert", RETROK_INSERT},   {"delete", RETROK_DELETE},
+	        {"lshift", RETROK_LSHIFT},  {"lctrl", RETROK_LCTRL}, {"lalt", RETROK_LALT},     {"minus", RETROK_MINUS},     {"equals", RETROK_EQUALS},
+	        {"comma", RETROK_COMMA},       {"period", RETROK_PERIOD}, {"slash", RETROK_SLASH},       {"backslash", RETROK_BACKSLASH}, {"semicolon", RETROK_SEMICOLON},
+	        {"quote", RETROK_QUOTE},       {"lbracket", RETROK_LEFTBRACKET}, {"rbracket", RETROK_RIGHTBRACKET}, {"grave", RETROK_BACKQUOTE},
+	        {"f1", RETROK_F1},             {"f2", RETROK_F2},         {"f3", RETROK_F3},             {"f4", RETROK_F4},           {"f5", RETROK_F5},
+	        {"f6", RETROK_F6},             {"f7", RETROK_F7},         {"f8", RETROK_F8},             {"f9", RETROK_F9},           {"f10", RETROK_F10},
+	        {"f11", RETROK_F11},           {"f12", RETROK_F12},       {"0", RETROK_0},               {"1", RETROK_1},             {"2", RETROK_2},
+	        {"3", RETROK_3},               {"4", RETROK_4},           {"5", RETROK_5},               {"6", RETROK_6},             {"7", RETROK_7},
+	        {"8", RETROK_8},               {"9", RETROK_9},           {"a", RETROK_a},               {"b", RETROK_b},             {"c", RETROK_c},
+	        {"d", RETROK_d},               {"e", RETROK_e},           {"f", RETROK_f},               {"g", RETROK_g},             {"h", RETROK_h},
+	        {"i", RETROK_i},               {"j", RETROK_j},           {"k", RETROK_k},               {"l", RETROK_l},             {"m", RETROK_m},
+	        {"n", RETROK_n},               {"o", RETROK_o},           {"p", RETROK_p},               {"q", RETROK_q},             {"r", RETROK_r},
+	        {"s", RETROK_s},               {"t", RETROK_t},           {"u", RETROK_u},               {"v", RETROK_v},             {"w", RETROK_w},
+	        {"x", RETROK_x},               {"y", RETROK_y},           {"z", RETROK_z}};
 	return table;
 }
 
-inline KBD_KEYS key_named(const std::string& name)
+inline PadKey key_named(const std::string& name)
 {
 	for (const auto& e : key_table()) {
 		if (e.first == name) {
 			return e.second;
 		}
 	}
-	return KBD_NONE;
+	return NoKey;
 }
 
-inline std::string key_name(const KBD_KEYS k)
+inline std::string key_name(const PadKey k)
 {
 	for (const auto& e : key_table()) {
 		if (e.second == k) {
@@ -169,7 +169,7 @@ inline bool parse_action(const std::string& what, Action& out)
 		out = of_kind(Action::Increase);
 	} else if (what == "osk") {
 		out = of_kind(Action::Osk);
-	} else if (key_named(what) != KBD_NONE) {
+	} else if (key_named(what) != NoKey) {
 		out = key(key_named(what));
 	} else {
 		return false;
@@ -230,9 +230,9 @@ public:
 	// The built-in map; R3 opens the on-screen keyboard.
 	void defaults()
 	{
-		const Action d[Buttons] = {key(KBD_esc),    key(KBD_enter),  key(KBD_backspace), key(KBD_tab),       key(KBD_leftalt),    of_kind(Action::Increase),
-		                           key(KBD_leftshift), key(KBD_leftctrl), key(KBD_up),     key(KBD_down),      key(KBD_left),       key(KBD_right),
-		                           click(0),        click(1),        click(0),           of_kind(Action::Osk), key(KBD_f1)};
+		const Action d[Buttons] = {key(RETROK_ESCAPE),    key(RETROK_RETURN),  key(RETROK_BACKSPACE), key(RETROK_TAB),       key(RETROK_LALT),    of_kind(Action::Increase),
+		                           key(RETROK_LSHIFT), key(RETROK_LCTRL), key(RETROK_UP),     key(RETROK_DOWN),      key(RETROK_LEFT),       key(RETROK_RIGHT),
+		                           click(0),        click(1),        click(0),           of_kind(Action::Osk), key(RETROK_F1)};
 		for (int i = 0; i < Buttons; ++i) {
 			map[i]  = d[i];
 			base[i] = d[i];

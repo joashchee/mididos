@@ -26,13 +26,13 @@ enum class Act { Left, Right, Up, Down, Home, End, PageUp, PageDown, Type, Delet
 struct Cell {
 	enum Kind { Blank, Key, Ctrl, Alt, Shift, Mouse, Nothing } kind = Blank;
 	int mouse                                                      = 0; // 0 left, 1 right, 2 middle (a Mouse cell)
-	uint8_t label[4]                                = {0, 0, 0, 0}; // CP437 codes, what DOSBox's 8x8 font draws
-	KBD_KEYS key                                    = KBD_NONE;
+	uint8_t label[4]                                = {0, 0, 0, 0}; // CP437 codes, as the 8x8 font has them
+	PadKey key                                    = NoKey;
 	bool shift                                      = false;          // the key is sent with Shift
 };
 
 struct Press { // what to send: the key, tapped, with these modifiers down
-	KBD_KEYS key = KBD_NONE;
+	PadKey key = NoKey;
 	bool shift = false, ctrl = false, alt = false;
 };
 
@@ -40,24 +40,24 @@ namespace detail {
 
 struct Symbol {
 	char c;
-	KBD_KEYS key;
+	PadKey key;
 	bool shift;
 };
 
-inline bool char_key(const char c, KBD_KEYS& key, bool& shift)
+inline bool char_key(const char c, PadKey& key, bool& shift)
 {
-	static const KBD_KEYS letters[26] = {KBD_a, KBD_b, KBD_c, KBD_d, KBD_e, KBD_f, KBD_g, KBD_h, KBD_i, KBD_j, KBD_k, KBD_l, KBD_m,
-	                                     KBD_n, KBD_o, KBD_p, KBD_q, KBD_r, KBD_s, KBD_t, KBD_u, KBD_v, KBD_w, KBD_x, KBD_y, KBD_z};
-	static const KBD_KEYS digits[10]  = {KBD_0, KBD_1, KBD_2, KBD_3, KBD_4, KBD_5, KBD_6, KBD_7, KBD_8, KBD_9};
+	static const PadKey letters[26] = {RETROK_a, RETROK_b, RETROK_c, RETROK_d, RETROK_e, RETROK_f, RETROK_g, RETROK_h, RETROK_i, RETROK_j, RETROK_k, RETROK_l, RETROK_m,
+	                                     RETROK_n, RETROK_o, RETROK_p, RETROK_q, RETROK_r, RETROK_s, RETROK_t, RETROK_u, RETROK_v, RETROK_w, RETROK_x, RETROK_y, RETROK_z};
+	static const PadKey digits[10]  = {RETROK_0, RETROK_1, RETROK_2, RETROK_3, RETROK_4, RETROK_5, RETROK_6, RETROK_7, RETROK_8, RETROK_9};
 	static const Symbol symbols[]     = {
-	        {'!', KBD_1, true},          {'@', KBD_2, true},         {'#', KBD_3, true},       {'$', KBD_4, true},
-	        {'%', KBD_5, true},          {'^', KBD_6, true},         {'&', KBD_7, true},       {'*', KBD_8, true},
-	        {'(', KBD_9, true},          {')', KBD_0, true},         {'-', KBD_minus, false},  {'_', KBD_minus, true},
-	        {'=', KBD_equals, false},    {'+', KBD_equals, true},    {'[', KBD_leftbracket, false}, {'{', KBD_leftbracket, true},
-	        {']', KBD_rightbracket, false}, {'}', KBD_rightbracket, true}, {'\\', KBD_backslash, false}, {'|', KBD_backslash, true},
-	        {';', KBD_semicolon, false}, {':', KBD_semicolon, true}, {'\'', KBD_quote, false}, {'"', KBD_quote, true},
-	        {',', KBD_comma, false},     {'<', KBD_comma, true},     {'.', KBD_period, false}, {'>', KBD_period, true},
-	        {'/', KBD_slash, false},     {'?', KBD_slash, true},     {'`', KBD_grave, false},  {'~', KBD_grave, true}};
+	        {'!', RETROK_1, true},          {'@', RETROK_2, true},         {'#', RETROK_3, true},       {'$', RETROK_4, true},
+	        {'%', RETROK_5, true},          {'^', RETROK_6, true},         {'&', RETROK_7, true},       {'*', RETROK_8, true},
+	        {'(', RETROK_9, true},          {')', RETROK_0, true},         {'-', RETROK_MINUS, false},  {'_', RETROK_MINUS, true},
+	        {'=', RETROK_EQUALS, false},    {'+', RETROK_EQUALS, true},    {'[', RETROK_LEFTBRACKET, false}, {'{', RETROK_LEFTBRACKET, true},
+	        {']', RETROK_RIGHTBRACKET, false}, {'}', RETROK_RIGHTBRACKET, true}, {'\\', RETROK_BACKSLASH, false}, {'|', RETROK_BACKSLASH, true},
+	        {';', RETROK_SEMICOLON, false}, {':', RETROK_SEMICOLON, true}, {'\'', RETROK_QUOTE, false}, {'"', RETROK_QUOTE, true},
+	        {',', RETROK_COMMA, false},     {'<', RETROK_COMMA, true},     {'.', RETROK_PERIOD, false}, {'>', RETROK_PERIOD, true},
+	        {'/', RETROK_SLASH, false},     {'?', RETROK_SLASH, true},     {'`', RETROK_BACKQUOTE, false},  {'~', RETROK_BACKQUOTE, true}};
 	shift = false;
 	if (c >= 'a' && c <= 'z') {
 		key = letters[c - 'a'];
@@ -82,7 +82,7 @@ inline bool char_key(const char c, KBD_KEYS& key, bool& shift)
 	return false;
 }
 
-inline Cell named(const char* label, const KBD_KEYS key, const Cell::Kind kind = Cell::Key)
+inline Cell named(const char* label, const PadKey key, const Cell::Kind kind = Cell::Key)
 {
 	Cell cell;
 	cell.kind = kind;
@@ -106,30 +106,30 @@ inline Cell typed(const char c)
 // CP437 arrows: 0x18 up, 0x19 down, 0x1b left, 0x1a right
 inline Cell function_cell(const int col, const int row)
 {
-	static const KBD_KEYS f[12] = {KBD_f1, KBD_f2, KBD_f3, KBD_f4, KBD_f5, KBD_f6, KBD_f7, KBD_f8, KBD_f9, KBD_f10, KBD_f11, KBD_f12};
+	static const PadKey f[12] = {RETROK_F1, RETROK_F2, RETROK_F3, RETROK_F4, RETROK_F5, RETROK_F6, RETROK_F7, RETROK_F8, RETROK_F9, RETROK_F10, RETROK_F11, RETROK_F12};
 	static const char* const f_label[12] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"};
 	if (row == 0) {
 		return named(f_label[col], f[col]);
 	}
 	if (row == 1) {
 		switch (col) {
-		case 0: return named("F11", KBD_f11);
-		case 1: return named("F12", KBD_f12);
-		case 2: return named("Ins", KBD_insert);
-		case 3: return named("Del", KBD_delete);
-		case 4: return named("Hom", KBD_home);
-		case 5: return named("End", KBD_end);
-		case 6: return named("PgU", KBD_pageup);
-		case 7: return named("PgD", KBD_pagedown);
+		case 0: return named("F11", RETROK_F11);
+		case 1: return named("F12", RETROK_F12);
+		case 2: return named("Ins", RETROK_INSERT);
+		case 3: return named("Del", RETROK_DELETE);
+		case 4: return named("Hom", RETROK_HOME);
+		case 5: return named("End", RETROK_END);
+		case 6: return named("PgU", RETROK_PAGEUP);
+		case 7: return named("PgD", RETROK_PAGEDOWN);
 		default: return {};
 		}
 	}
 	if (row == 2) {
 		switch (col) {
-		case 0: return named("\x18", KBD_up);
-		case 1: return named("\x19", KBD_down);
-		case 2: return named("\x1b", KBD_left);
-		case 3: return named("\x1a", KBD_right);
+		case 0: return named("\x18", RETROK_UP);
+		case 1: return named("\x19", RETROK_DOWN);
+		case 2: return named("\x1b", RETROK_LEFT);
+		case 3: return named("\x1a", RETROK_RIGHT);
 		default: return {};
 		}
 	}
@@ -147,20 +147,20 @@ inline Cell cell_at(const int layer, const int row, const int col, const bool pi
 	};
 	if (row == 5) {
 		switch (col) {
-		case 0: return detail::named("Esc", KBD_esc);
-		case 1: return detail::named("Tab", KBD_tab);
-		case 2: return detail::named("Ctl", KBD_leftctrl, Cell::Ctrl);
-		case 3: return detail::named("Alt", KBD_leftalt, Cell::Alt);
-		case 4: return detail::named("Sft", KBD_leftshift, Cell::Shift);
+		case 0: return detail::named("Esc", RETROK_ESCAPE);
+		case 1: return detail::named("Tab", RETROK_TAB);
+		case 2: return detail::named("Ctl", RETROK_LCTRL, Cell::Ctrl);
+		case 3: return detail::named("Alt", RETROK_LALT, Cell::Alt);
+		case 4: return detail::named("Sft", RETROK_LSHIFT, Cell::Shift);
 		case 5:
-		case 6: return detail::named("Spc", KBD_space);
-		case 7: return detail::named("Bks", KBD_backspace);
-		default: return detail::named("Ent", KBD_enter);
+		case 6: return detail::named("Spc", RETROK_SPACE);
+		case 7: return detail::named("Bks", RETROK_BACKSPACE);
+		default: return detail::named("Ent", RETROK_RETURN);
 		}
 	}
 	if (layer == 3) {
 		if (pick && row == 3 && col < 4) {
-			Cell c = detail::named(col == 0 ? "Mb1" : col == 1 ? "Mb2" : col == 2 ? "Mb3" : "Non", KBD_NONE, col == 3 ? Cell::Nothing : Cell::Mouse);
+			Cell c = detail::named(col == 0 ? "Mb1" : col == 1 ? "Mb2" : col == 2 ? "Mb3" : "Non", NoKey, col == 3 ? Cell::Nothing : Cell::Mouse);
 			c.mouse = col < 3 ? col : 0;
 			return c;
 		}
@@ -209,8 +209,8 @@ public:
 		case Act::Layer: layer = (layer + 1) % Layers; return false;
 		case Act::Move: top = !top; return false;
 		case Act::Close: open = false; pick = has_chosen = false; shift = ctrl = alt = false; return false;
-		case Act::Delete: out = {KBD_backspace, false, false, false}; return !pick;
-		case Act::Enter: out = {KBD_enter, false, false, false}; return !pick;
+		case Act::Delete: out = {RETROK_BACKSPACE, false, false, false}; return !pick;
+		case Act::Enter: out = {RETROK_RETURN, false, false, false}; return !pick;
 		case Act::Type: break;
 		}
 		const Cell c = cell();

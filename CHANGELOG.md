@@ -2,6 +2,9 @@
 
 ## Next (not released)
 
+- **The Linux host can be made for the MIDIDOS engine** of the branch `ios` (`make host ENGINE=1`): it says so, and looks for `mididos_libretro.so` beside itself.
+  `scripts/licences-engine.sh` writes the notices of such a build, and `scripts/check-engine-build.sh` refuses one with anything of DOSBox Pure in it, or
+  with something that its notices do not name. A build for DOSBox Pure is as before.
 - **The on-screen keyboard, the menu and the notices are drawn with ANSIapps Mono Small**, our own 8x8 letters, in place of DOSBox's. The Linux host has
   nothing of DOSBox Pure in it now and is built without its source. Seen in pictures at 640x480, not on a unit.
 - **An exception to the licence of the Linux host's own files** (`LICENSE-EXCEPTION`): they may be combined with the MIDIDOS engine of the branch `ios`,

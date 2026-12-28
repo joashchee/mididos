@@ -1,4 +1,4 @@
-/* mididos: the Linux host (R36S) for the DOSBox Pure core, a small libretro frontend.
+/* mididos: the Linux host (R36S) for the DOSBox Pure core or the MIDIDOS engine, a small libretro frontend.
  * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
  *
  *   mididos [--midi ALSA_DEVICE|none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--core FILE] [--option KEY=VALUE]... FILE.conf
@@ -44,10 +44,11 @@
 #ifndef MIDIDOS_VERSION
 #define MIDIDOS_VERSION "dev"
 #endif
-#ifndef MIDIDOS_CORE_PIN
-#define MIDIDOS_CORE_PIN "unknown"
+#ifndef MIDIDOS_CORE_NAME
+#define MIDIDOS_CORE_NAME "a core"
 #endif
 #define DEFAULT_CORE "/usr/lib/mididos/dosbox_pure_libretro.so"
+#define ENGINE_CORE "mididos_libretro.so"            /* made for the MIDIDOS engine (make ENGINE=1): beside the program */
 #define DEFAULT_BANK_DIR "/usr/share/mididos"          /* make install puts the built-in synthesizer's bank here */
 #define AUDIO_TARGET_MS 40   /* sound queued ahead: the host steers its frame rate to keep about this much (--sound-queue) */
 #define AUDIO_BUFFER 1024    /* frames the sound device takes at a time (--sound-buffer) */
@@ -558,8 +559,10 @@ static bool on_environment(unsigned cmd, void *data)
 			size_t n = strlen(v->key);
 			if (!strncmp(options[i], v->key, n) && options[i][n] == '=') v->value = options[i] + n + 1;
 		}
+#ifndef MIDIDOS_ENGINE_BUILD
 		/* end when the program does, instead of going back to the core's start menu */
 		if (!v->value && !strcmp(v->key, "dosbox_pure_menu_time")) v->value = "0";
+#endif
 		return v->value != NULL;
 	}
 	case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
@@ -613,10 +616,21 @@ int main(int argc, char **argv)
 {
 	const char *core_path = getenv("MIDIDOS_CORE");
 	const char *content = NULL, *soundfont = NULL;
+#ifdef MIDIDOS_ENGINE_BUILD
+	static char beside[1200];
+	if (!core_path || !*core_path) {
+		ssize_t n = readlink("/proc/self/exe", beside, sizeof beside - 64);
+		beside[n > 0 ? n : 0] = 0;
+		char *last = strrchr(beside, '/');
+		strcpy(last ? last + 1 : beside, ENGINE_CORE);
+		core_path = beside;
+	}
+#else
 	if (!core_path || !*core_path) core_path = DEFAULT_CORE;
+#endif
 	for (int i = 1; i < argc; i++) {
 		int n;
-		if (!strcmp(argv[i], "--version")) { printf("mididos %s (DOSBox Pure %s)\n", MIDIDOS_VERSION, MIDIDOS_CORE_PIN); return 0; }
+		if (!strcmp(argv[i], "--version")) { printf("mididos %s (%s)\n", MIDIDOS_VERSION, MIDIDOS_CORE_NAME); return 0; }
 		else if (!strcmp(argv[i], "--core") && i + 1 < argc) core_path = argv[++i];
 		else if (!strcmp(argv[i], "--midi") && i + 1 < argc) midi_device = argv[++i];
 		else if (!strcmp(argv[i], "--synth") && i + 1 < argc && !strcmp(argv[i + 1], "none")) { synth_wanted = false; i++; }
@@ -636,7 +650,7 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	if (access(content, R_OK)) { say("cannot read %s", content); return 2; }
-	say("%s (DOSBox Pure %s)", MIDIDOS_VERSION, MIDIDOS_CORE_PIN);
+	say("%s (%s)", MIDIDOS_VERSION, MIDIDOS_CORE_NAME);
 	run_t0 = now_s();
 	if (!stats_dir) stats_dir = getenv("MIDIDOS_STATS_DIR");
 	if (stats_dir && !*stats_dir) stats_dir = NULL;
@@ -808,7 +822,7 @@ int main(int argc, char **argv)
 		struct mm_midi_stats ms;
 		mm_midi_stats_get(&ms);
 		run.version = MIDIDOS_VERSION;
-		run.core_pin = MIDIDOS_CORE_PIN;
+		run.core_pin = MIDIDOS_CORE_NAME;
 		run.fps = core_fps;
 		run.frames = frames_run;
 		run.frames_slow = frames_slow;

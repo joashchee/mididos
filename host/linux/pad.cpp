@@ -69,7 +69,7 @@ struct Pad {
 	float axis[4]           = {};
 	float rest_x = 0.0f, rest_y = 0.0f, steps_x = 0.0f, steps_y = 0.0f;
 	uint32_t last = 0, began = 0, both_since = 0;
-	std::vector<std::pair<uint32_t, KBD_KEYS>> taps = {}; // keys to let go of, and when
+	std::vector<std::pair<uint32_t, PadKey>> taps = {}; // keys to let go of, and when
 	std::vector<Scripted> script                     = {};
 	size_t played                                    = 0;
 	r3osk::Osk osk                                   = {};
@@ -294,21 +294,21 @@ bool increased()
 	return false;
 }
 
-KBD_KEYS with_increase(const KBD_KEYS k)
+PadKey with_increase(const PadKey k)
 {
 	if (!increased()) {
 		return k;
 	}
 	switch (k) {
-	case KBD_up: return KBD_pageup;
-	case KBD_down: return KBD_pagedown;
-	case KBD_left: return KBD_home;
-	case KBD_right: return KBD_end;
+	case RETROK_UP: return RETROK_PAGEUP;
+	case RETROK_DOWN: return RETROK_PAGEDOWN;
+	case RETROK_LEFT: return RETROK_HOME;
+	case RETROK_RIGHT: return RETROK_END;
 	default: return k;
 	}
 }
 
-void tap(const KBD_KEYS k)
+void tap(const PadKey k)
 {
 	mm_key(k, true);
 	pad.taps.emplace_back(SDL_GetTicks() + TapMs, k);
@@ -316,7 +316,7 @@ void tap(const KBD_KEYS k)
 
 // ---- the on-screen keyboard (r3_osk.h). It takes the D-pad, the right stick, A, B, X, Y, Select, Start and R3 while it shows; L1, R1, L2 and R2 keep
 // their jobs, so L2 held types a capital.
-bool key_is_held(const KBD_KEYS k)
+bool key_is_held(const PadKey k)
 {
 	for (int i = 0; i < Buttons; ++i) {
 		if (pad.sent[i].kind == Action::Key && pad.sent[i].key == k) {
@@ -328,15 +328,15 @@ bool key_is_held(const KBD_KEYS k)
 
 void send(const r3osk::Press& p)
 {
-	std::vector<KBD_KEYS> mods;
-	if (p.ctrl && !key_is_held(KBD_leftctrl)) {
-		mods.push_back(KBD_leftctrl);
+	std::vector<PadKey> mods;
+	if (p.ctrl && !key_is_held(RETROK_LCTRL)) {
+		mods.push_back(RETROK_LCTRL);
 	}
-	if (p.alt && !key_is_held(KBD_leftalt)) {
-		mods.push_back(KBD_leftalt);
+	if (p.alt && !key_is_held(RETROK_LALT)) {
+		mods.push_back(RETROK_LALT);
 	}
-	if (p.shift && !key_is_held(KBD_leftshift)) {
-		mods.push_back(KBD_leftshift);
+	if (p.shift && !key_is_held(RETROK_LSHIFT)) {
+		mods.push_back(RETROK_LSHIFT);
 	}
 	for (const auto m : mods) {
 		mm_key(m, true);
@@ -385,18 +385,18 @@ void osk_act(const r3osk::Act what)
 	}
 }
 
-void osk_direction(const KBD_KEYS k)
+void osk_direction(const PadKey k)
 {
 	using r3osk::Act;
 	switch (k) {
-	case KBD_up: osk_act(Act::Up); break;
-	case KBD_down: osk_act(Act::Down); break;
-	case KBD_left: osk_act(Act::Left); break;
-	case KBD_right: osk_act(Act::Right); break;
-	case KBD_pageup: osk_act(Act::PageUp); break;
-	case KBD_pagedown: osk_act(Act::PageDown); break;
-	case KBD_home: osk_act(Act::Home); break;
-	case KBD_end: osk_act(Act::End); break;
+	case RETROK_UP: osk_act(Act::Up); break;
+	case RETROK_DOWN: osk_act(Act::Down); break;
+	case RETROK_LEFT: osk_act(Act::Left); break;
+	case RETROK_RIGHT: osk_act(Act::Right); break;
+	case RETROK_PAGEUP: osk_act(Act::PageUp); break;
+	case RETROK_PAGEDOWN: osk_act(Act::PageDown); break;
+	case RETROK_HOME: osk_act(Act::Home); break;
+	case RETROK_END: osk_act(Act::End); break;
 	default: break;
 	}
 }
@@ -405,10 +405,10 @@ void osk_button(const int number)
 {
 	using r3osk::Act;
 	switch (number) {
-	case Up: osk_direction(with_increase(KBD_up)); break;
-	case Down: osk_direction(with_increase(KBD_down)); break;
-	case Left: osk_direction(with_increase(KBD_left)); break;
-	case Right: osk_direction(with_increase(KBD_right)); break;
+	case Up: osk_direction(with_increase(RETROK_UP)); break;
+	case Down: osk_direction(with_increase(RETROK_DOWN)); break;
+	case Left: osk_direction(with_increase(RETROK_LEFT)); break;
+	case Right: osk_direction(with_increase(RETROK_RIGHT)); break;
 	case A: osk_act(Act::Type); break;
 	case B: osk_act(Act::Close); pad.picking_for = -1; break; // B ends a pick without a choice
 	case X: osk_act(Act::Delete); break;
@@ -437,20 +437,20 @@ void menu_choose()
 {
 	switch (pad.menu_row) {
 	case 0: pad.ui = Ui::Keymap; pad.keymap_row = 0; pad.armed = false; pad.save_failed = false; break;
-	case 1: pad.ui = Ui::None; tap(KBD_f10); break; // the program's own menu, which L1 + R1 used to send
+	case 1: pad.ui = Ui::None; tap(RETROK_F10); break; // the program's own menu, which L1 + R1 used to send
 	case 2: pad.ui = Ui::None; pad.osk.toggle(); break;
 	default: pad.ui = Ui::None; break;
 	}
 	redraw();
 }
 
-void list_move(int& row, const int count, const KBD_KEYS k)
+void list_move(int& row, const int count, const PadKey k)
 {
 	switch (k) {
-	case KBD_up: row = (row + count - 1) % count; break;
-	case KBD_down: row = (row + 1) % count; break;
-	case KBD_pageup: row = 0; break;
-	case KBD_pagedown: row = count - 1; break;
+	case RETROK_UP: row = (row + count - 1) % count; break;
+	case RETROK_DOWN: row = (row + 1) % count; break;
+	case RETROK_PAGEUP: row = 0; break;
+	case RETROK_PAGEDOWN: row = count - 1; break;
 	default: return;
 	}
 	pad.armed = false;
@@ -466,7 +466,7 @@ void keymap_pick()
 	redraw();
 }
 
-void ui_direction(const KBD_KEYS k)
+void ui_direction(const PadKey k)
 {
 	if (pad.osk.open) {
 		osk_direction(k);
@@ -485,8 +485,8 @@ void ui_button(const int number)
 	}
 	if (pad.ui == Ui::Menu) {
 		switch (number) {
-		case Up: ui_direction(with_increase(KBD_up)); break;
-		case Down: ui_direction(with_increase(KBD_down)); break;
+		case Up: ui_direction(with_increase(RETROK_UP)); break;
+		case Down: ui_direction(with_increase(RETROK_DOWN)); break;
 		case A: menu_choose(); break;
 		case B: pad.ui = Ui::None; redraw(); break;
 		default: if (pad.keys.map[number].kind == Action::Osk) { pad.ui = Ui::None; redraw(); } break;
@@ -498,8 +498,8 @@ void ui_button(const int number)
 		pad.armed = false;
 	}
 	switch (number) {
-	case Up: ui_direction(with_increase(KBD_up)); break;
-	case Down: ui_direction(with_increase(KBD_down)); break;
+	case Up: ui_direction(with_increase(RETROK_UP)); break;
+	case Down: ui_direction(with_increase(RETROK_DOWN)); break;
 	case A: keymap_pick(); break;
 	case X: // this row goes back to what it was without the person's change
 		pad.keys.reset(Remappable[pad.keymap_row]);
@@ -564,7 +564,7 @@ void button(const int number, const bool down)
 			}
 			pad.sent[number] = {};
 			if (!ui_active()) {
-				tap(KBD_rightbracket);
+				tap(RETROK_RIGHTBRACKET);
 			}
 			return;
 		}
@@ -617,7 +617,7 @@ void sticks(const float seconds)
 		mm_mouse_move(static_cast<int>(dx), static_cast<int>(dy));
 	}
 	// the right stick steps the selection, as the D-pad does
-	const auto step = [&](float& kept, const float value, const KBD_KEYS back, const KBD_KEYS forth) {
+	const auto step = [&](float& kept, const float value, const PadKey back, const PadKey forth) {
 		const float amount = pushed(value);
 		if (amount == 0.0f) {
 			kept = 0.0f;
@@ -628,7 +628,7 @@ void sticks(const float seconds)
 		}
 		kept += amount * StepsASec * seconds;
 		if (std::fabs(kept) >= 1.0f) {
-			const KBD_KEYS stepped = with_increase(kept > 0 ? forth : back);
+			const PadKey stepped = with_increase(kept > 0 ? forth : back);
 			if (ui_active()) {
 				ui_direction(stepped);
 			} else {
@@ -640,8 +640,8 @@ void sticks(const float seconds)
 			}
 		}
 	};
-	step(pad.steps_x, pad.axis[2], KBD_left, KBD_right);
-	step(pad.steps_y, pad.axis[3], KBD_up, KBD_down);
+	step(pad.steps_x, pad.axis[2], RETROK_LEFT, RETROK_RIGHT);
+	step(pad.steps_y, pad.axis[3], RETROK_UP, RETROK_DOWN);
 }
 
 // ---- drawing: a small painter over SDL's renderer, with DOSBox's 8x8 font, scaled to the screen (1.5 screen pixels to a font pixel at 640 wide)

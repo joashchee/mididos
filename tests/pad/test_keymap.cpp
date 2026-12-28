@@ -14,11 +14,11 @@ int main()
 {
 	Keymap k;
 	// the built-in map is r3i6nos's (DOS-APPS.md): A Enter, B Esc, X Backspace, Y Tab, L1 Alt, R1 increase, L2 Shift, R2 Ctrl, Select and Start the mouse buttons
-	CHECK(k.map[A].kind == Action::Key && k.map[A].key == KBD_enter, "default: A is Enter");
-	CHECK(k.map[B].key == KBD_esc && k.map[X].key == KBD_backspace && k.map[Y].key == KBD_tab, "default: B Esc, X Backspace, Y Tab");
-	CHECK(k.map[L1].key == KBD_leftalt && k.map[L2].key == KBD_leftshift && k.map[R2].key == KBD_leftctrl && k.map[R1].kind == Action::Increase, "default: L1 Alt, L2 Shift, R2 Ctrl, R1 increase");
+	CHECK(k.map[A].kind == Action::Key && k.map[A].key == RETROK_RETURN, "default: A is Enter");
+	CHECK(k.map[B].key == RETROK_ESCAPE && k.map[X].key == RETROK_BACKSPACE && k.map[Y].key == RETROK_TAB, "default: B Esc, X Backspace, Y Tab");
+	CHECK(k.map[L1].key == RETROK_LALT && k.map[L2].key == RETROK_LSHIFT && k.map[R2].key == RETROK_LCTRL && k.map[R1].kind == Action::Increase, "default: L1 Alt, L2 Shift, R2 Ctrl, R1 increase");
 	CHECK(k.map[Select].kind == Action::Click && k.map[Select].click == 0 && k.map[Start].click == 1, "default: Select left click, Start right click");
-	CHECK(k.map[R3].kind == Action::Osk && k.map[Fn].key == KBD_f1, "default: R3 the on-screen keyboard, Fn F1");
+	CHECK(k.map[R3].kind == Action::Osk && k.map[Fn].key == RETROK_F1, "default: R3 the on-screen keyboard, Fn F1");
 	{
 		std::istringstream lines(k.text("X"));
 		std::string l; int entries = 0;
@@ -28,16 +28,16 @@ int main()
 	// a program folder's file changes the base, not the person's
 	std::istringstream folder("# the program's author\nx = space\nL2 = none\nbogus = a\n");
 	const auto bad = k.read(folder, false);
-	CHECK(k.map[X].key == KBD_space && k.base[X].key == KBD_space && !k.user[X], "folder file: X is Space, as the base");
+	CHECK(k.map[X].key == RETROK_SPACE && k.base[X].key == RETROK_SPACE && !k.user[X], "folder file: X is Space, as the base");
 	CHECK(k.map[L2].kind == Action::None, "folder file: none unbinds");
 	CHECK(bad.size() == 1 && bad[0] == "bogus=a", "folder file: an unknown line is reported");
 	// the person's file marks what differs
 	std::istringstream mine("a = lctrl\nSelect = mouse-middle\nx = space   # same as the base\nstart = backslash\n");
 	k.read(mine, true);
-	CHECK(k.map[A].key == KBD_leftctrl && k.user[A], "user file: A is Ctrl");
+	CHECK(k.map[A].key == RETROK_LCTRL && k.user[A], "user file: A is Ctrl");
 	CHECK(k.map[Select].kind == Action::Click && k.map[Select].click == 2 && k.user[Select], "user file: Select is the middle button");
 	CHECK(!k.user[X], "user file: a line equal to the base is not a change");
-	CHECK(k.map[Start].key == KBD_backslash, "user file: backslash is a key");
+	CHECK(k.map[Start].key == RETROK_BACKSLASH, "user file: backslash is a key");
 	// saving writes only the changes, and reading it back gives the same map
 	const std::string saved = k.text("DOOM");
 	CHECK(saved.find("a = lctrl") != std::string::npos && saved.find("select = mouse-middle") != std::string::npos && saved.find("\nx = ") == std::string::npos, "save: only what was changed");
@@ -52,18 +52,18 @@ int main()
 	CHECK(equal, "save then read gives the same map");
 	// reset
 	k.reset(A);
-	CHECK(k.map[A].key == KBD_enter && !k.user[A] && k.user[Select], "reset one: A is back, Select stays");
+	CHECK(k.map[A].key == RETROK_RETURN && !k.user[A] && k.user[Select], "reset one: A is back, Select stays");
 	k.reset_all();
-	CHECK(!k.any_user() && k.map[Select].click == 0 && k.map[X].key == KBD_space, "reset all: back to the base (the folder's file still counts)");
+	CHECK(!k.any_user() && k.map[Select].click == 0 && k.map[X].key == RETROK_SPACE, "reset all: back to the base (the folder's file still counts)");
 	// set equal to the base is not a change
-	k.set(B, key(KBD_esc));
+	k.set(B, key(RETROK_ESCAPE));
 	CHECK(!k.user[B], "setting a button to what it already was is not a change");
 	// names and labels
 	Action a;
-	CHECK(parse_action("lbracket", a) && a.key == KBD_leftbracket && action_text(a) == "lbracket", "names: lbracket round trips");
+	CHECK(parse_action("lbracket", a) && a.key == RETROK_LEFTBRACKET && action_text(a) == "lbracket", "names: lbracket round trips");
 	CHECK(parse_action("osk", a) && a.kind == Action::Osk, "names: osk");
 	CHECK(!parse_action("hyper", a), "names: an unknown word is refused");
-	CHECK(action_label(key(KBD_pagedown)) == "Page down" && action_label(key(KBD_f5)) == "F5" && action_label(key(KBD_q)) == "Q" && action_label(click(1)) == "Mouse right" && action_label(Action{}) == "Nothing", "labels");
+	CHECK(action_label(key(RETROK_PAGEDOWN)) == "Page down" && action_label(key(RETROK_F5)) == "F5" && action_label(key(RETROK_q)) == "Q" && action_label(click(1)) == "Mouse right" && action_label(Action{}) == "Nothing", "labels");
 	bool all_named = true;
 	for (const auto& e : key_table()) all_named = all_named && key_named(e.first) == e.second && key_name(e.second) == e.first;
 	CHECK(all_named, "every key name round trips");
@@ -85,7 +85,7 @@ int main()
 	CHECK(find_file(dir, PA).empty(), "find: nothing there yet");
 	const std::string pa = new_file(dir, PA);
 	CHECK(pa == dir + "/" + file_name(PA), "new file: the readable name");
-	{ Keymap m; m.set(r3map::A, key(KBD_leftctrl)); std::ofstream(pa) << m.text(PA); }
+	{ Keymap m; m.set(r3map::A, key(RETROK_LCTRL)); std::ofstream(pa) << m.text(PA); }
 	CHECK(find_file(dir, PA) == pa, "find: the file that names the program");
 	CHECK(find_file(dir, Bp).empty(), "find: another START.EXE does not get it");
 	CHECK(find_file(dir, "/dos/games/doom/start.exe") == pa, "find: the case of the path does not matter");
@@ -101,11 +101,11 @@ int main()
 	write("my notes.txt", "program = " + Cp + "\nx = lalt\n");
 	CHECK(find_file(dir, Cp) == dir + "/my notes.txt", "find: by the program line, not the file name");
 	CHECK(file_program(dir + "/my notes.txt") == Cp, "a path with spaces and a # reads back whole");
-	{ Keymap m; std::ifstream in(dir + "/my notes.txt"); m.read(in, true); CHECK(m.program == Cp && m.map[X].key == KBD_leftalt && m.user[X], "reading a file keeps its program and its keys"); }
+	{ Keymap m; std::ifstream in(dir + "/my notes.txt"); m.read(in, true); CHECK(m.program == Cp && m.map[X].key == RETROK_LALT && m.user[X], "reading a file keeps its program and its keys"); }
 	{ Keymap m; std::istringstream in("program = /DOS/X.EXE\n"); m.read(in, false); CHECK(m.program.empty(), "a program folder's file does not set the program"); }
 	write("notes.doc", "program = " + Bp + "\n");
 	CHECK(find_file(dir, Bp).empty(), "only .TXT files count");
-	{ Keymap m; m.set(B, key(KBD_f2)); std::istringstream in(m.text(Cp)); Keymap n; n.read(in, true); CHECK(n.program == Cp && n.map[B].key == KBD_f2, "text then read: the program and the change come back"); }
+	{ Keymap m; m.set(B, key(RETROK_F2)); std::istringstream in(m.text(Cp)); Keymap n; n.read(in, true); CHECK(n.program == Cp && n.map[B].key == RETROK_F2, "text then read: the program and the change come back"); }
 	std::string rm = "rm -rf '" + dir + "'"; if (std::system(rm.c_str()) != 0) {}
 	std::printf("%s\n", fails ? "FAILED" : "all passed");
 	return fails ? 1 : 0;

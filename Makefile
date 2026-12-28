@@ -20,8 +20,16 @@ CARGO      ?= cargo
 RUST_TARGET ?=
 RUSTFLAGS_CPU ?= -C target-cpu=cortex-a35
 
+# the core the host is made for: DOSBox Pure, or with ENGINE=1 the MIDIDOS engine (branch ios, host/libretro), which it looks for beside itself
+ENGINE     ?= 0
+ifeq ($(ENGINE),1)
+CORE_NAME  := -DMIDIDOS_ENGINE_BUILD -DMIDIDOS_CORE_NAME='"the MIDIDOS engine"'
+else
+CORE_NAME  := -DMIDIDOS_CORE_NAME='"DOSBox Pure $(DBP_VERSION) at $(shell echo $(DBP_COMMIT) | cut -c1-10)"'
+endif
+
 HOST_CFLAGS := -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter $(CPUFLAGS) -Ivendor/libretro \
-	-DMIDIDOS_VERSION='"$(VERSION)"' -DMIDIDOS_CORE_PIN='"$(DBP_VERSION) at $(shell echo $(DBP_COMMIT) | cut -c1-10)"' $(shell $(PKG_CONFIG) --cflags sdl2)
+	-DMIDIDOS_VERSION='"$(VERSION)"' $(CORE_NAME) $(shell $(PKG_CONFIG) --cflags sdl2)
 HOST_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2) -ldl -pthread
 SYNTH_LIB  := $(OUT)/synth/$(if $(RUST_TARGET),$(RUST_TARGET)/)release/libmididos_synth.a
 BANK       := $(OUT)/FluidR3_GM.sf2
