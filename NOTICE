@@ -26,6 +26,7 @@ Downloaded at build time, never kept in this repository:
     Also modified (2026-12-27, core/mpu-end-mark.patch): the mark that ends a track in the MPU-401's intelligent mode is no longer sent to MIDI OUT.
     Also modified (2026-12-27, core/mpu-record.patch, with our own core/mpu_record.h): recording in the MPU-401's intelligent mode, MIDI THRU, and the
     rest of what MIDI in gives a program there. It takes the place of most of core/mpu-sysex-in.patch.
+    Also modified (2026-12-28, core/file-date.patch): a file in a mounted folder keeps the date a DOS program sets on it (INT 21h AX=5701h).
     Also modified (2026-12-12, core/cells.cpp and core/cells.patch): the cell screen: a DOS program hands over characters and
     colours through INT 2Fh and they are drawn into the picture of VESA mode 101h.
     Also modified (2026-12-11, core/mac-jit.patch): on a Mac with Apple silicon the recompiler's code goes in MAP_JIT memory, as

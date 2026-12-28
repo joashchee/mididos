@@ -157,6 +157,13 @@ rc=0; run 60 /t/long.conf || rc=$?
 python3 "$REPO/tests/lfn/lfntest.py" check "$T/long" > "$T/lfn.log" 2>&1 || rc=1
 chk "long file names: every call answered right, and the host folder is left as it should be" "[ $rc = 0 ] && grep -q ', 0 wrong' '$T/lfn.log'"
 
+# a file's date set by a DOS program stays on the file in the mounted folder, and COPY keeps it (core/file-date.patch; the container's clock is in UTC)
+mkdir -p "$T/dates"; python3 "$REPO/tests/dates/filedate.py" build "$T/dates"
+conf dates 'FILEDATE.COM\ncopy SET.TXT COPIED.TXT' > "$T/dates.conf"
+rc=0; run 60 /t/dates.conf || rc=$?
+python3 "$REPO/tests/dates/filedate.py" check "$T/dates" > "$T/dates.log" 2>&1 || rc=1
+chk "a file keeps the date a DOS program sets on it" "[ $rc = 0 ]"
+
 # the cell screen (INT 2Fh): 80 by 30 on a computer, 64 by 24 on an R36S; the pixels are compared with the font's own glyphs
 printf 'GameConsole R36S\n' > "$T/model"
 for size in "80 30 /nowhere" "64 24 /t/model"; do

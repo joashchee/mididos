@@ -1,0 +1,54 @@
+--- a/src/dos/drive_local.cpp	2026-12-28 10:33:14.937479854 +0800
++++ b/src/dos/drive_local.cpp	2026-12-28 10:33:14.937574188 +0800
+@@ -22,6 +22,9 @@
+ #include <string.h>
+ #include <time.h>
+ #include <errno.h>
++#ifdef _WIN32
++#include <sys/utime.h> // mididos: _futime
++#endif
+ 
+ #ifdef VITA
+ #include <psp2/io/stat.h>
+@@ -532,9 +535,33 @@
+ 	return true;
+ }
+ 
++// mididos: the date a program set (INT 21h AX=5701h) goes on the file itself; a date that is none is left out
++static void mididos_set_file_date(FILE* f, Bit16u time, Bit16u date) {
++	struct tm t;
++	memset(&t, 0, sizeof(t));
++	t.tm_sec = (time & 0x1f) * 2; t.tm_min = (time >> 5) & 0x3f; t.tm_hour = time >> 11;
++	t.tm_mday = date & 0x1f; t.tm_mon = ((date >> 5) & 0xf) - 1; t.tm_year = (date >> 9) + 80;
++	t.tm_isdst = -1;
++	if (t.tm_mday < 1 || t.tm_mon < 0 || t.tm_mon > 11 || t.tm_hour > 23 || t.tm_min > 59 || t.tm_sec > 59) return;
++	const time_t when = mktime(&t);
++	if (when == (time_t)-1) return;
++	fflush(f); // what is still to be written would give the file today's date again
++#ifdef _WIN32
++	struct _utimbuf times = { when, when };
++	_futime(_fileno(f), &times);
++#else
++	struct timespec times[2];
++	memset(times, 0, sizeof(times));
++	times[0].tv_sec = times[1].tv_sec = when;
++	futimens(fileno(f), times);
++#endif
++}
++
+ bool localFile::Close() {
+ 	// only close if one reference left
+ 	if (refCtr==1) {
++		if(fhandle && newtime && !read_only_medium) mididos_set_file_date(fhandle, time, date);
++		newtime = false;
+ 		if(fhandle) fclose(fhandle);
+ 		fhandle = 0;
+ 		open = false;
+@@ -566,6 +593,7 @@
+ 
+ bool localFile::UpdateDateTimeFromHost(void) {
+ 	if(!open) return false;
++	if(newtime) return true; // mididos: the date the program set, not yet on the file
+ 	struct stat temp_stat;
+ 	fstat(fileno(fhandle),&temp_stat);
+ 	struct tm * ltime;

@@ -1,5 +1,10 @@
 # Changelog
 
+## Next (not released)
+
+- **A file keeps the date a DOS program sets on it** (INT 21h AX=5701h) in a mounted folder, and COPY keeps the date of what it copies. Before, both were
+  given the time they were written. Tested on a computer, not on a unit.
+
 ## 0.6.1 (2026-12-27, not released)
 
 - **Building only; the programs do as in 0.6.0.** The core is made again whenever one of our changes to it is changed: some were not looked at, and a
