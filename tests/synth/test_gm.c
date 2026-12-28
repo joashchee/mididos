@@ -1,4 +1,5 @@
-/* What a General MIDI sequencer expects of a synthesizer, checked on Neumetik MIDI's own instruments (no sound bank) through its C calls.
+/* What a General MIDI sequencer expects of a synthesizer, checked on Neumetik MIDI's own instruments, or on a sound bank, through its C calls:
+ *   test_gm [BANK.sf2]
  * Each check sends MIDI bytes and measures the rendered sound: its loudness, its pitch, its left and right. A FAIL is a finding about the
  * synthesizer, not necessarily a fault in this test. Says nothing about how it sounds.
  * SPDX-License-Identifier: GPL-2.0-or-later */
@@ -14,10 +15,14 @@ void nmidi_free(NmidiSynth *);
 void nmidi_bytes(NmidiSynth *, const uint8_t *, size_t);
 void nmidi_silence(NmidiSynth *);
 void nmidi_render(NmidiSynth *, float *l, float *r, size_t frames);
+typedef struct NmidiBank NmidiBank;
+NmidiBank *nmidi_bank_load(const char *path);
+void nmidi_set_bank(NmidiSynth *, NmidiBank *);   /* takes the bank, so each new synthesizer reads it again */
 
 #define RATE 48000
 #define MAXF (RATE * 4)
 static NmidiSynth *s;
+static const char *bank_path;
 static int failed;
 static float L[MAXF], R[MAXF];
 
@@ -28,7 +33,17 @@ static void send(const char *hex)   /* "90 3c 64" */
 	for (const char *p = hex; *p;) { while (*p == ' ') p++; if (!*p) break; b[n++] = (uint8_t)strtol(p, (char **)&p, 16); }
 	nmidi_bytes(s, b, n);
 }
-static void fresh(void) { if (s) nmidi_free(s); s = nmidi_new(RATE); send("f0 7e 7f 09 01 f7"); }   /* GM System On */
+static void fresh(void)
+{
+	if (s) nmidi_free(s);
+	s = nmidi_new(RATE);
+	if (bank_path) {
+		NmidiBank *b = nmidi_bank_load(bank_path);
+		if (!b) { printf("FAIL the bank %s is read\n", bank_path); exit(1); }
+		nmidi_set_bank(s, b);
+	}
+	send("f0 7e 7f 09 01 f7");   /* GM System On */
+}
 /* renders `ms` and returns the peak; the sound is left in L and R */
 static size_t got;
 static float peak(float *a, size_t from, size_t to) { float m = 0; for (size_t i = from; i < to; i++) if (fabsf(a[i]) > m) m = fabsf(a[i]); return m; }
@@ -55,8 +70,40 @@ static double pitch(size_t from)
 }
 static int near(double a, double b, double pct) { return b > 0 && fabs(a - b) / b * 100 < pct; }
 
-int main(void)
+/* how far what was rendered last is from `a`, against how loud it is: 0 is the same sound */
+static double unlike(const float *a) { double d = 0, t = 0; for (size_t i = 0; i < got; i++) { d += fabs(a[i] - L[i]); t += fabs(a[i]) + fabs(L[i]); } return t > 0 ? d / t : 0; }
+#define GS_RESET "f0 41 10 42 12 40 00 7f 00 41 f7 "
+/* drum kits by program change on channel 10, and variations by bank select, after a GS reset */
+static void kits_and_banks(void)
 {
+	static const struct { int program; const char *name; } KIT[] = { { 8, "Room" }, { 16, "Power" }, { 24, "Electronic" }, { 25, "TR-808" }, { 32, "Jazz" }, { 40, "Brush" }, { 48, "Orchestra" } };
+	static float A[MAXF]; char what[160], m[200];
+	static const char hits[] = "99 24 64 26 64 2d 64 2a 64";   /* kick, snare, tom, closed hi-hat */
+	fresh(); send(GS_RESET "c9 00"); send(hits); render(300); memcpy(A, L, got * sizeof(float));
+	fresh(); send(GS_RESET "c9 00"); send(hits); render(300);
+	check("the same notes twice are the same sound (the comparisons below rest on it)", unlike(A) < 0.001);
+	for (size_t i = 0; i < sizeof KIT / sizeof *KIT; i++) {
+		fresh(); snprintf(m, sizeof m, GS_RESET "c9 %x", KIT[i].program); send(m); send(hits);
+		const float p = render(300); const double u = unlike(A);
+		snprintf(what, sizeof what, "drum kit %d (%s) sounds, and not as the standard kit (peak %.3f, unlike %.2f)", KIT[i].program + 1, KIT[i].name, p, u);
+		check(what, p > 0.01f && u > 0.05);
+	}
+	fresh(); send(GS_RESET "c0 18 90 3c 64"); render(400); memcpy(A, L, got * sizeof(float));
+	fresh(); send(GS_RESET "b0 00 08 20 00 c0 18 90 3c 64"); float p = render(400);
+	snprintf(what, sizeof what, "bank select 8, program 25 is the ukulele, not the nylon guitar (peak %.3f, unlike %.2f)", p, unlike(A)); check(what, p > 0.01f && unlike(A) > 0.05);
+	fresh(); send(GS_RESET "b0 00 08 20 00 90 3c 64"); render(400); memcpy(A, L, got * sizeof(float));
+	fresh(); send(GS_RESET "90 3c 64"); render(400);
+	check("bank select alone changes nothing before a program change", unlike(A) < 0.001);
+	fresh(); send(GS_RESET "c0 38 90 3c 64"); render(400); memcpy(A, L, got * sizeof(float));
+	fresh(); send(GS_RESET "b0 00 07 20 00 c0 38 90 3c 64"); p = render(400);
+	check("a variation nobody has plays the plain instrument", p > 0.01f && unlike(A) < 0.001);
+	fresh(); send(GS_RESET "c9 05"); send(hits);
+	check("a drum kit GS does not have still sounds", render(300) > 0.01f);
+}
+
+int main(int argc, char **argv)
+{
+	if (argc > 1) bank_path = argv[1];
 	char what[160];
 	/* sound on every channel; channel 10 (index 9) is the drums */
 	fresh();
@@ -105,11 +152,14 @@ int main(void)
 	fresh(); send("b0 0b 00 90 3c 64"); check("expression (CC 11) 0 is silent", render(300) < 0.002f);
 	fresh(); send("90 3c 64"); const float full = render(300); fresh(); send("b0 07 40 90 3c 64"); const float half = render(300);
 	snprintf(what, sizeof what, "volume 64 is quieter than 127 (%.3f against %.3f)", half, full); check(what, half < full * 0.8f && half > full * 0.1f);
-	fresh(); send("b0 0a 00 90 3c 64"); render(300);
+	/* on a trumpet, one sample in the middle: a bank's stereo instrument (Fluid's piano) has a sample at each side, and the far one only comes to the middle */
+	fresh(); send("c0 38 b0 0a 00 90 3c 64"); render(300);
 	snprintf(what, sizeof what, "pan hard left: the right side is far quieter (%.3f left, %.3f right)", rms(L, 0, got), rms(R, 0, got));
 	check(what, rms(R, 0, got) < rms(L, 0, got) * 0.2f);
-	fresh(); send("b0 0a 7f 90 3c 64"); render(300);
+	fresh(); send("c0 38 b0 0a 7f 90 3c 64"); render(300);
 	check("pan hard right: the left side is far quieter", rms(L, 0, got) < rms(R, 0, got) * 0.2f);
+	fresh(); send("b0 0a 00 90 3c 64"); render(300);
+	printf("note a piano panned hard left: %.3f left, %.3f right\n", rms(L, 0, got), rms(R, 0, got));
 	fresh(); send("90 3c 64"); render(300); send("b0 7b 00"); render(3000);
 	check("all notes off (CC 123) lets every note die away", render(200) < 0.01f);
 	fresh(); send("c0 50 90 3c 64 90 40 64 90 43 64"); const float chord3 = render(300); send("b0 78 00"); render(150);
@@ -140,8 +190,8 @@ int main(void)
 	check("a SysEx sent in pieces is taken whole", render(300) > 0.01f);
 	fresh(); send("f0 43 10 4c 00 00 7e 00 f7 b0 07 40"); send("90 3c 64"); check("an unknown SysEx is passed over, and the next message works", render(300) > 0.01f);
 	/* polyphony and level */
-	/* mididos scales the synthesizer by GAIN_OWN (0.866 for these instruments, host/linux/synth.c); the limiter after it (host/linux/limiter.h) is not in this test */
-	const float gain = 0.866f;
+	/* mididos scales the synthesizer by GAIN_OWN (0.866) for its own instruments and by GAIN_BANK (0.874) for a bank (host/linux/synth.c); the limiter after it (host/linux/limiter.h) is not in this test */
+	const float gain = bank_path ? 0.874f : 0.866f;
 	fresh(); { char m[512] = "90 "; for (int k = 0; k < 10; k++) { char t[16]; snprintf(t, sizeof t, "%x 64 ", 48 + 3 * k); strcat(m, t); } send(m); }
 	const float chord = render(400) * gain;
 	snprintf(what, sizeof what, "a ten-note chord at velocity 100 stays under full scale as mididos scales it (%.3f)", chord); check(what, chord > 0.05f && chord <= 1.0f);
@@ -149,6 +199,7 @@ int main(void)
 	printf("note 40 notes at velocity 127 at once peak %.3f of full scale as mididos scales it, before the limiter\n", render(400) * gain);
 	fresh(); for (int c = 0; c < 16; c++) { char m[32]; snprintf(m, sizeof m, "%x 3c 7f", (c == 9 ? 0x99 : 0x90 | c)); send(m); }
 	printf("note every channel at velocity 127 at once peaks at %.3f as mididos scales it, before the limiter\n", render(400) * gain);
+	kits_and_banks();
 	nmidi_free(s);
 	puts(failed ? "some FAILED" : "all passed");
 	return failed;

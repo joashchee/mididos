@@ -13,7 +13,7 @@ CARGO_TARGET_DIR="$T" cargo build --release --offline --locked --quiet --manifes
 # The limiter after the synthesizer (host/linux/limiter.h), alone.
 "$CC" -std=gnu11 -O2 -Wall -Wextra -Werror -I"$REPO/host/linux" -o "$T/test_limiter" "$HERE/synth/test_limiter.c" -lm
 "$T/test_limiter" || rc=1
-# What a General MIDI sequencer expects of a synthesizer (tests/synth/test_gm.c), on the built-in instruments: a FAIL is a finding.
+# What a General MIDI sequencer expects of a synthesizer (tests/synth/test_gm.c), on the built-in instruments, and below on Fluid (R3) GM: a FAIL is a finding.
 "$CC" -std=gnu11 -O1 -Wall -Wextra -Werror -o "$T/test_gm" "$HERE/synth/test_gm.c" "$T/release/libmididos_synth.a" -lm -lpthread -ldl
 "$T/test_gm" > "$T/gm.txt" || { grep '^FAIL' "$T/gm.txt"; rc=1; }
 grep -c '^ok' "$T/gm.txt" | sed 's/^/GM conformance: ok /'
@@ -21,7 +21,11 @@ again() { "$T/test_synth" "$@" > "$T/out" || rc=1; grep -v '^ok   \(built\|start
 "$T/test_synth" || rc=1
 again /nowhere/FluidR3_GM.sf2 -1
 BANK="$REPO/build/soundfont/FluidR3_GM.sf2"
-if [ -f "$BANK" ]; then again "$BANK" 1; else echo "skip the sound bank: run scripts/fetch-soundfont.sh first"; fi
+if [ -f "$BANK" ]; then
+  again "$BANK" 1
+  "$T/test_gm" "$BANK" > "$T/gm-bank.txt" || { grep '^FAIL' "$T/gm-bank.txt"; rc=1; }
+  grep -c '^ok' "$T/gm-bank.txt" | sed 's/^/GM conformance with the sound bank: ok /'
+else echo "skip the sound bank: run scripts/fetch-soundfont.sh first"; fi
 
 # The level and load test: STRIVING.MID (the test corpus; it plays hot) must peak just under full scale at the levels in
 # host/linux/synth.c, through Fluid (R3) GM and through Neumetik's own instruments. Skipped without the file (it is not
