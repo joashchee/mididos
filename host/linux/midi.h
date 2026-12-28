@@ -1,5 +1,5 @@
 /* MIDI in and out through a USB MIDI device, which may be plugged in or pulled out while a program runs.
- * SPDX-License-Identifier: GPL-2.0-or-later
+ * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
  *
  * Out: the DOS program's bytes go into a queue; a thread of its own sends them, and only that thread waits for the device.
  * In: a second thread watches for the device, reads what it sends into a queue, and opens it again after it was pulled. */

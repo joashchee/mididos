@@ -1,4 +1,4 @@
-// The key names the on-screen keyboard and the keymaps use, as libretro key numbers (SPDX-License-Identifier: GPL-2.0-or-later)
+// The key names the on-screen keyboard and the keymaps use, as libretro key numbers (SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception)
 #pragma once
 
 #include "libretro.h"

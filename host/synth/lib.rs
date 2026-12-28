@@ -1,5 +1,5 @@
 // The built-in synthesizer's C calls (host/linux/synth.h). One thread at a time uses a synthesizer: host/linux/synth.c's.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
 use neumetik_midi::{SoundBank, Synth, MAX_RATE, MIN_RATE};
 use std::ffi::{c_char, CStr};
 use std::sync::Arc;

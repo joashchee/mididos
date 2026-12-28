@@ -1,5 +1,5 @@
 /* The built-in synthesizer's thread and ring (synth.h).
- * SPDX-License-Identifier: GPL-2.0-or-later */
+ * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception */
 #define _GNU_SOURCE
 #include "synth.h"
 

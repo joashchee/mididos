@@ -1,4 +1,4 @@
-// The on-screen keyboard, so that the pad alone can type (SPDX-License-Identifier: GPL-2.0-or-later).
+// The on-screen keyboard, so that the pad alone can type (SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception).
 // The logic only: where the cursor is, which layer shows, which keys a press sends. It knows nothing of SDL, so tests/test_pad.sh
 // compiles it on its own. pad.cpp drives it from the pad and draws it over the picture.
 //

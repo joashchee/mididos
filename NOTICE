@@ -1,4 +1,5 @@
-mididos is GPL-2.0-or-later (LICENSE). The name "mididos" and its artwork are reserved.
+mididos is GPL-2.0-or-later (LICENSE); the Linux host's own files (host/linux, host/synth) also have the exception in LICENSE-EXCEPTION,
+by which they may be combined with the MIDIDOS engine of the branch "ios". The name "mididos" and its artwork are reserved.
 
 One line per piece used: name, version or commit, licence, source, SHA-256 of what is used.
 

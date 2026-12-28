@@ -1,0 +1,17 @@
+The mididos host exception, version 1 (28 December 2026)
+
+mididos is licensed under the GNU General Public License, version 2 or (at your option) any later version (LICENSE). This is an
+additional permission, given by the copyright holder of the files it covers, Scoreless Music. It covers the files in host/linux and
+host/synth that say "GPL-2.0-or-later WITH LicenseRef-mididos-host-exception", and nothing else.
+
+As a special exception to the GNU General Public License, you have permission to link or combine these files, or a version of them
+that you have changed, with the MIDIDOS engine (the program on the branch "ios" of this repository, in any version, and any library
+built from it), statically, dynamically or by loading it while the program runs, and to copy and distribute the result, although the
+engine is not under the GNU General Public License. The engine stays under its own licence, and this gives no right to it. For
+everything else in the result you must follow the GNU General Public License in all respects.
+
+If you change these files you may extend this exception to your version, but you need not: then take this statement away from it.
+
+The exception does not cover, and cannot: DOSBox Pure, DOSBox and whatever is taken from them (the files in core/ that change them,
+and the 8x8 font that the Makefile takes from DOSBox Pure's source for host/linux/pad.cpp), as those belong to others. A build that
+has any of that in it must not be combined with the engine and given to others.

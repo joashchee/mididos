@@ -4,7 +4,7 @@
  *
  * Each frame says the gain it needs; the lowest need within the lookahead is held, let go slowly, and averaged over the lookahead, so
  * the gain is down in full when the loud frame comes out. The average is kept in whole numbers, so it returns to exactly 1.
- * SPDX-License-Identifier: GPL-2.0-or-later */
+ * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception */
 #ifndef MIDIDOS_LIMITER_H
 #define MIDIDOS_LIMITER_H
 

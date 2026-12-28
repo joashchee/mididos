@@ -1,6 +1,6 @@
 /*
  *  mididos: the R36S pad as a DOS keyboard and mouse, with an on-screen keyboard and per-program keymaps.
- *  SPDX-License-Identifier: GPL-2.0-or-later
+ *  SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
  *
  *  The pad is read raw, by the button and axis numbers of the unit. Select and Start held for two seconds leave.
  *    - R3 opens an on-screen keyboard over the picture (osk.h);

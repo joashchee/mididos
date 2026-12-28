@@ -1,5 +1,5 @@
 /* mididos: the Linux host (R36S) for the DOSBox Pure core, a small libretro frontend.
- * SPDX-License-Identifier: GPL-2.0-or-later
+ * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
  *
  *   mididos [--midi ALSA_DEVICE|none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--core FILE] [--option KEY=VALUE]... FILE.conf
  *   mididos --version

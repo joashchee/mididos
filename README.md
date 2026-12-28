@@ -202,5 +202,6 @@ What the R36S has, and whether it is used. **Only the comparison with DOSBox Sta
 Whoever passes a build on passes its `LICENCES.txt` and its source with it: `scripts/build-source.sh` makes the source archive,
 the core included with our changes.
 
-GPL-2.0-or-later (`LICENSE`, `NOTICE`). DOSBox Pure is by Bernhard Schelling, on DOSBox by the DOSBox team. No DOS programs,
+GPL-2.0-or-later (`LICENSE`, `NOTICE`); the Linux host's own files may also be combined with the engine of the branch `ios`, which is not under
+the GPL (`LICENSE-EXCEPTION`). DOSBox Pure is by Bernhard Schelling, on DOSBox by the DOSBox team. No DOS programs,
 games, BIOS files or sound banks are in this repository. The Mac app comes with one DOS program, DOSmusic, a work of its own (`NOTICE`). The name "mididos" and its artwork are reserved.

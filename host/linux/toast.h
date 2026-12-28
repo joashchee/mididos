@@ -1,5 +1,5 @@
 // The system's notices (headphones, USB, the data card, power) shown over the picture: the logic, with no SDL, so a test can run it.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
 //
 // The system keeps its notices in a file, one a line: "<a number that rises>\t<info|error>\t<text>" (the last few only). What was in the
 // file when the host started is history and is not shown. An info notice shows for InfoMs; an error stays until a key or a button is

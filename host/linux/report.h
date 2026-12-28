@@ -1,5 +1,5 @@
 /* The machine under DOS, told to DOS: a program started by mididos can read what it runs on and use only what is there.
- * SPDX-License-Identifier: GPL-2.0-or-later
+ * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
  *
  * The host sets `ANSIHOST=1` and `AH_*` environment variables at the top of the configuration's [autoexec]. README.md lists them. */
 #ifndef MIDIDOS_REPORT_H

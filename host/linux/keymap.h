@@ -1,4 +1,4 @@
-// The pad's keymaps: the buttons, what each sends, the files that change it (SPDX-License-Identifier: GPL-2.0-or-later).
+// The pad's keymaps: the buttons, what each sends, the files that change it (SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception).
 // No SDL, so tests/test_pad.sh compiles it on its own.
 //
 // A keymap belongs to ONE program, named by where its file is: the host path of the executable (card root taken off), kept in the

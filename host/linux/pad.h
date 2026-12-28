@@ -1,5 +1,5 @@
 // The pad, the on-screen keyboard and the keymaps (pad.cpp), and what they ask of the host (mididos.c).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
 #pragma once
 
 #include <SDL.h>

@@ -1,6 +1,6 @@
 /* What a run says about the sound, for tuning: histograms, the machine's clock and heat, each thread's CPU, and the report that
  * reads them. Nothing here needs SDL or the core, so the test builds it alone (tests/test_perf.sh).
- * SPDX-License-Identifier: GPL-2.0-or-later */
+ * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception */
 #ifndef MIDIDOS_PERF_H
 #define MIDIDOS_PERF_H
 

@@ -1,7 +1,7 @@
 /* The built-in General MIDI synthesizer (Neumetik MIDI, host/synth): what a DOS program sends to MIDI plays here while no MIDI
  * device takes it. Its own thread renders a little ahead into a ring, and the sound path adds the ring to what the core makes,
  * so the emulation thread only adds samples. Built with MIDIDOS_SYNTH (make SYNTH=1); without it every call does nothing.
- * SPDX-License-Identifier: GPL-2.0-or-later */
+ * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception */
 #ifndef MIDIDOS_SYNTH_H
 #define MIDIDOS_SYNTH_H
 

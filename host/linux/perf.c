@@ -1,4 +1,4 @@
-/* See perf.h. SPDX-License-Identifier: GPL-2.0-or-later */
+/* See perf.h. SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <sched.h>

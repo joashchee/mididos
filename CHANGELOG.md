@@ -2,6 +2,8 @@
 
 ## Next (not released)
 
+- **An exception to the licence of the Linux host's own files** (`LICENSE-EXCEPTION`): they may be combined with the MIDIDOS engine of the branch `ios`,
+  which is not under the GPL. Nothing changes for DOSBox Pure and what is taken from it.
 - **A file keeps the date a DOS program sets on it** (INT 21h AX=5701h) in a mounted folder, and COPY keeps the date of what it copies. Before, both were
   given the time they were written. Tested on a computer, not on a unit.
 - **The Mac app's self-test and the test runner no longer call it a failure** when a program ends before its first picture; the Linux host never did. The

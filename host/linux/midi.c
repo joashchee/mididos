@@ -1,5 +1,5 @@
 /* MIDI in and out (midi.h).
- * SPDX-License-Identifier: GPL-2.0-or-later */
+ * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>

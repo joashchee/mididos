@@ -3,7 +3,7 @@
 //   cargo run --release --example level -- SONG.MID [BANK.sf2|none] [TARGET_PEAK]
 // The player is run at a low volume, where its own peak rounding (above 0.9 of full scale) never acts, and the figures scaled
 // back; the volume is linear, which the test checks by running at two volumes.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
 use neumetik_midi::{Player, SoundBank};
 use std::{sync::Arc, time::Instant};
 
