@@ -1,5 +1,11 @@
 # Changelog
 
+## Not released yet
+
+- **A smooth bar on the cell screen no longer jumps:** six of the letters it is drawn with, the left eighth blocks U+2589 to U+258B and U+258D to U+258F, had
+  their widths the wrong way round, in both sizes. Taken from ANSIapps Mono, where it was mended; nothing else in the letters has changed. The cell screen's
+  test looks at them now. Tested in a container, not on a unit.
+
 ## 0.7.0 (2026-12-29, not released)
 
 - **The Linux host can be made for the MIDIDOS engine** of the branch `ios` (`make host ENGINE=1`): it says so, and looks for `mididos_libretro.so` beside itself.

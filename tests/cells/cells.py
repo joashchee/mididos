@@ -106,6 +106,11 @@ def check(folder, cols, rows):
     expect("a private glyph", cell(cols + 1), drawn(PAD, 14, 2))
     expect("the last cell", cell(cols * rows - 1), drawn(ord("Z"), 10, 3))
     expect("MISSING is not in the font", MISSING in font, False)
+    # a smooth bar's cells, U+258F (an eighth) to U+2588 (whole): each fills from the left, and further than the one before
+    bar = [set(font[c]) for c in range(0x258F, 0x2587, -1)]
+    wide = [bin(max(r)).count("1") for r in bar]
+    expect("the eighth blocks", [r == {0xFFFF << 16 - n & 0xFFFF} for r, n in zip(bar, wide)], [True] * 8)
+    expect("their widths rise", (wide == sorted(set(wide)), wide[-1]), (True, cw))
     box = cell(2)
     expect("a missing glyph's box", sorted({p for row in box for p in row}), [4, 15])
     expect("an empty cell, and a cell left alone", (cell(1) == [[0] * cw] * ch, cell(3)[0][0]), (True, 99))

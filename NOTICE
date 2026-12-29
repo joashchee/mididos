@@ -41,9 +41,9 @@ Downloaded at build time, never kept in this repository:
     74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0 (soundfont/PIN). The built-in synthesizer's default bank
     (2026-12-14), unchanged; in builds made with SYNTH=1.
 ANSIapps Mono 8x16 and 10x20 (core/font, MIT, Copyright (c) 2026 Joash Chee, https://github.com/joashchee/ansiapps-mono-font,
-  commit 7b01364), in every build as the cell screen's glyphs. SHA-256:
-    f0eae4c7f3eddec4cf37ad1a8bc0a8b1dca9164705ef69be6e53b0bf8c478ac7  AnsiappsMono-Regular.bdf
-    0dfc7432f7df7820981c753e379f48c5107557ec30c7041c0bd71bb4952df592  AnsiappsMono10x20-Regular.bdf
+  commit 6817c53), in every build as the cell screen's glyphs. SHA-256:
+    6dc40d654319742b75a57f846242189662383861815a3a60fec782025e7a65a5  AnsiappsMono-Regular.bdf
+    3e98540288bf98be513f1eab168eef9471441d23022e2feec06a3ef1ca0eda8f  AnsiappsMono10x20-Regular.bdf
 ANSIapps Mono Small, code page 437 at 8x8 (host/linux/font, MIT, Copyright (c) 2026 Joash Chee, https://github.com/joashchee/ansiapps-mono-font,
   commit cfcebd5), the letters the Linux host draws over the picture. SHA-256 c8242af8994444325c3ed2b3f306397f4e1c06de2553f3ddb36ac98f776f2d46
 libretro.h (vendor/libretro, MIT, Copyright (c) 2010-2020 The RetroArch team), the calls between the host and its core; unchanged, from the DOSBox Pure
