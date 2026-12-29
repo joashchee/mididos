@@ -1,6 +1,6 @@
 # Changelog
 
-## Next (not released)
+## 0.7.0 (2026-12-29, not released)
 
 - **The Linux host can be made for the MIDIDOS engine** of the branch `ios` (`make host ENGINE=1`): it says so, and looks for `mididos_libretro.so` beside itself.
   `scripts/licences-engine.sh` writes the notices of such a build, and `scripts/check-engine-build.sh` refuses one with anything of DOSBox Pure in it, or
