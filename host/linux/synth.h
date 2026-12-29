@@ -16,6 +16,9 @@ int mm_synth_built(void);
  * reading went, from that thread. 0 when not built in or it could not start. */
 int mm_synth_start(unsigned rate, const char *bank, void (*say)(const char *));
 
+/* Before mm_synth_start: the threads beside its own that render voices (0, the usual: none). The sound is the same. */
+void mm_synth_cores(unsigned workers);
+
 /* MIDI bytes, from any thread; a message may come over many calls. Bytes taken before mm_synth_start are kept for it. */
 void mm_synth_take(const uint8_t *data, size_t n);
 

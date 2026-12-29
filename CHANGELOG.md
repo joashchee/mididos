@@ -2,6 +2,10 @@
 
 ## Not released yet
 
+- **The Linux host for the MIDIDOS engine uses the processor's cores** (`make host ENGINE=1`): on three or more, the emulating thread has one to itself, and the
+  threads of the sound and the picture share the others; they go before other programs, none at real-time priority. The synthesizer's voices are rendered on
+  two cores; the sound is the same, bit for bit. `--cores off` or `MIDIDOS_CORES=off` leaves it to the system. The run's figures are those of the thread that
+  really emulates. A build for DOSBox Pure is as before. Tested in a container, not on a unit.
 - **A smooth bar on the cell screen no longer jumps:** six of the letters it is drawn with, the left eighth blocks U+2589 to U+258B and U+258D to U+258F, had
   their widths the wrong way round, in both sizes. Taken from ANSIapps Mono, where it was mended; nothing else in the letters has changed. The cell screen's
   test looks at them now. Tested in a container, not on a unit.

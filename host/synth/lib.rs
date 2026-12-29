@@ -1,6 +1,6 @@
 // The built-in synthesizer's C calls (host/linux/synth.h). One thread at a time uses a synthesizer: host/linux/synth.c's.
 // SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
-use neumetik_midi::{SoundBank, Synth, MAX_RATE, MIN_RATE};
+use neumetik_midi::{Cores, SoundBank, Synth, MAX_RATE, MIN_RATE};
 use std::ffi::{c_char, CStr};
 use std::sync::Arc;
 
@@ -112,6 +112,17 @@ pub unsafe extern "C" fn nmidi_bytes(s: *mut NmidiSynth, data: *const u8, n: usi
     }
 }
 
+/// The voices are rendered on `workers` threads besides the caller's; the sound is the same. The threads take the caller's
+/// priority and cores. 0: the caller alone.
+/// # Safety
+/// `s` from `nmidi_new`.
+#[no_mangle]
+pub unsafe extern "C" fn nmidi_cores(s: *mut NmidiSynth, workers: usize) {
+    if let Some(s) = s.as_mut() {
+        s.synth.set_cores((workers > 0).then(|| Arc::new(Cores::new(workers))));
+    }
+}
+
 /// Every note stops at once (the reverb's tail fades, so there is no click), and the message being built is dropped.
 /// # Safety
 /// `s` from `nmidi_new`.
@@ -215,6 +226,26 @@ mod tests {
         loudest(s, 96000); // the reverb's tail fades
         assert!(loudest(s, 4800) < 0.001, "silence stops it");
         unsafe { nmidi_free(s) };
+    }
+
+    #[test]
+    fn on_two_cores_it_sounds_the_same() {
+        let (one, two) = (nmidi_new(48000), nmidi_new(48000));
+        unsafe { nmidi_cores(two, 1) };
+        for s in [one, two] {
+            for key in 40..72u8 {
+                send(s, &[0x90, key, 100]);
+            }
+        }
+        for _ in 0..40 {
+            let mut b = [[0.0f32; 256]; 4];
+            let [l1, r1, l2, r2] = &mut b;
+            unsafe { nmidi_render(one, l1.as_mut_ptr(), r1.as_mut_ptr(), 256) };
+            unsafe { nmidi_render(two, l2.as_mut_ptr(), r2.as_mut_ptr(), 256) };
+            assert!(l1 == l2 && r1 == r2);
+        }
+        unsafe { nmidi_free(one) };
+        unsafe { nmidi_free(two) };
     }
 
     #[test]

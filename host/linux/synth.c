@@ -6,6 +6,7 @@
 #ifndef MIDIDOS_SYNTH
 
 int mm_synth_built(void) { return 0; }
+void mm_synth_cores(unsigned workers) { (void)workers; }
 int mm_synth_start(unsigned rate, const char *bank, void (*say)(const char *)) { (void)rate; (void)bank; (void)say; return 0; }
 void mm_synth_take(const uint8_t *data, size_t n) { (void)data; (void)n; }
 void mm_synth_quiet(void) {}
@@ -34,6 +35,7 @@ struct nmidi *nmidi_new(uint32_t rate);
 void nmidi_free(struct nmidi *s);
 void nmidi_bytes(struct nmidi *s, const uint8_t *data, size_t n);
 void nmidi_silence(struct nmidi *s);
+void nmidi_cores(struct nmidi *s, size_t workers);
 void nmidi_render(struct nmidi *s, float *left, float *right, size_t frames);
 struct nmidi_bank;
 struct nmidi_bank *nmidi_bank_load(const char *path);
@@ -62,6 +64,7 @@ static size_t bytes_held;
 static struct mm_synth_stats st;
 static struct mm_limiter limiter;      /* the sound path's */
 static pthread_t loader;
+static unsigned workers;
 static char bank_path[1024];
 static void (*tell)(const char *);
 static struct nmidi_bank *bank_ready; /* read, for the synthesizer's thread to take */
@@ -158,11 +161,13 @@ static void *render_ahead(void *unused)
 }
 
 int mm_synth_built(void) { return 1; }
+void mm_synth_cores(unsigned n) { workers = n; }
 
 int mm_synth_start(unsigned rate, const char *bank, void (*say)(const char *))
 {
 	if (running || !rate) return 0;
 	synth = nmidi_new(rate);
+	if (workers) nmidi_cores(synth, workers);
 	/* two of the core's sound batches (it makes one a frame, about 1/60 s) rendered ahead, in whole blocks */
 	ahead = (rate / 30 + BLOCK - 1) / BLOCK * BLOCK;
 	if (ahead < 2 * BLOCK) ahead = 2 * BLOCK;

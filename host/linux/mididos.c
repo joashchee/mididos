@@ -1,7 +1,7 @@
 /* mididos: the Linux host (R36S) for the DOSBox Pure core or the MIDIDOS engine, a small libretro frontend.
  * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
  *
- *   mididos [--midi ALSA_DEVICE|none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--core FILE] [--option KEY=VALUE]... FILE.conf
+ *   mididos [--midi ALSA_DEVICE|none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--cores off] [--core FILE] [--option KEY=VALUE]... FILE.conf
  *   mididos --version
  *
  * FILE.conf is a DOSBox configuration, [autoexec] included: DOSBox Pure then behaves like plain DOSBox (no start menu, no save
@@ -21,6 +21,7 @@
 #define _GNU_SOURCE
 #include <SDL.h>
 #include <dlfcn.h>
+#include <errno.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -32,7 +33,10 @@
 #include <time.h>
 #include <unistd.h>
 #ifdef __linux__
+#include <dirent.h>
+#include <sched.h>
 #include <sys/prctl.h>
+#include <sys/resource.h>
 #endif
 #include "libretro.h"
 #include "midi.h"
@@ -258,6 +262,7 @@ static void splash(bool force)
 	SDL_RenderPresent(renderer);
 }
 
+static clockid_t emu_clock = CLOCK_THREAD_CPUTIME_ID;      /* of the thread that emulates: this one, or the MIDIDOS engine's own */
 static double sec_t0, sec_slept, sec_over_max, sec_q_sum, sec_q_min = 1e9, sec_q_max, sec_frame_sum, sec_worst;
 static double sec_emu_cpu0, sec_proc_cpu0;
 static unsigned long sec_q_n, sec_frames, sec_slow, sec_unders0, sec_drop0, sec_rep0, sec_in0, sec_out0;
@@ -281,7 +286,7 @@ static void second_row(void)
 	}
 	if (sys.temp_c > run.temp_max) run.temp_max = sys.temp_c;
 	if (timeline) {
-		const double emu = cpu_s(CLOCK_THREAD_CPUTIME_ID), proc = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
+		const double emu = cpu_s(emu_clock), proc = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
 		struct mm_midi_stats m;
 		mm_midi_stats_get(&m);
 		const unsigned long rep = rep_counter ? *rep_counter : 0;
@@ -612,6 +617,55 @@ static void name_thread(const char *n)
 #endif
 }
 
+#if defined(MIDIDOS_ENGINE_BUILD) && defined(__linux__)
+/* The MIDIDOS engine emulates on a thread of its own ("mididos-cpu"), draws on another ("mididos-pic"), and this one makes the
+ * sound and shows the picture. On a processor with three cores or more the first gets a core to itself, which every other
+ * thread of this program keeps off, and goes before other programs; so do the threads with the sound's deadlines. None of them
+ * at real-time priority: they can be busy without end. (The sound device's own thread cannot, and is given it by the launcher.)
+ * Core 2 when it is there: Linux serves interrupts on core 0, and Pockette the USB sound's on core 3. */
+static bool cores_wanted = true;
+static int engine_tid;
+
+static void place_threads(void)
+{
+	cpu_set_t all, one, rest;
+	DIR *d = opendir("/proc/self/task");
+	int core = -1, n = 0, moved = 0;
+	for (struct dirent *e; d && (e = readdir(d));) {
+		char path[320], name[32] = "";
+		snprintf(path, sizeof path, "/proc/self/task/%s/comm", e->d_name);
+		FILE *f = e->d_name[0] == '.' ? NULL : fopen(path, "r");
+		if (!f) continue;
+		if (fgets(name, sizeof name, f) && !strncmp(name, "mididos-cpu", 11)) engine_tid = atoi(e->d_name);
+		fclose(f);
+	}
+	if (engine_tid) emu_clock = (~(clockid_t)engine_tid << 3) | 6;      /* the kernel's number for another thread's processor time */
+	if (engine_tid && cores_wanted && !sched_getaffinity(0, sizeof all, &all) && (n = CPU_COUNT(&all)) >= 3) {
+		for (int c = 0; c < CPU_SETSIZE; c++) if (CPU_ISSET(c, &all) && (core < 0 || c <= 2)) core = c;
+		CPU_ZERO(&one);
+		CPU_SET(core, &one);
+		rest = all;
+		CPU_CLR(core, &rest);
+		/* a session's programs share a core as one with other sessions' (autogroup), so its own weight goes up first; refused: as it was */
+		FILE *g = fopen("/proc/self/autogroup", "w");
+		if (g) { fputs("-10", g); fclose(g); }
+		rewinddir(d);
+		for (struct dirent *e; (e = readdir(d));) {
+			const int tid = atoi(e->d_name);
+			if (tid > 0 && !sched_setaffinity(tid, sizeof rest, tid == engine_tid ? &one : &rest)) moved++;
+		}
+		/* those started from here on, the sound's, take this thread's cores and priority */
+		setpriority(PRIO_PROCESS, (id_t)engine_tid, -10);
+		setpriority(PRIO_PROCESS, 0, -11);
+		mm_synth_cores(1);
+		errno = 0;
+		const int nice_now = getpriority(PRIO_PROCESS, 0);
+		say("cores: the emulating thread alone on core %d of %d, %d threads placed, the sound's at nice %d", core, n, moved, nice_now);
+	} else say("cores: left to the system");
+	if (d) closedir(d);
+}
+#endif
+
 int main(int argc, char **argv)
 {
 	const char *core_path = getenv("MIDIDOS_CORE");
@@ -638,6 +692,9 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--sound-queue") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 10 && n <= 500) { audio_target_ms = n; i++; }
 		else if (!strcmp(argv[i], "--sound-buffer") && i + 1 < argc && (n = atoi(argv[i + 1])) >= 128 && n <= 8192 && !(n & (n - 1))) { audio_buffer = n; i++; }
 		else if (!strcmp(argv[i], "--stats") && i + 1 < argc) stats_dir = argv[++i];
+#if defined(MIDIDOS_ENGINE_BUILD) && defined(__linux__)
+		else if (!strcmp(argv[i], "--cores") && i + 1 < argc && !strcmp(argv[i + 1], "off")) { cores_wanted = false; i++; }
+#endif
 		else if (!strcmp(argv[i], "--option") && i + 1 < argc && n_options < 32) options[n_options++] = argv[++i];
 		else if (argv[i][0] != '-' && !content) content = argv[i];
 		else { content = NULL; break; }
@@ -736,6 +793,11 @@ int main(int argc, char **argv)
 	if (av.timing.fps > 1) core_fps = av.timing.fps;
 	if (av.geometry.aspect_ratio > 0) aspect = av.geometry.aspect_ratio;
 	name_thread("mididos");
+#if defined(MIDIDOS_ENGINE_BUILD) && defined(__linux__)
+	const char *cores = getenv("MIDIDOS_CORES");
+	if (cores && !strcmp(cores, "off")) cores_wanted = false;
+	place_threads();
+#endif
 	audio_open((unsigned)(av.timing.sample_rate + 0.5));
 	run.audio_rate = audio_rate;
 	run.audio_driver = audio ? SDL_GetCurrentAudioDriver() : NULL;
@@ -757,7 +819,7 @@ int main(int argc, char **argv)
 	const double began = now_s();
 	double due = began;
 	sec_t0 = began;
-	sec_emu_cpu0 = cpu_s(CLOCK_THREAD_CPUTIME_ID);
+	sec_emu_cpu0 = cpu_s(emu_clock);
 	sec_proc_cpu0 = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
 	while (!quit_asked && !core_ended) {
 		const double started = now_s();
@@ -795,7 +857,7 @@ int main(int argc, char **argv)
 
 	/* the figures that need the threads and the core alive */
 	run.ran_s = ran;
-	run.emu_cpu_s = cpu_s(CLOCK_THREAD_CPUTIME_ID);
+	run.emu_cpu_s = cpu_s(emu_clock);
 	run.proc_cpu_s = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
 	run.n_threads = mm_threads(run.threads, MM_MAX_THREADS);
 	mm_sys_read(&run.end);
