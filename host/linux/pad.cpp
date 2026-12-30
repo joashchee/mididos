@@ -12,7 +12,8 @@
  *  MIDIDOS_PAD_MAP names a file of "button = key" lines that replace the defaults (a program folder's r3i6nos-pad.txt).
  *  MIDIDOS_KEYMAPS names the folder of the person's own keymaps; without it the Keymap page says it cannot save.
  *  MIDIDOS_ROOTS names mount points to take off a program's path, colon separated (/roms and /roms2 always are).
- *  MIDIDOS_PAD_SCRIPT (tests) names a file of "ms button N 0|1", "ms axis N value" and "ms shot N 0" lines.
+ *  MIDIDOS_PAD_SCRIPT (tests) names a file of "ms button N 0|1", "ms axis N value" and "ms shot N 0" lines, and of what a pad cannot do:
+ *  "ms key K 0|1" (a libretro key number), "ms move DX DY" and "ms click 0|1|2 0|1" (the mouse), "ms end 0 0" (leave, as Select and Start do).
  */
 
 #include "pad.h"
@@ -55,6 +56,8 @@ constexpr uint32_t TapMs    = 40;
 struct Scripted {
 	uint32_t at = 0;
 	SDL_Event event = {};
+	char kind = 0; // k a key, m the mouse moved, c its button, e the end; else the event
+	int a = 0, b = 0;
 };
 
 enum class Ui { None, Menu, Keymap }; // what the pad is showing over the picture (the on-screen keyboard is `osk.open`)
@@ -236,7 +239,11 @@ void read_script(const char* path)
 		}
 		Scripted s;
 		s.at = at;
-		if (kind == "shot") {
+		if (kind == "key" || kind == "move" || kind == "click" || kind == "end") {
+			s.kind = kind[0];
+			s.a    = number;
+			s.b    = value;
+		} else if (kind == "shot") {
 			s.event.type      = SDL_USEREVENT;
 			s.event.user.code = number;
 		} else if (kind == "button") {
@@ -928,8 +935,20 @@ void mm_pad_tick()
 	const uint32_t now = SDL_GetTicks();
 	toasts_tick(now);
 	while (pad.played < pad.script.size() && now - pad.began >= pad.script[pad.played].at) {
-		SDL_Event event = pad.script[pad.played++].event;
-		SDL_PushEvent(&event);
+		const Scripted& s = pad.script[pad.played++];
+		switch (s.kind) {
+		case 'k': mm_key(static_cast<unsigned>(std::max(0, s.a)), s.b); break;
+		case 'm': mm_mouse_move(s.a, s.b); break;
+		case 'c': mm_mouse_button(s.a, s.b); break;
+		case 'e':
+			LOG_MSG("script: the end");
+			mm_quit();
+			break;
+		default: {
+			SDL_Event event = s.event;
+			SDL_PushEvent(&event);
+		}
+		}
 	}
 	for (size_t i = 0; i < pad.taps.size();) {
 		if (SDL_TICKS_PASSED(now, pad.taps[i].first)) {

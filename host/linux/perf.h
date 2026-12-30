@@ -37,6 +37,8 @@ struct mm_run {
 	struct mm_hist frame_ms, gap_ms, queue_ms_at, oversleep_ms;   /* run time of a frame; time between sound batches; queue when a batch came; wake-up lateness */
 	unsigned long batches, batch_min, batch_max, underruns, dry_start, dry_slow, dry_on_time, dropped;
 	double emu_cpu_s, proc_cpu_s;
+	int loudest;                                      /* the sound given to the device, 32767 at most */
+	double heard_s;                                   /* how much of it was not silence */
 	struct mm_sys start, end;
 	long khz_min, khz_max;
 	double temp_max;

@@ -265,6 +265,7 @@ static void splash(bool force)
 static clockid_t emu_clock = CLOCK_THREAD_CPUTIME_ID;      /* of the thread that emulates: this one, or the MIDIDOS engine's own */
 static double sec_t0, sec_slept, sec_over_max, sec_q_sum, sec_q_min = 1e9, sec_q_max, sec_frame_sum, sec_worst;
 static double sec_emu_cpu0, sec_proc_cpu0;
+static int sec_loudest;
 static unsigned long sec_q_n, sec_frames, sec_slow, sec_unders0, sec_drop0, sec_rep0, sec_in0, sec_out0;
 static unsigned long *rep_counter;      /* the core's own count (core/rep-count.patch), or NULL */
 
@@ -285,16 +286,18 @@ static void second_row(void)
 		if (sys.khz > run.khz_max) run.khz_max = sys.khz;
 	}
 	if (sys.temp_c > run.temp_max) run.temp_max = sys.temp_c;
+	const double emu = cpu_s(emu_clock);
+	if (emu > run.emu_cpu_s) run.emu_cpu_s = emu;      /* the engine's thread is gone, and its clock with it, once the program has ended */
 	if (timeline) {
-		const double emu = cpu_s(emu_clock), proc = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
+		const double proc = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
 		struct mm_midi_stats m;
 		mm_midi_stats_get(&m);
 		const unsigned long rep = rep_counter ? *rep_counter : 0;
-		fprintf(timeline, "%.1f\t%lu\t%lu\t%.2f\t%.2f\t%.1f\t%.1f\t%.1f\t%lu\t%lu\t%.0f\t%.0f\t%.0f\t%.2f\t%ld\t%.0f\t%lu\t%lu\t%lu\n",
+		fprintf(timeline, "%.1f\t%lu\t%lu\t%.2f\t%.2f\t%.1f\t%.1f\t%.1f\t%lu\t%lu\t%.0f\t%.0f\t%.0f\t%.2f\t%ld\t%.0f\t%lu\t%lu\t%lu\t%d\n",
 		        now - run_t0, sec_frames, sec_slow, sec_frames ? sec_frame_sum / sec_frames : 0.0, sec_worst,
 		        sec_q_n ? sec_q_min : 0.0, sec_q_n ? sec_q_sum / sec_q_n : 0.0, sec_q_max, underruns - sec_unders0, dropped - sec_drop0,
 		        100 * (emu - sec_emu_cpu0) / span, 100 * (proc - sec_proc_cpu0) / span, 100 * sec_slept / span, sec_over_max,
-		        sys.khz > 0 ? sys.khz / 1000 : -1L, sys.temp_c, rep - sec_rep0, m.in_bytes - sec_in0, m.out_bytes - sec_out0);
+		        sys.khz > 0 ? sys.khz / 1000 : -1L, sys.temp_c, rep - sec_rep0, m.in_bytes - sec_in0, m.out_bytes - sec_out0, sec_loudest);
 		sec_emu_cpu0 = emu;
 		sec_proc_cpu0 = proc;
 		sec_rep0 = rep;
@@ -304,6 +307,7 @@ static void second_row(void)
 		if (++rows % 30 == 0) { fflush(timeline); if (dry_file) fflush(dry_file); }   /* a crash keeps all but the last half minute */
 	}
 	sec_t0 = now;
+	sec_loudest = 0;
 	sec_slept = sec_over_max = sec_q_sum = sec_worst = sec_frame_sum = sec_q_max = 0;
 	sec_q_min = 1e9;
 	sec_q_n = sec_frames = sec_slow = 0;
@@ -358,6 +362,19 @@ static double queued_ms(void)
 	return audio ? SDL_GetQueuedAudioSize(audio) / 4.0 * 1000.0 / audio_rate : 0.0;
 }
 
+/* What is given to the device: a program that is silent is told from one that is not without an ear. */
+static void listen(const int16_t *s, size_t frames)
+{
+	int most = 0;
+	for (size_t i = 0; i < frames * 2; i++) {
+		const int v = s[i] < 0 ? -s[i] : s[i];
+		if (v > most) most = v;
+	}
+	if (most > sec_loudest) sec_loudest = most;
+	if (most > run.loudest) run.loudest = most > 32767 ? 32767 : most;
+	if (most > 60) run.heard_s += (double)frames / audio_rate;
+}
+
 static size_t on_audio_batch(const int16_t *data, size_t frames)
 {
 	if (!audio) return frames;
@@ -382,10 +399,14 @@ static size_t on_audio_batch(const int16_t *data, size_t frames)
 			const size_t n = frames - done < 4096 ? frames - done : 4096;
 			memcpy(mixed, data + 2 * done, n * 4);
 			mm_synth_mix(mixed, n);
+			listen(mixed, n);
 			SDL_QueueAudio(audio, mixed, (Uint32)(n * 4));
 			done += n;
 		}
-	} else SDL_QueueAudio(audio, data, (Uint32)(frames * 4));
+	} else {
+		listen(data, frames);
+		SDL_QueueAudio(audio, data, (Uint32)(frames * 4));
+	}
 	if (!audio_started && queued_ms() >= audio_target_ms) {
 		SDL_PauseAudioDevice(audio, 0);
 		audio_started = true;
@@ -728,7 +749,7 @@ int main(int argc, char **argv)
 	}
 	if (timeline)
 		fputs("t_s\tframes\tslow_frames\tframe_ms_mean\tframe_ms_worst\tqueue_ms_min\tqueue_ms_mean\tqueue_ms_max\tunderruns\tdropped\t"
-		      "emu_cpu_pct\tproc_cpu_pct\tidle_pct\toversleep_ms_max\tcpu_mhz\ttemp_c\trep_elements\tmidi_in_bytes\tmidi_out_bytes\n", timeline);
+		      "emu_cpu_pct\tproc_cpu_pct\tidle_pct\toversleep_ms_max\tcpu_mhz\ttemp_c\trep_elements\tmidi_in_bytes\tmidi_out_bytes\tloudest\n", timeline);
 	if (dry_file) fputs("t_s\tms_since_sound\tcause\tworst_frame_ms_so_far\n", dry_file);
 
 	const char *tmp = getenv("TMPDIR");
@@ -857,7 +878,8 @@ int main(int argc, char **argv)
 
 	/* the figures that need the threads and the core alive */
 	run.ran_s = ran;
-	run.emu_cpu_s = cpu_s(emu_clock);
+	const double emu_cpu = cpu_s(emu_clock);
+	if (emu_cpu > run.emu_cpu_s) run.emu_cpu_s = emu_cpu;
 	run.proc_cpu_s = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
 	run.n_threads = mm_threads(run.threads, MM_MAX_THREADS);
 	mm_sys_read(&run.end);

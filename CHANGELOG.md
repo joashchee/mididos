@@ -2,6 +2,9 @@
 
 ## Not released yet
 
+- **A run can be scripted whole** (`MIDIDOS_PAD_SCRIPT`, for tests): keys (`key K 0|1`), the mouse (`move DX DY`, `click B 0|1`) and the end (`end 0 0`) beside the pad's buttons and the
+  screenshots. **The run's figures say what was heard:** the loudest of the sound and for how long there was any, in `run.txt`, and each second's loudest in `timeline.tsv` (a last column).
+  With the MIDIDOS engine `run.txt` said "the emulating thread 0.0 %" when the program had ended by itself (seen on a unit): mended. Tested in a container, not on a unit.
 - **The Linux host for the MIDIDOS engine uses the processor's cores** (`make host ENGINE=1`): on three or more, the emulating thread has one to itself, and the
   threads of the sound and the picture share the others; they go before other programs, none at real-time priority. The synthesizer's voices are rendered on
   two cores; the sound is the same, bit for bit. `--cores off` or `MIDIDOS_CORES=off` leaves it to the system. The run's figures are those of the thread that

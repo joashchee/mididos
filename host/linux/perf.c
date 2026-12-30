@@ -172,6 +172,7 @@ void mm_run_report(FILE *f, const struct mm_run *r)
 	line(f, "  underruns %lu: %lu while starting (first 5 s), %lu with the emulator behind, %lu with it on time", r->underruns, r->dry_start,
 	     r->dry_slow, r->dry_on_time);
 	line(f, "  samples dropped (emulator ahead of the sound) %lu", r->dropped);
+	line(f, "  loudest %d of 32767; something to hear in %.1f s of the run", r->loudest, r->heard_s);
 	line(f, "  sound batches %lu, %lu to %lu frames each", r->batches, r->batch_min, r->batch_max);
 	hist_line(f, "queue when a batch arrived", &r->queue_ms_at, "ms");
 	hist_line(f, "time between sound batches", &r->gap_ms, "ms");
