@@ -1,35 +1,56 @@
-# mididos
+# MIDIDOS
 
-A DOS host for sound and MIDI, built on the [DOSBox Pure](https://codeberg.org/schelling/dosbox-pure) core. For the R36S
-handheld (under [Pockette](https://github.com/joashchee/pockette)) and the Mac.
+A DOS computer for music: it runs DOS sequencers, trackers and other sound and MIDI programs, with the sound cards they expect, a
+General MIDI synthesizer built in, and MIDI in and out to real instruments. Bring your own programs.
 
-**The app for iPhone and iPad (it runs on the Mac too) is another program**, on the branch [`ios`](https://github.com/joashchee/mididos/tree/ios): it has a DOS machine of its own and
-no code from DOSBox or DOSBox Pure. This page is not about it.
+**This repository has two programs, each on a branch and with an engine of its own:**
 
-**Early: there is no release. On a real R36S an early build has run a sound benchmark; the on-screen keyboard, the keymaps and
-what a program is told about the machine have not run there. The Mac app has run
-programs without its window; nobody has used its screens yet.**
+| | This branch, `main` | The branch [`ios`](https://github.com/joashchee/mididos/tree/ios) |
+|---|---|---|
+| For | the R36S handheld, under [Pockette](https://github.com/joashchee/pockette) (Linux, arm64); a Mac app | iPhone, iPad and Mac |
+| Engine | the DOSBox engine: [DOSBox Pure](https://codeberg.org/schelling/dosbox-pure), with a few changes (`NOTICE`) | the MIDIDOS engine, with nothing from DOSBox or DOSBox Pure |
+| Licence | GPL-2.0-or-later | not open source: all rights reserved, but for the parts by others (its own `LICENSE` and `NOTICE`) |
+
+The Linux host here can also be built for the MIDIDOS engine. The rest of this page is about `main`; help for the iPhone and iPad app is at
+[scorelessmusic.com/mididos](https://scorelessmusic.com/mididos/).
+
+## State
+
+**Version 0.7.0. There is nothing to download yet: build it from source.** What changed is in `CHANGELOG.md`.
 
 | Platform | State |
 |---|---|
-| R36S (Linux, arm64) | a working host (`host/linux`): picture, sound, pad, MIDI in and out. Kept up with all nine loads of a sound benchmark on a unit |
-| macOS | an app (`host/apple`), universal, with the recompiler; not released |
+| R36S (`host/linux`) | works: picture, sound, pad, MIDI in and out, a built-in synthesizer. Pockette's DOS engine |
+| macOS 13 or later (`host/apple`) | an app, universal, with the recompiler. It has run programs without its window; its screens have not been checked by a person |
+
+**On a real R36S so far:** the sound benchmark, all nine loads kept up in both runs (`docs/BENCHMARK.md`); MIDI both ways with one USB device
+(0.2.1); the built-in synthesizer started, with no sound dropouts logged (0.3.0); and the host with the MIDIDOS engine (2026-12-30), fast enough, with short gaps in the sound in some runs.
+**Not yet there:** 0.4.0 and later with the DOSBox engine, and any music program with a MIDI device. The on-screen keyboard, the keymaps, the cell screen and
+what a program is told about the machine were tested on a computer only.
 
 ## Build
 
 Docker (or Colima), for 64-bit ARM Linux:
 
 ```sh
-scripts/build-linux.sh        # build/linux/mididos, dosbox_pure_libretro.so and LICENCES.txt
-make host SYNTH=1 ENGINE=1 OUT=build/linux-engine   # in the container: the host for the MIDIDOS engine instead (LICENSE-EXCEPTION)
+scripts/build-linux.sh        # build/linux: mididos, dosbox_pure_libretro.so, the sound bank and LICENCES.txt
 tests/test_linux.sh           # runs DOS programs with it, headless, pressing the pad's buttons
 tests/test_pad.sh             # the keyboard's and keymaps' logic, on this computer
 tests/test_midi.sh            # the MIDI queues and plugging, on this computer
 tests/test_report.sh          # what a program is told about the machine, on this computer
+tests/test_perf.sh            # the figures of a run (--stats), on this computer
+tests/test_synth.sh           # the built-in synthesizer, on this computer (needs Rust)
+sh tests/test_compat.sh       # the list of programs tried is well formed and up to date
 tests/test_archives.sh        # the Mac app's unpacking of old archives, on a Mac
 tests/test_drives.sh          # the Mac app's own C: and D:, on a Mac
 tests/test_apple_runner.sh    # the Mac app's runner, on a Mac
 ```
+
+GitHub builds the Linux host and runs its tests (Linux, pad, MIDI, report, synthesizer) at each push (`.github/workflows/test.yml`).
+
+**For the MIDIDOS engine** (the branch `ios`) the host is built without DOSBox Pure, in the same container: `make host SYNTH=1 ENGINE=1 OUT=build/linux-engine`.
+It looks for `mididos_libretro.so`, which that branch makes (`make -C host/libretro`), beside itself. `LICENSE-EXCEPTION` allows the two to be combined,
+and `scripts/check-engine-build.sh` checks such a build.
 
 Xcode, for the Mac app:
 
@@ -58,12 +79,17 @@ local checkout instead).
 ## Use
 
 ```sh
-mididos [--midi hw:1,0,0|none] [--synth none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--core FILE] [--option KEY=VALUE] FILE.conf
+mididos [--midi hw:1,0,0|none] [--synth none] [--soundfont FILE|none] [--sound-queue MS] [--sound-buffer FRAMES]
+        [--stats FOLDER] [--core FILE] [--option KEY=VALUE]... FILE.conf
+mididos --version
 ```
 
 **Sound delay:** 40 ms are queued and the device takes 1024 frames (21 ms) at a time. `--sound-queue` and `--sound-buffer` change
 them; shorter is quicker to hear and likelier to crackle. When mididos ends it says how often the sound ran out and why.
-`--stats FOLDER` (or `MIDIDOS_STATS_DIR`) also writes the figures for tuning: `run.txt` (queue levels, frame times, idle time, CPU by thread, the clock and heat, MIDI timings, and what to try), `timeline.tsv` (a row a second) and `underruns.tsv`.
+`--stats FOLDER` (or `MIDIDOS_STATS_DIR`) also writes the figures for tuning: `run.txt` (queue levels, frame times, idle time, CPU by thread, the clock and heat, MIDI timings, how loud the sound was and for how long there was any, and what to try), `timeline.tsv` (a row a second) and `underruns.tsv`.
+
+**Cores:** a host built for the MIDIDOS engine gives the emulating thread a core of its own when there are three or more; `--cores off` (or `MIDIDOS_CORES=off`)
+leaves it to the system.
 
 The window shows a name and the seconds until the program's first picture. The system's notices (headphones, USB, the data card, power) show over the picture from the file `/run/r3i6nos-hotplug/events` (`MIDIDOS_TOASTS` names another): lines of a rising number, `info` or `error`, and the text; those there at the start are not shown, an info notice lasts 3 s, and an error stays until a key or button, which is used up.
 
@@ -140,7 +166,10 @@ Long file names work for DOS programs that ask for them (INT 21h AH=71h), in fol
 
 ## What works
 
-`docs/COMPATIBILITY.md` lists the DOS programs that have been tried under mididos, what happened and what was not tried (made from `compat/programs.tsv`; `compat/README.md` says how a row is written). Programs are not provided: bring your own.
+`docs/COMPATIBILITY.md` lists the DOS programs that have been tried with this version, what happened and what was not tried: nine MIDI programs in detail (Cakewalk 3.0 and 5.00,
+BeatMaster, Composer's Work Bench, QSEQ, KaraDos, GSPLAY and others), and a survey of 89 more that were only started. All were tried on a computer set up as an R36S, none of them on
+a real one. It is made from `compat/programs.tsv` and `compat/survey.tsv`; `compat/README.md` says how a row is written. The app for iPhone and iPad has
+[a list of its own](https://github.com/joashchee/mididos/blob/ios/docs/COMPATIBILITY.md). Programs are not provided: bring your own.
 
 ## What a program is told about the machine
 
@@ -183,20 +212,20 @@ as an empty cell. Tested in a container (`tests/test_linux.sh`), not on a unit.
 
 ## Performance
 
-What the R36S has, and whether it is used. **Only the comparison with DOSBox Staging has been measured on a unit**
-(`docs/BENCHMARK.md`); the rows below have not been measured one by one.
+What the R36S has, and whether it is used, with the DOSBox engine unless a row says otherwise. Measured on a unit: the comparison with DOSBox Staging
+(`docs/BENCHMARK.md`), and the MIDIDOS engine's speed under this host, 45 million instructions a second at 1416 MHz (2026-12-30). The rows below have not been measured one by one.
 
 | Considered | State | Why |
 |---|---|---|
 | Real-time priority | used under Pockette | its launcher sets `SCHED_FIFO` on SDL's sound thread only; never the emulation thread. The built-in synthesizer's thread runs at normal priority: to try only if `--stats` shows it late |
-| More cores | partly used | DOSBox Pure emulates on one thread; the host draws and queues sound on another; the built-in synthesizer renders on a third, so the emulation thread only adds its samples. To try: pinning, measured per thread first. The synthesizer's cost on a unit is not measured (`--stats` lists its thread, `mididos-synth`) |
+| More cores | partly used | DOSBox Pure emulates on one thread; the host draws and queues sound on another; the built-in synthesizer renders on a third, so the emulation thread only adds its samples. To try: pinning, measured per thread first. The synthesizer's cost on a unit is not measured (`--stats` lists its thread, `mididos-synth`). With the MIDIDOS engine the emulating thread has a core to itself and the synthesizer renders on two (tested in a container only) |
 | The CPU's instructions | used | `-mcpu=cortex-a35` and the ARM64 recompiler; never `-march=native` |
 | GPU | used | SDL2's OpenGL ES renderer; only changed rows are uploaded. To try: the palette lookup in a shader |
 | Video decoder, 2D engine | not used | nothing to decode; the mainline kernel has no RGA |
 | Runtime and build | to try | link-time and profile-guided optimisation (`-O2` today, as DOSBox Pure's own build) |
 | Memory | as is | about 210 MB peak in a container, and 152 MB more for the synthesizer's bank, read at every start; to measure on a unit |
 | Storage | as is | the program runs from the card. The bank's 148 MB are read at every start, at low priority: about 2.3 s at the 65 MB/s measured on the first card slot, 8 s at the second's 18 MB/s (estimated, not timed on a unit) |
-| Battery | measured once | 2.48 W in the sound benchmark, against 2.34 W for DOSBox Staging |
+| Battery | measured twice | 2.48 and 2.54 W in the sound benchmark, against 2.34 W for DOSBox Staging both times |
 
 ## Licence
 
@@ -205,4 +234,5 @@ the core included with our changes.
 
 GPL-2.0-or-later (`LICENSE`, `NOTICE`); the Linux host's own files may also be combined with the engine of the branch `ios`, which is not under
 the GPL (`LICENSE-EXCEPTION`). DOSBox Pure is by Bernhard Schelling, on DOSBox by the DOSBox team. No DOS programs,
-games, BIOS files or sound banks are in this repository. The Mac app comes with one DOS program, DOSmusic, a work of its own (`NOTICE`). The name "mididos" and its artwork are reserved.
+games, BIOS files or sound banks are in this repository. A build may come with two things fetched at their pinned hashes: the Fluid (R3) GM sound bank (MIT, `soundfont/PIN`)
+and, in the Mac app, one DOS program, DOSmusic, a work of its own (`shipped/PIN`, `NOTICE`). The name "MIDIDOS" and its artwork are reserved.
