@@ -1,7 +1,7 @@
 #!/bin/bash
 # The host stands still seven times, for up to 0.4 s, while a DOS program holds a steady tone: with the MIDIDOS engine, whose sound a thread of its own fetches, no 5 ms of it may be silent.
 # (The last 0.2 s are left out: the host ends there.)
-# usage: tests/test_sound_apart.sh FOLDER     FOLDER has mididos (make host SYNTH=1 ENGINE=1 OUT=FOLDER) and mididos_libretro.so (the branch `ios`, host/libretro). Needs Docker, nasm and Python
+# usage: tests/test_sound_apart.sh FOLDER     FOLDER has mididos (make host SYNTH=1 ENGINE=1 OUT=FOLDER) and mididos_libretro.so (the engine's own host/libretro). Needs Docker, nasm and Python
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"; D=$(cd "${1:-$REPO/build/linux-engine}" && pwd)
 [ -f "$D/mididos_libretro.so" ] || { echo "no MIDIDOS engine in $D: skipped"; exit 0; }

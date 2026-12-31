@@ -2,7 +2,7 @@
 # The one text file that goes with a build of the Linux host and the MIDIDOS engine (make ENGINE=1), which has nothing of DOSBox Pure in it.
 #   scripts/licences-engine.sh ENGINE_FOLDER gpl          the host under the GPL with its exception
 #   scripts/licences-engine.sh ENGINE_FOLDER TERMS.txt    the host and the engine under these terms of the copyright holder's
-# ENGINE_FOLDER: the branch ios with its parts fetched; its own scripts/licences.sh says what the engine is made of. SDL_NOTICE=FILE: the notice of the SDL2 that is
+# ENGINE_FOLDER: the engine's own source with its parts fetched; its own scripts/licences.sh says what the engine is made of. SDL_NOTICE=FILE: the notice of the SDL2 that is
 # in the build, when it is (scripts/check-engine-build.sh looks).
 set -eu
 export LC_ALL=C

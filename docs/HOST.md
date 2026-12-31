@@ -1,11 +1,11 @@
 # The R36S host, and the DOSBox engine
 
-What this branch, `main`, holds: a thin Linux program (`host/linux`) that loads a DOS engine and gives it a screen, sound, the handheld's pad and MIDI. It takes either of two engines:
+What this repository holds: a thin Linux program (`host/linux`) that loads a DOS engine and gives it a screen, sound, the handheld's pad and MIDI. It takes either of two engines:
 
-- **the MIDIDOS engine**, of the branch [`ios`](https://github.com/joashchee/mididos/tree/ios), which the app is made of;
+- **the MIDIDOS engine**, which the app is made of. It is not open source and not in this repository;
 - **the DOSBox engine**, [DOSBox Pure](https://codeberg.org/schelling/dosbox-pure) with a few changes (`NOTICE`): what Pockette carries on the R36S today, and what the other is compared with.
 
-There is an older Mac app with the DOSBox engine here too (`host/apple`). It was never released; MIDIDOS for the Mac is made from the branch `ios`.
+There is an older Mac app with the DOSBox engine here too (`host/apple`). It was never released; MIDIDOS for the Mac is made with the MIDIDOS engine.
 
 ## State
 
@@ -42,8 +42,8 @@ tests/test_apple_runner.sh    # the Mac app's runner, on a Mac
 
 GitHub builds the Linux host and runs its tests (Linux, pad, MIDI, report, synthesizer) at each push (`.github/workflows/test.yml`).
 
-**For the MIDIDOS engine** (the branch `ios`) the host is built without DOSBox Pure, in the same container: `make host SYNTH=1 ENGINE=1 OUT=build/linux-engine`.
-It looks for `mididos_libretro.so`, which that branch makes (`make -C host/libretro`), beside itself. `LICENSE-EXCEPTION` allows the two to be combined,
+**For the MIDIDOS engine** the host is built without DOSBox Pure, in the same container: `make host SYNTH=1 ENGINE=1 OUT=build/linux-engine`.
+It looks for `mididos_libretro.so`, the engine as a libretro core, beside itself. `LICENSE-EXCEPTION` allows the two to be combined,
 and `scripts/check-engine-build.sh` checks such a build.
 
 Xcode, for the Mac app:
@@ -166,7 +166,7 @@ Long file names work for DOS programs that ask for them (INT 21h AH=71h), in fol
 `docs/COMPATIBILITY.md` lists the DOS programs that have been tried with this version, what happened and what was not tried: nine MIDI programs in detail (Cakewalk 3.0 and 5.00,
 BeatMaster, Composer's Work Bench, QSEQ, KaraDos, GSPLAY and others), and a survey of 89 more that were only started. All were tried on a computer set up as an R36S, none of them on
 a real one. It is made from `compat/programs.tsv` and `compat/survey.tsv`; `compat/README.md` says how a row is written. The app for iPhone and iPad has
-[a list of its own](https://github.com/joashchee/mididos/blob/ios/docs/COMPATIBILITY.md). Programs are not provided: bring your own.
+[a list of its own](https://scorelessmusic.com/mididos/programs/). Programs are not provided: bring your own.
 
 ## What a program is told about the machine
 
@@ -229,7 +229,7 @@ What the R36S has, and whether it is used, with the DOSBox engine unless a row s
 Whoever passes a build on passes its `LICENCES.txt` and its source with it: `scripts/build-source.sh` makes the source archive,
 the core included with our changes.
 
-GPL-2.0-or-later (`LICENSE`, `NOTICE`); the Linux host's own files may also be combined with the engine of the branch `ios`, which is not under
+GPL-2.0-or-later (`LICENSE`, `NOTICE`); the Linux host's own files may also be combined with the MIDIDOS engine, which is not under
 the GPL (`LICENSE-EXCEPTION`). DOSBox Pure is by Bernhard Schelling, on DOSBox by the DOSBox team. No DOS programs,
 games, BIOS files or sound banks are in this repository. A build may come with two things fetched at their pinned hashes: the Fluid (R3) GM sound bank (MIT, `soundfont/PIN`)
 and, in the Mac app, one DOS program, DOSmusic, a work of its own (`shipped/PIN`, `NOTICE`). The name "MIDIDOS" and its artwork are reserved.

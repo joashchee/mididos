@@ -1,6 +1,6 @@
 # MIDIDOS
 
-MIDIDOS is made on the branch `ios`, with the MIDIDOS engine. This branch, `main`, has the Linux host for the R36S (under Pockette), which takes either engine, and the DOSBox engine (DOSBox Pure), for Pockette today and to compare with (`docs/HOST.md`).
+MIDIDOS is made with the MIDIDOS engine, which is not in this repository (until 2026-12-31 it was its branch `ios`). Here is the Linux host for the R36S (under Pockette), which takes either engine, and the DOSBox engine (DOSBox Pure), for Pockette today and to compare with (`docs/HOST.md`).
 GPL-2.0-or-later.
 
 - **This repository is meant to be public.** No private paths, private repository names or maintainer-only state in tracked

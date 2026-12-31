@@ -20,7 +20,7 @@ CARGO      ?= cargo
 RUST_TARGET ?=
 RUSTFLAGS_CPU ?= -C target-cpu=cortex-a35
 
-# the core the host is made for: DOSBox Pure, or with ENGINE=1 the MIDIDOS engine (branch ios, host/libretro), which it looks for beside itself
+# the core the host is made for: DOSBox Pure, or with ENGINE=1 the MIDIDOS engine (not in this repository), which it looks for beside itself
 ENGINE     ?= 0
 ifeq ($(ENGINE),1)
 CORE_NAME  := -DMIDIDOS_ENGINE_BUILD -DMIDIDOS_CORE_NAME='"the MIDIDOS engine"'

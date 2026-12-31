@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The MIDIDOS engine is not in this repository any more** (it was the branch `ios` until 2026-12-31). What is here, the R36S host and the DOSBox engine, stays under the GPL. The exception for the host's own files says the same as before without naming a branch.
 - **Sound no longer waits for the pictures**, with the MIDIDOS engine: a thread of its own fetches it. On a real R36S 98 % of the gaps in the sound came within 0.15 s of a screenshot, as the queue was filled once a picture only.
   `--sound with-pictures` is the old way. In a container, with the pictures standing still seven times for up to 0.4 s: no silent moment, over a hundred before. Not on a unit yet.
   A script of a run can say `stall MS 0` for that.

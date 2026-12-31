@@ -5,7 +5,8 @@ additional permission, given by the copyright holder of the files it covers, Sco
 host/synth that say "GPL-2.0-or-later WITH LicenseRef-mididos-host-exception", and nothing else.
 
 As a special exception to the GNU General Public License, you have permission to link or combine these files, or a version of them
-that you have changed, with the MIDIDOS engine (the program on the branch "ios" of this repository, in any version, and any library
+that you have changed, with the MIDIDOS engine (the program of that name by Scoreless Music, which was on the branch "ios" of
+this repository until 31 December 2026, in any version, earlier or later, and any library
 built from it), statically, dynamically or by loading it while the program runs, and to copy and distribute the result, although the
 engine is not under the GNU General Public License. The engine stays under its own licence, and this gives no right to it. For
 everything else in the result you must follow the GNU General Public License in all respects.
