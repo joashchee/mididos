@@ -5,7 +5,7 @@
  *   mididos --version
  *
  * FILE.conf is a DOSBox configuration, [autoexec] included: DOSBox Pure then behaves like plain DOSBox (no start menu, no save
- * overlay; the program writes where it is). When the autoexec reaches `exit`, mididos ends.
+ * overlay; the program writes where it is). When the autoexec reaches `exit`, MIDIDOS ends.
  *
  * Picture: SDL2 (KMSDRM and OpenGL ES on the R36S), only the rows that changed are uploaded.
  * Sound: SDL2's queue on the ALSA default device, which on the R36S goes through the system's mono mix to the speaker.

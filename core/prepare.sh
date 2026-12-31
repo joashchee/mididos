@@ -1,5 +1,5 @@
 #!/bin/sh
-# Applies mididos's changes to an unpacked DOSBox Pure source tree (see NOTICE). Every build runs it; running it again does nothing.
+# Applies MIDIDOS's changes to an unpacked DOSBox Pure source tree (see NOTICE). Every build runs it; running it again does nothing.
 #   core/prepare.sh SOURCE_DIR
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)

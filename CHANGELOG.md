@@ -68,14 +68,14 @@
   distortion -57 dB, where clipping gave -16. Measured on a Mac and in a container; not heard, and its cost on a unit is not measured.
 - `tests/test_synth.sh` now fails when a General MIDI check or one of the synthesizer's own tests does; before, it only said so.
 - **Where the source is:** `LICENCES.txt` gives its web address, and the Apple app's Licences screen links to it.
-- The source archive marks every file of the core that mididos changes, found by comparing with the original; `sblaster.cpp` was missed before.
+- The source archive marks every file of the core that MIDIDOS changes, found by comparing with the original; `sblaster.cpp` was missed before.
 
 ## 0.4.0 (2026-12-17, not released)
 
 - **System Exclusive in through the MPU-401's intelligent mode**: after a program gives command 97h (EXCLUSIVE TO HOST : ON, Roland's MPU-401 Technical Reference Manual) a SysEx message that arrives through MIDI in reaches it as the MPU-401's mark FFh and the message; 96h turns it off. GetIt! can now receive SysEx dumps. Recording (timing bytes) is still not done. Tested with a small DOS program and GetIt!; not on a unit.
 - `MIDIDOS_TRACE_MPU=1` says on stderr every command a DOS program gives the MPU-401, and in which mode, for finding what a program needs.
 - **The Sound Blaster's MIDI UART mode** (DSP commands 34h to 37h) in the core, both ways: bytes written to the DSP reach MIDI out, and MIDI that arrives is read from it with the Sound Blaster's interrupt. DOS sequencers that use the Sound Blaster's MIDI port this way (QSEQ) played nothing before. Tested in a container with a small DOS program and with QSEQ; not on a unit.
-- **A list of DOS programs tried with mididos** (`docs/COMPATIBILITY.md`, made from `compat/programs.tsv`): each entry says what was tried, on a real R36S or a computer, with which mididos, and what was not tried. It starts with GSPLAY.
+- **A list of DOS programs tried with MIDIDOS** (`docs/COMPATIBILITY.md`, made from `compat/programs.tsv`): each entry says what was tried, on a real R36S or a computer, with which MIDIDOS, and what was not tried. It starts with GSPLAY.
 - **The window is not black while a program starts**: from the moment it opens until the program's first picture it shows the name and
   the seconds so far. Tested in a container; not seen on a unit.
 - **The system's notices show over the picture** (headphones, USB, the data card, power): one line at the top, read from the file the system
@@ -98,7 +98,7 @@
 - **The Mac app's mouse is direct**: the DOS pointer follows the Mac's over the picture, where the Mac's own pointer is hidden.
 - iPad and iPhone: the core is now told to read the mouse as a mouse, so that a drag moves the pointer (its own choice there
   was a touchpad mode that read nothing the app sends). Not run on a device.
-- **The cell screen**: a DOS program hands over characters and colours (INT 2Fh, `README.md`) and mididos draws them with all
+- **The cell screen**: a DOS program hands over characters and colours (INT 2Fh, `README.md`) and MIDIDOS draws them with all
   of ANSIapps Mono, 64x24 on an R36S and 80x30 elsewhere; `AH_CELLS` says which. Tested in a container at both sizes, pixel by
   pixel against the font; not run on a unit or in the Apple app.
 - A 640x480 picture is shown only at whole multiples of its size on a computer, iPad or iPhone, so lines stay even.
@@ -113,7 +113,7 @@
 - On a Mac with Apple silicon the recompiler works: it crashed before, and now also runs under Apple's hardened runtime.
 - Every build carries a licences file (`LICENCES.txt`), and `scripts/build-source.sh` makes the source archive that goes
   with a release.
-- When it ends, mididos says how often the sound ran out: while starting, with the emulator behind, or with it on time.
+- When it ends, MIDIDOS says how often the sound ran out: while starting, with the emulator behind, or with it on time.
   `--sound-queue` and `--sound-buffer` set the sound delay.
 - MIDI in: what a USB MIDI keyboard plays reaches the DOS program through its MPU-401 (UART mode).
 - A MIDI device may be plugged in or pulled out while a program runs. The MPU-401 is now there even with nothing plugged in; a

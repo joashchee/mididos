@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // A throwaway app that answers one question: how fast is the interpreter core on this iPhone or iPad? It runs IO Checker's
-// self-run (nine sound loads) from the app's own folder in Files and shows its report. Not the mididos app, never released.
+// self-run (nine sound loads) from the app's own folder in Files and shows its report. Not the MIDIDOS app, never released.
 import AVFoundation
 import SwiftUI
 import UIKit
@@ -41,7 +41,7 @@ final class SpeedTest: ObservableObject {
     func start() {
         guard let folder = programFolder() else {
             problem = "IOCHECK.EXE was not found. In the Files app, copy the IO Checker folder into On My "
-                + "\(UIDevice.current.model) > mididos speed, then press Run again."
+                + "\(UIDevice.current.model) > MIDIDOS speed, then press Run again."
             return
         }
         let reportFromDOS = folder.appendingPathComponent("IOCHECK.TXT")
@@ -133,7 +133,7 @@ final class SpeedTest: ObservableObject {
         let share = figures.seconds > 0 ? Int(100 * figures.cpu_seconds / figures.seconds) : 0
         let fromDOS = try? String(contentsOf: reportFromDOS, encoding: .isoLatin1)
         report = """
-        mididos speed test, interpreter core, \(cycles) cycles
+        MIDIDOS speed test, interpreter core, \(cycles) cycles
         \(model), \(UIDevice.current.systemName) \(UIDevice.current.systemVersion)
         ran \(Int(figures.seconds)) s, \(share) % of one core, \(figures.underruns) sound underruns, heat at the end: \(heat)
 
@@ -158,7 +158,7 @@ struct ContentView: View {
         VStack(spacing: 12) {
             switch model.state {
             case .idle:
-                Text("mididos speed test").font(.title2)
+                Text("MIDIDOS speed test").font(.title2)
                 Text("Runs IO Checker's nine sound loads. Takes about 3 minutes. Keep the app open and the sound on.")
                     .multilineTextAlignment(.center)
                 Picker("Cycles", selection: $model.cycles) {

@@ -1,9 +1,9 @@
-# DOS programs tried with mididos
+# DOS programs tried with MIDIDOS
 
-What has been run under mididos, and what happened. **This is not a promise**: each entry says exactly what was tried, on what, and what was not.
+What has been run under MIDIDOS, and what happened. **This is not a promise**: each entry says exactly what was tried, on what, and what was not.
 A program is listed only after someone ran it; those only [started](#survey) are at the end. Programs are not provided here; bring your own copy (the SHA-256 is of the archive that was tested).
 
-*Tested on a real R36S* means a handheld running Pockette. *Tested on a computer* means mididos on a computer set up as an R36S (same emulator and
+*Tested on a real R36S* means a handheld running Pockette. *Tested on a computer* means MIDIDOS on a computer set up as an R36S (same emulator and
 settings, no real sound output, speed or buttons): a good sign, not proof for the handheld.
 
 | Program | Version | Kind | Result | Tested on | Interface |
@@ -11,7 +11,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 | [KaraDos](#karados) | 1.7 (shareware, 1996) | karaoke MIDI player with lyrics | Works | a computer | MPU-401 (with `-hd=MPU401`) or the Sound Blaster MIDI port (with `-hd=SB`); both tried |
 | [GSPLAY](#gsplay) | 1.0 | MIDI file player | Works | a computer | MPU-401 (UART); Sound Blaster MIDI port |
 | [Composer's Work Bench](#cwb) | 1.35 (shareware, 1992) | MIDI notator and sequencer | Works | a computer | MPU-401 (it asks for one; its mode was not determined) |
-| [BeatMaster](#beatmaster) | 2.1 (shareware, 1998) | MIDI sequencer | Works | a computer | MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which mididos does in UART mode only) |
+| [BeatMaster](#beatmaster) | 2.1 (shareware, 1998) | MIDI sequencer | Works | a computer | MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which MIDIDOS does in UART mode only) |
 | [Cakewalk (for DOS)](#cakewalk5) | 5.00 (1994) | MIDI sequencer | Works | a computer | MPU-401 in UART mode (it gives FFh then 3Fh), with its shipped MPU401.DRV as MIDIPORT.DRV, port 330h, IRQ 2 |
 | [Cakewalk (for DOS)](#cakewalk3) | 3.0 (1989) | MIDI sequencer | Works | a computer | MPU-401 in intelligent mode (it gives FFh and never 3Fh); found by itself at 330h, IRQ 2 |
 | [QSEQ](#qseq) | 1.3b (demo, 1997) | MIDI sequencer (Sound Blaster MIDI port) | Works | a computer | Sound Blaster MIDI port in UART mode (DSP 35h), with the BLASTER settings DOSBox sets |
@@ -21,7 +21,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="karados"></a>
 ## KaraDos 1.7 (shareware, 1996)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), MIDIDOS 0.4.0, 2026-12-17.
 - **Kind:** karaoke MIDI player with lyrics. **Licence:** shareware; its licence says the package may only be passed on as the original zip. **Source of the tested copy:** Simtel.Net msdos/music/kardp17.zip (SHA-256 `0202ed2c5a556a2a4a7210935dd19ce87a20e9dec7e8351aa563f87db01df21a`).
 - **Interface it used:** MPU-401 (with `-hd=MPU401`) or the Sound Blaster MIDI port (with `-hd=SB`); both tried.
 - **What was tried:** Played a karaoke MIDI file with its lyrics screen and channel display running: with the MPU-401 about 1440 notes, 13 program changes and the channels of the file reached the output in 45 s; the same with the Sound Blaster MIDI port; it also plays with the MPU-401 forced to UART mode.
@@ -32,7 +32,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="gsplay"></a>
 ## GSPLAY 1.0
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), MIDIDOS 0.3.0, 2026-12-17.
 - **Kind:** MIDI file player. **Licence:** freeware (its docs). **Source of the tested copy:** Simtel.Net msdos/music/gsplay1.zip (SHA-256 `17a6f26a7c7cea2ccf23971df70711aa039f8ad80292268812d89e3934f5ae6a`).
 - **Interface it used:** MPU-401 (UART); Sound Blaster MIDI port.
 - **What was tried:** Played a standard MIDI file to the end with its shipped settings: found the MPU-401, sent a GS reset, program changes, controllers and 1274 notes, every byte reached the built-in synth, no sound underruns, nothing clipped; the Sound Blaster MIDI port output also arrives.
@@ -43,7 +43,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="cwb"></a>
 ## Composer's Work Bench 1.35 (shareware, 1992)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), MIDIDOS 0.3.0, 2026-12-17.
 - **Kind:** MIDI notator and sequencer. **Licence:** shareware (the unregistered copy plays existing files; creating and saving is the licensed version, per its manual). **Source of the tested copy:** Simtel.Net msdos/music/cwb135.zip (SHA-256 `7dfb28d7879eca69940e4165eba6b9df8f00521318b6f07e5c9ebcef34ef050a`).
 - **Interface it used:** MPU-401 (it asks for one; its mode was not determined).
 - **What was tried:** Started with a MIDI file on the command line (`cwb portnua2`), read it, took the answers to its questions (metronome, instruments) and played it: it sent program changes, MIDI Start (FAh), 1080 notes on channels 1-3 and 16 and controllers to the output over 84 s until the test stopped it; no sound underruns.
@@ -54,9 +54,9 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="beatmaster"></a>
 ## BeatMaster 2.1 (shareware, 1998)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.3.0, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), MIDIDOS 0.3.0, 2026-12-17.
 - **Kind:** MIDI sequencer. **Licence:** shareware demo (free to copy unmodified; File-Save is the registered version); see its LICENCE.TXT. **Source of the tested copy:** Simtel.Net msdos/music/bmast211.zip (SHA-256 `eb50f6928e3d467771e408617ddc52549ef8bc0f9428a71f8e8c60204c940f75`).
-- **Interface it used:** MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which mididos does in UART mode only).
+- **Interface it used:** MPU-401 (found by itself; UART, by what worked: MIDI in was delivered, which MIDIDOS does in UART mode only).
 - **What was tried:** Started, found the MIDI interface and loaded a standard MIDI file (15 tracks) with its own screen drawn right; played it (Space): 504 notes, 20 program changes and 130 controllers on channels 1-4, 10 and 13-16 reached the output, the position and tempo ran, stop silenced it; recorded from MIDI in (Ctrl-Enter on an empty track, Space, two notes sent in through a pipe, Space): the track gained events; 0 sound underruns while playing.
 - **Not tried:** hearing it; a real R36S; SysEx; MIDI thru; the Sound Blaster FM synth mode; saving (the demo cannot); the recorded notes checked one by one; MIDI clock and start/stop.
 - **Settings to change:** the pad has no Space or Ctrl-Enter by default: ship or use a keymap, for example a = space and x = enter (r3i6nos-pad.txt in its folder) and hold R2 (Ctrl) with X for Ctrl-Enter; a USB keyboard needs nothing.
@@ -65,18 +65,18 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="cakewalk5"></a>
 ## Cakewalk (for DOS) 5.00 (1994)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), MIDIDOS 0.4.0, 2026-12-17.
 - **Kind:** MIDI sequencer. **Licence:** commercial (an old copy from an abandonware archive); not provided here. **Source of the tested copy:** winworldpc.com, 'Cakewalk 5.00 for DOS (1994) (5.25-360k)', two floppy images (SHA-256 `faae1939b0638227db30c6d7e2db1379ddf8f2b3c6a53f26fbe69b8d89d0353c`).
 - **Interface it used:** MPU-401 in UART mode (it gives FFh then 3Fh), with its shipped MPU401.DRV as MIDIPORT.DRV, port 330h, IRQ 2.
 - **What was tried:** Started from the demo song (`cakewalk demo.wrk`) with the shipped settings and drew its screen; played it with Space (290 notes, MIDI Start, and MIDI clock throughout reached the output; the position and clock ran); recorded from MIDI in (select an empty track, R, three notes sent in, Space, answer the Keep take? question with Y): the track gained the three events; stop sent MIDI Stop and all-notes-off.
 - **Not tried:** hearing it; a real R36S; the installer SETUP.COM (the files were unpacked with Microsoft's EXPAND from the floppies instead); editing, sync, loops, saving; the other drivers; longer sessions.
 - **Settings to change:** none: the shipped MPU-401 settings work; the pad needs Space (play), R (record) and Y/N: a USB keyboard, or buttons mapped to those keys.
-- **Notes:** the disk images were unpacked on a computer with 7-Zip and then `expand -r *.*_ dir` inside mididos; files take the names the installer gives them (.EX_ to .EXE, .DR_ to .DRV and so on).
+- **Notes:** the disk images were unpacked on a computer with 7-Zip and then `expand -r *.*_ dir` inside MIDIDOS; files take the names the installer gives them (.EX_ to .EXE, .DR_ to .DRV and so on).
 
 <a id="cakewalk3"></a>
 ## Cakewalk (for DOS) 3.0 (1989)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.6.0 (its recording and end-mark patches were needed), 2026-12-27.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), MIDIDOS 0.6.0 (its recording and end-mark patches were needed), 2026-12-27.
 - **Kind:** MIDI sequencer. **Licence:** commercial (an old copy from an abandonware archive); not provided here. **Source of the tested copy:** 'Cakewalk.ver.3.0.English.7z', a tester's own copy (the program, its help and CAKEWALK.SXT; no songs) (SHA-256 `e435f134c011bf3162717ad4125112dabaf728e696f8881df33c0cab2027559e`).
 - **Interface it used:** MPU-401 in intelligent mode (it gives FFh and never 3Fh); found by itself at 330h, IRQ 2.
 - **What was tried:** Started and drew its screen; loaded a standard MIDI file named on the command line (`cakewalk test.mid`) and played it with Space: all 32 notes of its two tracks and both program changes reached the output in the right order, with one MIDI Start and one Stop; recorded from MIDI in (R, notes sent in, Space, Y to Keep take?) on an empty track and played that back; recorded on a third track while the other two played, also with 400 notes in five seconds: none lost, and the tracks kept their tempo; what is played in is heard (MIDI THRU).
@@ -87,7 +87,7 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="qseq"></a>
 ## QSEQ 1.3b (demo, 1997)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0 (the Sound Blaster MIDI UART patch, in 0.4.0, was needed), 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), MIDIDOS 0.4.0 (the Sound Blaster MIDI UART patch, in 0.4.0, was needed), 2026-12-17.
 - **Kind:** MIDI sequencer (Sound Blaster MIDI port). **Licence:** demo version of a licensed program (its text: usable as a MIDI file player and SysEx tool; the full version needs a licence). **Source of the tested copy:** Simtel.Net msdos/sound/qseq-13b.zip (SHA-256 `39df3b1493083d8299f7dbd1a3922cc3d125e98f70b70fa1f5cf0e2c2a7002d3`).
 - **Interface it used:** Sound Blaster MIDI port in UART mode (DSP 35h), with the BLASTER settings DOSBox sets.
 - **What was tried:** Started, loaded its demo song (3 tracks) and played it with Space: 511 notes, program changes and controllers reached the output; recorded from MIDI in (Ctrl-R on an empty track, Space, notes sent in): it asked "Keep recorded track?" with the new track marked; MIDI thru (its default) echoed the notes sent in; a small test program checks the UART mode both ways (bytes out, bytes in with the interrupt).
@@ -98,33 +98,33 @@ settings, no real sound output, speed or buttons): a good sign, not proof for th
 <a id="mdf"></a>
 ## MIDI Data Filer (MDF) 3.1 (shareware, 1993)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0, 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), MIDIDOS 0.4.0, 2026-12-17.
 - **Kind:** SysEx dump sender and receiver. **Licence:** shareware (see its docs). **Source of the tested copy:** Simtel.Net msdos/music/mdf31.zip (SHA-256 `4589a8cfcd70e5f8e2f1357e4a3b74843965bea848dd28151ea5d4e2f4e341ad`).
 - **Interface it used:** MPU-401, put into UART mode by the program (commands FFh, 3Fh).
 - **What was tried:** Sent a 468-byte file of three SysEx blocks (`mdf test.syx`): all 468 bytes reached the output exactly; received the same 468 bytes through MIDI in (`mdf name`, with the dump sent to it a few seconds after it started): the saved file was identical to the original.
 - **Not tried:** hearing it; a real R36S; a real synthesizer's dump; very large dumps; its delay settings.
-- **Settings to change:** none: Port=330 in its MDF.INI is what mididos has.
+- **Settings to change:** none: Port=330 in its MDF.INI is what MIDIDOS has.
 
 <a id="getit"></a>
 ## GetIt! 3.0 (shareware, 1988)
 
-- **Result:** Works, tested on a computer set up as an R36S (not a real unit), mididos 0.4.0 (the SysEx input patch, in 0.4.0, was needed for receiving), 2026-12-17.
+- **Result:** Works, tested on a computer set up as an R36S (not a real unit), MIDIDOS 0.4.0 (the SysEx input patch, in 0.4.0, was needed for receiving), 2026-12-17.
 - **Kind:** SysEx librarian, MIDI monitor and small sequencer. **Licence:** shareware (see its docs). **Source of the tested copy:** Simtel.Net msdos/music/getit30.zip (SHA-256 `e67aa7f3684e5a6a05efdfa9918ca1147f23d52b2e5925ca6aba1c9b739fe95b`).
 - **Interface it used:** MPU-401 in intelligent mode (it never switches to UART): commands FFh, then 97h (EXCLUSIVE TO HOST : ON).
 - **What was tried:** Transmit mode (`getit30 t file`): sent a 468-byte SysEx file, every byte identical at the output; Receive mode (`getit30 r`): a 468-byte dump (three SysEx blocks) sent in through MIDI in showed as 468 bytes received, and after answering its questions (Y, then a file name) the saved file was identical to the original.
 - **Not tried:** hearing it; a real R36S; the peek, script and sequencer modes (the sequencer records, in intelligent mode); larger dumps.
 - **Settings to change:** none for the sound; it asks questions at the keyboard (Enter to end the transfer, Y, a file name): a USB keyboard, or pad buttons mapped to those keys.
-- **Notes:** before the patch the core ignored command 97h and MIDI in reached a program only in UART mode, so nothing arrived; now the core hands System Exclusive from MIDI in to a program in intelligent mode after 97h (core/mpu-sysex-in.patch). Its recording and peek modes need more of the MPU-401, which mididos has since 2026-12-27; they have not been tried with it.
+- **Notes:** before the patch the core ignored command 97h and MIDI in reached a program only in UART mode, so nothing arrived; now the core hands System Exclusive from MIDI in to a program in intelligent mode after 97h (core/mpu-sysex-in.patch). Its recording and peek modes need more of the MPU-401, which MIDIDOS has since 2026-12-27; they have not been tried with it.
 
 <a id="survey"></a>
 ## Started only
 
 89 freely offered programs, mostly games, from the [test list of the DOSBox-X project](https://github.com/joncampbell123/msdostest) (MIT), each started for about
-22 seconds on 2026-12-26 in mididos 0.4.1 on a computer set up as an R36S, with Enter pressed three times, and judged by its pictures. **Nobody played them or listened to them**, and none
+22 seconds on 2026-12-26 in MIDIDOS 0.4.1 on a computer set up as an R36S, with Enter pressed three times, and judged by its pictures. **Nobody played them or listened to them**, and none
 of it is about speed on a handheld. The two columns on the right are that project's own ratings of DOSBox-X and of DOSBox SVN (2018 to 2022), which were given by playing.
-The speed is the one that project used, in cycles (20000 where it used the highest); mididos itself sets 8000.
+The speed is the one that project used, in cycles (20000 where it used the highest); MIDIDOS itself sets 8000.
 
-| Program | mididos | What was seen | Cycles | DOSBox-X | DOSBox SVN |
+| Program | MIDIDOS | What was seen | Cycles | DOSBox-X | DOSBox SVN |
 |---|---|---|---|---|---|
 | 3D Benchmark (Superscape) | Starts |  | 20000 | Pass | Pass |
 | 3D Cube | Starts |  | 45000 | Pass | Pass |

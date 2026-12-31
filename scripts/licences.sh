@@ -1,5 +1,5 @@
 #!/bin/sh
-# Writes the one text file every distributed copy of mididos carries: what it is made of, the GPL, and the notices of the code
+# Writes the one text file every distributed copy of MIDIDOS carries: what it is made of, the GPL, and the notices of the code
 # inside the core, taken from that code's own headers.
 #   scripts/licences.sh CORE_SOURCE_DIR > LICENCES.txt
 set -eu
@@ -17,9 +17,9 @@ part() { # file, first line's pattern, last line's pattern
 }
 
 cat <<END
-mididos $VERSION, a DOS host for sound and MIDI. Copyright (C) 2026 Scoreless Music.
+MIDIDOS $VERSION, a DOS host for sound and MIDI. Copyright (C) 2026 Scoreless Music.
 
-mididos is free software: you may use it, copy it, change it and pass it on under the GNU General Public License, version 2 or
+MIDIDOS is free software: you may use it, copy it, change it and pass it on under the GNU General Public License, version 2 or
 (at your option) any later version. It comes with no warranty. The licence is below.
 
 Its complete source code, with the scripts that build it, is free to download at
@@ -33,7 +33,7 @@ title "What it is made of"
 cat "$REPO/NOTICE"
 title "GNU General Public License, version 2"
 cat "$REPO/LICENSE"
-title "The mididos host exception, for the files that name it"
+title "The MIDIDOS host exception, for the files that name it"
 cat "$REPO/LICENSE-EXCEPTION"
 title "ANSIapps Mono, the font of the cell screen (MIT)"
 cat "$REPO/core/font/LICENSE-MIT"
@@ -61,7 +61,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 MIT
 title "Neumetik MIDI, the built-in synthesizer (MIT)"
 cat "$REPO/vendor/neumetik-midi/LICENSE"
-title "Inside Neumetik MIDI: the music-as-text readers (not used by mididos, in its source)"
+title "Inside Neumetik MIDI: the music-as-text readers (not used by MIDIDOS, in its source)"
 printf 'sakuramml-rust: Copyright (c) 2022 kujirahand, MIT.\nSiON: Copyright (c) 2008-2016 keim, MIT.\nFlMML on HTML5 (BSD-3-Clause):\n'
 sed -n '/Copyright (c) 2015, argentum384/,/POSSIBILITY OF SUCH DAMAGE/p' "$REPO/vendor/neumetik-midi/src/text/flmml.rs" | sed 's,^// \{0\,1\},,'
 title "The Rust standard library, in the built-in synthesizer (MIT or Apache-2.0; used under MIT)"

@@ -85,7 +85,7 @@ mididos --version
 ```
 
 **Sound delay:** 40 ms are queued and the device takes 1024 frames (21 ms) at a time. `--sound-queue` and `--sound-buffer` change
-them; shorter is quicker to hear and likelier to crackle. When mididos ends it says how often the sound ran out and why.
+them; shorter is quicker to hear and likelier to crackle. When MIDIDOS ends it says how often the sound ran out and why.
 `--stats FOLDER` (or `MIDIDOS_STATS_DIR`) also writes the figures for tuning: `run.txt` (queue levels, frame times, idle time, CPU by thread, the clock and heat, MIDI timings, how loud the sound was and for how long there was any, and what to try), `timeline.tsv` (a row a second) and `underruns.tsv`.
 
 **Cores:** a host built for the MIDIDOS engine gives the emulating thread a core of its own when there are three or more; `--cores off` (or `MIDIDOS_CORES=off`)
@@ -103,7 +103,7 @@ an R36S with one real device (an M-VAVE FM-1, 2026-12-12, version 0.2.1, a DOS t
 plugged in. It is [Neumetik MIDI](vendor/neumetik-midi) (MIT) playing **Fluid (R3) GM** (MIT, Frank Wen and others), a sampled
 General MIDI bank. The bank is read on a thread of its own at low priority while the program starts (148 MB, 152 MB in memory);
 until it is in, Neumetik's own synthesized instruments play, and they fill in anything the bank lacks. `--soundfont FILE` (or
-`MIDIDOS_SOUNDFONT`) plays another SoundFont or DLS bank, `--soundfont none` only Neumetik's own. mididos looks for
+`MIDIDOS_SOUNDFONT`) plays another SoundFont or DLS bank, `--soundfont none` only Neumetik's own. MIDIDOS looks for
 `FluidR3_GM.sf2` beside the core, then in `/usr/share/mididos`. The synthesizer renders on its own thread, about 37 ms ahead,
 which adds that much to the MIDI's delay; a device plugged in takes over and the synthesizer stops its notes. `--synth none`
 leaves it out. It is built with `make SYNTH=1` (Rust), which also fetches the bank at a pinned hash (`soundfont/PIN`,
@@ -138,7 +138,7 @@ to a folder to keep them; each program gets a text file there that names it by i
 
 ### A program's own keymap
 
-A program can ship the buttons it wants in a file named `r3i6nos-pad.txt` in its folder. Pockette hands that file to mididos for
+A program can ship the buttons it wants in a file named `r3i6nos-pad.txt` in its folder. Pockette hands that file to MIDIDOS for
 whatever runs from the folder; by hand, `MIDIDOS_PAD_MAP` names it. It is plain text, one button a line:
 
 ```
@@ -173,7 +173,7 @@ a real one. It is made from `compat/programs.tsv` and `compat/survey.tsv`; `comp
 
 ## What a program is told about the machine
 
-DOS cannot tell an R36S from a desktop PC, so mididos says. Before the commands in `[autoexec]` it sets `ANSIHOST=1` (the format's
+DOS cannot tell an R36S from a desktop PC, so MIDIDOS says. Before the commands in `[autoexec]` it sets `ANSIHOST=1` (the format's
 version) and:
 
 | Variable | Says | Example |
@@ -196,7 +196,7 @@ names, with the board's name, cores and clock added.
 
 ## The cell screen
 
-A DOS program can hand mididos characters and colours and have them drawn with the whole of
+A DOS program can hand MIDIDOS characters and colours and have them drawn with the whole of
 [ANSIapps Mono](https://github.com/joashchee/ansiapps-mono-font): 64 by 24 cells of 10x20 on an R36S, 80 by 30 cells of 8x16
 everywhere else, both 640x480 in 256 colours. It sets VESA mode 101h (its palette is the colours) and calls INT 2Fh:
 

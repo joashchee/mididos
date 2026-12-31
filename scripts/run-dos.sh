@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs a DOS program headless with the built mididos (scripts/build-linux.sh) in Docker, as the R36S's machine: for testing a
+# Runs a DOS program headless with the built MIDIDOS (scripts/build-linux.sh) in Docker, as the R36S's machine: for testing a
 # program on this computer against the same emulator the handheld runs. It says nothing about speed or sound on a real R36S.
 #
 #   scripts/run-dos.sh [-t SECONDS] [-c SETTINGS.conf] [-p PADSCRIPT] [-s FOLDER] PROGRAM_FOLDER PROGRAM [ARGUMENTS...]

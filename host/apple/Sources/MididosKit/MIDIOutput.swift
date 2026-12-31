@@ -18,7 +18,7 @@ public final class MIDIOutput {
     public var destination: MIDIEndpointRef = 0
 
     public init() throws {
-        var status = MIDIClientCreateWithBlock("mididos" as CFString, &client, nil)
+        var status = MIDIClientCreateWithBlock("MIDIDOS" as CFString, &client, nil)
         guard status == noErr else { throw Failure.client(status) }
         status = MIDIOutputPortCreate(client, "mididos out" as CFString, &port)
         guard status == noErr else { throw Failure.port(status) }

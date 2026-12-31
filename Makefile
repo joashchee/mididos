@@ -111,7 +111,7 @@ $(OUT)/dosbox_pure_libretro.so: $(CORE_OURS)
 	env -u CFLAGS -u LDFLAGS $(MAKE) -C $(CORE_SRC) CXX="$(CXX)" STRIP="$(STRIP)" MAKE_CPUFLAGS="$(CPUFLAGS) -DPAGESIZE=4096" ISMAC= platform= OUTNAME=dosbox_pure_libretro.so
 	cp $(CORE_SRC)/dosbox_pure_libretro.so $@
 
-# the synthesizer's bank, fetched at the pinned hash (soundfont/PIN), beside the core where mididos looks first
+# the synthesizer's bank, fetched at the pinned hash (soundfont/PIN), beside the core where MIDIDOS looks first
 $(BANK): soundfont/PIN scripts/fetch-soundfont.sh
 	mkdir -p $(OUT)
 	sh scripts/fetch-soundfont.sh >/dev/null

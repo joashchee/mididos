@@ -1,4 +1,4 @@
-# mididos
+# MIDIDOS
 
 A DOS host for sound and MIDI: the DOSBox Pure core with thin hosts for the R36S (under Pockette), macOS, iPadOS and iOS.
 GPL-2.0-or-later.
@@ -10,9 +10,11 @@ GPL-2.0-or-later.
 - **The core is not kept here.** It is fetched at the commit and SHA-256 in `core/PIN`. Our changes to it are made by
   `core/prepare.sh`, which every build runs, and are recorded in `NOTICE`; keep them few. Never put anything without a
   licence that passes on into this repository or a build.
+- **The name is written MIDIDOS, in capitals, wherever a person reads it** (the maintainer, 2026-12-31): texts, screens, menus, lists, posts, comments. Small letters only where code needs them: file, folder and command names, identifiers, addresses, `AH_HOST=mididos`, and
+  the `mididos:` that begins a line of a log.
 - **Licences:** never turn on `C_DBP_SUPPORT_MIDI_ADLIB` (it would make the build GPL-3.0-or-later). A new or updated piece of
   the core gets its licence checked and recorded.
-- **Publisher Scoreless Music** (MIDI DOS is a Scoreless Music release), bundle identifier `com.scorelessmusic.mididos.direct` for the Mac's
+- **Publisher Scoreless Music** (MIDIDOS is a Scoreless Music release), bundle identifier `com.scorelessmusic.mididos.direct` for the Mac's
   direct download and `com.scorelessmusic.mididos` for the App Store's app on iPhone, iPad and Mac (the maintainer, 2026-12-26), which are two programs. All Apple signing and notarization is by Scoreless Music,
   on the maintainer's Mac, never on CI. "Build the macOS app" means the `.app` only.
 - **Audio fidelity is a prime priority** (the maintainer, 2026-12-16): sound and MIDI play clean on every platform and every output

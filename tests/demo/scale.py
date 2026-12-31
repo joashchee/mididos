@@ -1,4 +1,4 @@
-"""Writes SCALE.COM, a DOS program of our own to try mididos with (for an app reviewer, say): it prints a line, plays a scale
+"""Writes SCALE.COM, a DOS program of our own to try MIDIDOS with (for an app reviewer, say): it prints a line, plays a scale
 on the PC speaker, and ends at a key. SPDX-License-Identifier: GPL-2.0-or-later
 
     python3 scale.py FOLDER
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 NOTES = [262, 294, 330, 349, 392, 440, 494, 523]      # C major, in hertz
-TEXT = b"mididos test program: a scale on the PC speaker.\r\nPress any key to end.\r\n$"
+TEXT = b"MIDIDOS test program: a scale on the PC speaker.\r\nPress any key to end.\r\n$"
 
 code = bytearray()
 code += b"\xBA\0\0\xB4\x09\xCD\x21"                    # print TEXT

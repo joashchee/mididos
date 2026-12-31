@@ -17,7 +17,7 @@ conf c 'echo hello>> OUT.TXT' > "$T/t.conf"
 rc=0; run 60 "--stats /t/stats --option dosbox_pure_perfstats=detailed /t/t.conf" || rc=$?
 chk "a program that ends at once: it runs once (it used to run twice), and mididos ends cleanly" "[ $rc = 0 ] && [ \"\$(grep -c hello '$T/c/OUT.TXT')\" = 1 ] && grep -q 'ended at once' '$T/log'"
 rc=0; run 10 /t/nope.conf || rc=$?
-chk "--stats writes the report, the timeline and the underruns, even for a run that ended at once" "grep -q '^mididos run report' '$T/stats/run.txt' && grep -q '^WHAT TO TRY' '$T/stats/run.txt' && head -n 1 '$T/stats/timeline.tsv' | grep -q '^t_s' && [ -f '$T/stats/underruns.tsv' ]"
+chk "--stats writes the report, the timeline and the underruns, even for a run that ended at once" "grep -q '^MIDIDOS run report' '$T/stats/run.txt' && grep -q '^WHAT TO TRY' '$T/stats/run.txt' && head -n 1 '$T/stats/timeline.tsv' | grep -q '^t_s' && [ -f '$T/stats/underruns.tsv' ]"
 chk "a missing configuration is refused" "[ $rc = 2 ]"
 rc=0; run 10 /t/c/OUT.TXT || rc=$?
 chk "something that is not a .conf is refused" "[ $rc = 2 ] && grep -q usage '$T/log'"

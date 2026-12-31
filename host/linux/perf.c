@@ -159,7 +159,7 @@ void mm_run_report(FILE *f, const struct mm_run *r)
 {
 	const double period = r->fps > 1 ? 1000.0 / r->fps : 0;
 	const double idle = r->ran_s > 0 ? 100.0 * r->sleep_s / r->ran_s : 0;
-	line(f, "mididos run report (what to change is at the end)");
+	line(f, "MIDIDOS run report (what to change is at the end)");
 	line(f, "");
 	line(f, "THE RUN");
 	line(f, "  mididos %s, %s", r->version, r->core_pin);

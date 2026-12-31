@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds mididos for 64-bit ARM Linux (Cortex-A35) in a Debian 12 container with Rust, into build/linux, with the built-in
+# Builds MIDIDOS for 64-bit ARM Linux (Cortex-A35) in a Debian 12 container with Rust, into build/linux, with the built-in
 # synthesizer (SYNTH=0 leaves it out). Docker (or Colima) must be running.
 # This is the test build. Pockette's image builds the same sources with its own toolchain.
 set -eu

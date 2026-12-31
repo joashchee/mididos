@@ -10,7 +10,7 @@ final class MIDILink {
 
     init() throws {
         output = try MIDIOutput()
-        var status = MIDIClientCreateWithBlock("mididos input" as CFString, &client) { [weak self] _ in
+        var status = MIDIClientCreateWithBlock("MIDIDOS input" as CFString, &client) { [weak self] _ in
             // a device came or went: listen to what is there now
             self?.listen()
         }

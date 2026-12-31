@@ -1,5 +1,5 @@
-mididos is GPL-2.0-or-later (LICENSE); the Linux host's own files (host/linux, host/synth) also have the exception in LICENSE-EXCEPTION,
-by which they may be combined with the MIDIDOS engine of the branch "ios". The name "mididos" and its artwork are reserved.
+MIDIDOS is GPL-2.0-or-later (LICENSE); the Linux host's own files (host/linux, host/synth) also have the exception in LICENSE-EXCEPTION,
+by which they may be combined with the MIDIDOS engine of the branch "ios". The name "MIDIDOS" and its artwork are reserved.
 
 One line per piece used: name, version or commit, licence, source, SHA-256 of what is used.
 
@@ -7,9 +7,9 @@ Downloaded at build time, never kept in this repository:
   - DOSBox Pure 1.0-preview8, commit 34362414999c5cf55e1481d93c3332d460df539d, GPL-2.0-or-later, by Bernhard Schelling and the
     DOSBox team (its DOSBOX-AUTHORS and DOSBOX-THANKS come with it), https://codeberg.org/schelling/dosbox-pure ; archive
     SHA-256 50dc19b2e2362b5dde39456105a405bc5b33093344c6329f738dc17ddc1df8ae (core/PIN).
-    Modified by mididos (2026-12-10, core/prepare.sh): keyb2joypad.cpp is replaced by empty tables (core/keyb2joypad-empty.cpp)
+    Modified by MIDIDOS (2026-12-10, core/prepare.sh): keyb2joypad.cpp is replaced by empty tables (core/keyb2joypad-empty.cpp)
     and keyb2joypad.yml and its converter are removed, because the Keyb2Joypad project's data is marked "Used with permission"
-    and has no licence that passes on. Nothing of that data is in a mididos build.
+    and has no licence that passes on. Nothing of that data is in a MIDIDOS build.
     Also modified (2026-12-10, core/program-hook.patch): the core tells the host which program is running, for its keymap.
     Also modified (2026-12-10, core/lfn.cpp and core/lfn.patch): the long file name calls (INT 21h AH=71h) for mounted folders.
     Also modified (2026-12-11, core/rep-cycles.patch): the recompiler charges a cycle for each element of a repeated string
@@ -56,4 +56,4 @@ Neumetik MIDI 0.3.0 (vendor/neumetik-midi, MIT, Copyright (c) 2026 ansiapps), th
 Linked from the system: SDL2 (zlib), alsa-lib (LGPL-2.1-or-later), the C and C++ runtime.
 No DOS programs, games or BIOS files are in this repository, and no sound bank but Fluid (R3) GM above is in a build. One DOS program comes
 with the Mac app, put in when it is built: DOSmusic (shipped/PIN; Copyright (c) 2026 ANSI Apps, free of charge, may be passed on unchanged).
-It is a work of its own that runs on other DOS machines too, not a part of mididos; its notices are in its folder and at the end of LICENCES.txt.
+It is a work of its own that runs on other DOS machines too, not a part of MIDIDOS; its notices are in its folder and at the end of LICENCES.txt.

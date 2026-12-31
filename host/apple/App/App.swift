@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// mididos for macOS, iPadOS and iOS: pick a folder, pick a program, run it.
+// MIDIDOS for macOS, iPadOS and iOS: pick a folder, pick a program, run it.
 import CoreMIDI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -21,7 +21,7 @@ struct MididosApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        Window("mididos", id: "main") {
+        Window("MIDIDOS", id: "main") {
             RootView(library: library, session: session).frame(minWidth: 640, minHeight: 480)
         }
         #else
@@ -54,7 +54,7 @@ final class Library: ObservableObject {
             Task.detached {
                 let result = Result { try Archive.putShipped(from: shipped, onto: drives) }
                 await MainActor.run {
-                    if case .failure(let error) = result { self.problem = "A program that comes with mididos could not be put on drive C: \(error.localizedDescription)" }
+                    if case .failure(let error) = result { self.problem = "A program that comes with MIDIDOS could not be put on drive C: \(error.localizedDescription)" }
                     if self.folder == nil { self.rescan() }
                 }
             }
@@ -215,7 +215,7 @@ struct StartView: View {
                 }
             } else {
                 Spacer()
-                Text("mididos").font(.largeTitle.bold())
+                Text("MIDIDOS").font(.largeTitle.bold())
                 Text("Runs DOS programs, for their sound and MIDI. Open an archive of one (ZIP, LZH, ARJ, ARC or ZOO), which is unpacked to drive C:, or a folder that holds one. "
                      + "What programs save on drive D: is kept apart from them.")
                     .multilineTextAlignment(.center).padding()
@@ -308,7 +308,7 @@ struct LicencesView: View {
     private let lines: [String] = {
         guard let url = Bundle.main.url(forResource: "LICENCES", withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .isoLatin1) else {
-            return ["The licences file is missing from this copy of mididos. mididos is free software under the GNU General "
+            return ["The licences file is missing from this copy of MIDIDOS. MIDIDOS is free software under the GNU General "
                     + "Public License, version 2 or later: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"]
         }
         return text.components(separatedBy: "\n")

@@ -311,7 +311,7 @@ public:
 	std::string text(const std::string& identity) const
 	{
 		std::ostringstream out;
-		out << "# mididos keymap: the buttons you changed in the menu's Keymap page (L1 + R1, then Keymap), for the one program named here.\n"
+		out << "# MIDIDOS keymap: the buttons you changed in the menu's Keymap page (L1 + R1, then Keymap), for the one program named here.\n"
 		    << "program = " << identity << "\n"
 		    << "# `button = key`; keys: a-z 0-9 f1-f12 esc enter space tab backspace up down left right home end pgup pgdn insert delete lshift lctrl lalt\n"
 		    << "# minus equals comma period slash backslash semicolon quote lbracket rbracket grave; also mouse-left mouse-right mouse-middle none.\n";

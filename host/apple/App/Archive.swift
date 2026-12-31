@@ -53,7 +53,7 @@ enum Archive {
             }
             defer { unpack_free(u) }
             let all = (0..<unpack_count(u)).map { unpack_file(u, $0) }
-            guard all.reduce(0, { $0 + Int($1.size) }) <= most else { throw Failure(errorDescription: "It unpacks to more than mididos accepts (1 GB).") }
+            guard all.reduce(0, { $0 + Int($1.size) }) <= most else { throw Failure(errorDescription: "It unpacks to more than MIDIDOS accepts (1 GB).") }
             return try all.enumerated().map { i, f in
                 let name = String(cString: f.name), size = Int(f.size)
                 guard let room = malloc(max(1, size)) else { throw Failure(errorDescription: "There is not enough memory.") }

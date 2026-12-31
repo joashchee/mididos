@@ -60,7 +60,7 @@ cat > "$APP/Contents/Info.plist" <<END
 	<key>CFBundleExecutable</key><string>mididos</string>
 	<key>CFBundleIdentifier</key><string>com.scorelessmusic.mididos.direct</string>
 	<key>CFBundleName</key><string>mididos</string>
-	<key>CFBundleDisplayName</key><string>mididos</string>
+	<key>CFBundleDisplayName</key><string>MIDIDOS</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$VERSION</string>
 	<key>CFBundleVersion</key><string>$VERSION</string>
