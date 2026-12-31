@@ -31,7 +31,7 @@ cat > "$D/SOURCE.txt" <<END
 The source of mididos $VERSION (commit $(git rev-parse HEAD)).
 The core, DOSBox Pure $DBP_VERSION with our changes, is in build/dosbox-pure.
 For 64-bit ARM Linux, with a C++ compiler, SDL2 and ALSA:  make
-For macOS or iOS: README.md.
+For macOS or iOS: docs/HOST.md.
 END
 [ ! -e "$D/build/dosbox-pure/keyb2joypad.yml" ] || { echo "build-source: the Keyb2Joypad data is still there" >&2; exit 1; }
 cmp -s "$D/core/keyb2joypad-empty.cpp" "$D/build/dosbox-pure/keyb2joypad.cpp" && { echo "build-source: the change notice is missing" >&2; exit 1; }

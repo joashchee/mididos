@@ -56,7 +56,7 @@ constexpr uint32_t TapMs    = 40;
 struct Scripted {
 	uint32_t at = 0;
 	SDL_Event event = {};
-	char kind = 0; // k a key, m the mouse moved, c its button, e the end; else the event
+	char kind = 0; // k a key, m the mouse moved, c its button, s a stall of so many ms, e the end; else the event
 	int a = 0, b = 0;
 };
 
@@ -239,7 +239,7 @@ void read_script(const char* path)
 		}
 		Scripted s;
 		s.at = at;
-		if (kind == "key" || kind == "move" || kind == "click" || kind == "end") {
+		if (kind == "key" || kind == "move" || kind == "click" || kind == "end" || kind == "stall") {
 			s.kind = kind[0];
 			s.a    = number;
 			s.b    = value;
@@ -940,6 +940,7 @@ void mm_pad_tick()
 		case 'k': mm_key(static_cast<unsigned>(std::max(0, s.a)), s.b); break;
 		case 'm': mm_mouse_move(s.a, s.b); break;
 		case 'c': mm_mouse_button(s.a, s.b); break;
+		case 's': SDL_Delay(static_cast<uint32_t>(std::max(0, s.a))); break; // the loop stands still, as when the screen or a screenshot holds it up
 		case 'e':
 			LOG_MSG("script: the end");
 			mm_quit();

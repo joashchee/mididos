@@ -1,6 +1,6 @@
 # MIDIDOS
 
-A DOS host for sound and MIDI: the DOSBox Pure core with thin hosts for the R36S (under Pockette), macOS, iPadOS and iOS.
+MIDIDOS is made on the branch `ios`, with the MIDIDOS engine. This branch, `main`, has the Linux host for the R36S (under Pockette), which takes either engine, and the DOSBox engine (DOSBox Pure), for Pockette today and to compare with (`docs/HOST.md`).
 GPL-2.0-or-later.
 
 - **This repository is meant to be public.** No private paths, private repository names or maintainer-only state in tracked

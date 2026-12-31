@@ -1,7 +1,7 @@
 /* mididos: the Linux host (R36S) for the DOSBox Pure core or the MIDIDOS engine, a small libretro frontend.
  * SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-mididos-host-exception
  *
- *   mididos [--midi ALSA_DEVICE|none] [--sound-queue MS] [--sound-buffer FRAMES] [--stats FOLDER] [--cores off] [--core FILE] [--option KEY=VALUE]... FILE.conf
+ *   mididos [--midi ALSA_DEVICE|none] [--sound-queue MS] [--sound-buffer FRAMES] [--sound with-pictures] [--stats FOLDER] [--cores off] [--core FILE] [--option KEY=VALUE]... FILE.conf
  *   mididos --version
  *
  * FILE.conf is a DOSBox configuration, [autoexec] included: DOSBox Pure then behaves like plain DOSBox (no start menu, no save
@@ -22,8 +22,11 @@
 #include <SDL.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <pthread.h>
+#include <semaphore.h>
 #include <signal.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -220,7 +223,7 @@ void mm_screenshot(int n) { shot_wanted = n; mm_repaint(); if (!texture) splash(
 static SDL_AudioDeviceID audio;
 static unsigned audio_rate = 48000;
 static unsigned long underruns, dropped;
-static bool audio_started;
+static atomic_bool audio_started;
 static bool synth_on, synth_wanted = true;                     /* the built-in synthesizer plays while no device takes MIDI */
 static int audio_target_ms = AUDIO_TARGET_MS, audio_buffer = AUDIO_BUFFER;
 
@@ -266,6 +269,7 @@ static clockid_t emu_clock = CLOCK_THREAD_CPUTIME_ID;      /* of the thread that
 static double sec_t0, sec_slept, sec_over_max, sec_q_sum, sec_q_min = 1e9, sec_q_max, sec_frame_sum, sec_worst;
 static double sec_emu_cpu0, sec_proc_cpu0;
 static int sec_loudest;
+static pthread_mutex_t figures = PTHREAD_MUTEX_INITIALIZER;    /* the figures of a second, which the loop reads and the sound's thread adds to */
 static unsigned long sec_q_n, sec_frames, sec_slow, sec_unders0, sec_drop0, sec_rep0, sec_in0, sec_out0;
 static unsigned long *rep_counter;      /* the core's own count (core/rep-count.patch), or NULL */
 
@@ -288,6 +292,7 @@ static void second_row(void)
 	if (sys.temp_c > run.temp_max) run.temp_max = sys.temp_c;
 	const double emu = cpu_s(emu_clock);
 	if (emu > run.emu_cpu_s) run.emu_cpu_s = emu;      /* the engine's thread is gone, and its clock with it, once the program has ended */
+	pthread_mutex_lock(&figures);
 	if (timeline) {
 		const double proc = cpu_s(CLOCK_PROCESS_CPUTIME_ID);
 		struct mm_midi_stats m;
@@ -313,6 +318,7 @@ static void second_row(void)
 	sec_q_n = sec_frames = sec_slow = 0;
 	sec_unders0 = underruns;
 	sec_drop0 = dropped;
+	pthread_mutex_unlock(&figures);
 }
 
 static void frame_took(double seconds)
@@ -343,6 +349,8 @@ static void ran_dry(void)
 		    slow ? ", the emulator behind" : "");
 }
 
+static void (*fetch_sound)(int16_t *out, int frames);          /* the engine's, when it lets its sound be fetched */
+static void take_sound(void *u, Uint8 *out, int bytes);
 static void audio_open(unsigned rate)
 {
 	SDL_AudioSpec want = { 0 }, got;
@@ -350,6 +358,7 @@ static void audio_open(unsigned rate)
 	want.format = AUDIO_S16SYS;
 	want.channels = 2;
 	want.samples = (Uint16)audio_buffer;
+	if (fetch_sound) want.callback = take_sound;
 	audio = SDL_OpenAudioDevice(NULL, 0, &want, &got, 0);
 	if (!audio) { say("no sound: %s", SDL_GetError()); return; }
 	audio_rate = (unsigned)got.freq;
@@ -375,8 +384,87 @@ static void listen(const int16_t *s, size_t frames)
 	if (most > 60) run.heard_s += (double)frames / audio_rate;
 }
 
+/* Sound apart from the pictures, with an engine that lets it be fetched (the MIDIDOS engine). A frame's sound comes with the frame otherwise, so whatever
+ * holds a picture up (the screen, a screenshot) empties the queue. Here a thread of its own fetches it and keeps a store filled; SDL's thread, which
+ * may be a real-time one, only copies from it and never waits for anybody: one writes `put`, the other `got`, and a semaphore says that there is room. */
+#define STORE 32768                                            /* frames; a power of two */
+static bool sound_apart = true;
+static int16_t store[STORE * 2];
+static atomic_uint store_put, store_got, store_dry;            /* counted on and on; dry: how often the device wanted more than there was */
+static atomic_bool store_stop;
+static sem_t store_room;
+static pthread_t store_thread;
+static bool store_running;
+
+static void take_sound(void *u, Uint8 *out, int bytes)
+{
+	(void)u;
+	const unsigned want = (unsigned)bytes / 4, got = atomic_load(&store_got), there = atomic_load(&store_put) - got, n = there < want ? there : want;
+	int16_t *to = (int16_t *)out;
+	for (unsigned i = 0; i < n; i++) { const unsigned k = (got + i) % STORE; to[2 * i] = store[2 * k]; to[2 * i + 1] = store[2 * k + 1]; }
+	memset(to + 2 * n, 0, (want - n) * 4);
+	atomic_store(&store_got, got + n);
+	if (n < want) atomic_fetch_add(&store_dry, 1);
+	sem_post(&store_room);
+}
+
+static void *keep_sound(void *u)
+{
+	(void)u;
+	prctl(PR_SET_NAME, "mididos-sound", 0, 0, 0);
+	const unsigned full = (unsigned)(audio_target_ms * (double)audio_rate / 1000);
+	while (!atomic_load(&store_stop)) {
+		unsigned there = atomic_load(&store_put) - atomic_load(&store_got);
+		const double at = now_s(), q = there * 1000.0 / audio_rate;
+		pthread_mutex_lock(&figures);
+		if (last_sound > 0) mm_hist_add(&run.gap_ms, (at - last_sound) * 1000);
+		if (audio_started) {
+			mm_hist_add(&run.queue_ms_at, q);
+			if (q < sec_q_min) sec_q_min = q;
+			if (q > sec_q_max) sec_q_max = q;
+			sec_q_sum += q;
+			sec_q_n++;
+		}
+		last_sound = at;
+		pthread_mutex_unlock(&figures);
+		while (there < full && !atomic_load(&store_stop)) {
+			int16_t some[256 * 2];
+			fetch_sound(some, 256);
+			if (synth_on) mm_synth_mix(some, 256);
+			pthread_mutex_lock(&figures);
+			listen(some, 256);
+			run.batches++;
+			run.batch_min = run.batch_max = 256;
+			pthread_mutex_unlock(&figures);
+			const unsigned put = atomic_load(&store_put);
+			for (unsigned i = 0; i < 256; i++) { const unsigned k = (put + i) % STORE; store[2 * k] = some[2 * i]; store[2 * k + 1] = some[2 * i + 1]; }
+			atomic_store(&store_put, put + 256);
+			there += 256;
+		}
+		if (!audio_started) {
+			sound_began = now_s();
+			audio_started = true;
+			SDL_PauseAudioDevice(audio, 0);
+		}
+		while (sem_wait(&store_room) && errno == EINTR) { }
+		while (!sem_trywait(&store_room)) { }              /* what came together is filled in one go */
+	}
+	return NULL;
+}
+
+static void sound_apart_end(void)                              /* before the engine goes, which is asked for sound until then */
+{
+	if (!store_running) return;
+	SDL_PauseAudioDevice(audio, 1);
+	atomic_store(&store_stop, true);
+	sem_post(&store_room);
+	pthread_join(store_thread, NULL);
+	store_running = false;
+}
+
 static size_t on_audio_batch(const int16_t *data, size_t frames)
 {
+	if (store_running) return frames;
 	if (!audio) return frames;
 	if (audio_started && SDL_GetQueuedAudioSize(audio) == 0) ran_dry();
 	const double at = now_s(), q = queued_ms();
@@ -564,6 +652,10 @@ static bool on_environment(unsigned cmd, void *data)
 		}
 		mm_pad_program(data);
 		return true;
+	case RETRO_ENVIRONMENT_PRIVATE | 3:                  /* the engine's sound can be fetched at any time, by one thread */
+		if (!sound_apart || !data) return false;
+		fetch_sound = *(void (**)(int16_t *, int))data;
+		return fetch_sound != NULL;
 	case RETRO_ENVIRONMENT_PRIVATE | 2:                  /* which cell screen */
 		((unsigned *)data)[0] = cell_cols;
 		((unsigned *)data)[1] = cell_rows;
@@ -715,6 +807,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--stats") && i + 1 < argc) stats_dir = argv[++i];
 #if defined(MIDIDOS_ENGINE_BUILD) && defined(__linux__)
 		else if (!strcmp(argv[i], "--cores") && i + 1 < argc && !strcmp(argv[i + 1], "off")) { cores_wanted = false; i++; }
+		else if (!strcmp(argv[i], "--sound") && i + 1 < argc && !strcmp(argv[i + 1], "with-pictures")) { sound_apart = false; i++; }
 #endif
 		else if (!strcmp(argv[i], "--option") && i + 1 < argc && n_options < 32) options[n_options++] = argv[++i];
 		else if (argv[i][0] != '-' && !content) content = argv[i];
@@ -817,6 +910,8 @@ int main(int argc, char **argv)
 #if defined(MIDIDOS_ENGINE_BUILD) && defined(__linux__)
 	const char *cores = getenv("MIDIDOS_CORES");
 	if (cores && !strcmp(cores, "off")) cores_wanted = false;
+	const char *how_sound = getenv("MIDIDOS_SOUND");          /* as --sound; for a launcher that cannot give options, and to compare */
+	if (how_sound && !strcmp(how_sound, "with-pictures")) sound_apart = false;
 	place_threads();
 #endif
 	audio_open((unsigned)(av.timing.sample_rate + 0.5));
@@ -837,6 +932,13 @@ int main(int argc, char **argv)
 		core_ended = true;
 	}
 
+	if (audio && fetch_sound && !core_ended) {          /* after the synthesizer, which it mixes in, and after place_threads, whose cores and priority it takes */
+		sem_init(&store_room, 0, 0);
+		if (audio_target_ms * (double)audio_rate / 1000 < audio_buffer * 1.25) audio_target_ms = (int)(audio_buffer * 1250.0 / audio_rate) + 1;      /* less than the device takes at once would never do */
+		store_running = !pthread_create(&store_thread, NULL, keep_sound, NULL);
+		if (store_running) say("sound: fetched by a thread of its own, apart from the pictures");
+		else say("no sound: its thread could not start");
+	}
 	const double began = now_s();
 	double due = began;
 	sec_t0 = began;
@@ -847,7 +949,9 @@ int main(int argc, char **argv)
 		core.run();
 		if (audio_started) frame_took(now_s() - started);
 		double frame = 1.0 / core_fps;
-		if (audio_started) {          /* keep about that much queued: run a hair slower when ahead, faster when behind */
+		static unsigned dry;
+		for (; dry != atomic_load(&store_dry); dry++) ran_dry();
+		if (audio_started && !store_running) {          /* keep about that much queued: run a hair slower when ahead, faster when behind */
 			double off = (queued_ms() - audio_target_ms) / audio_target_ms;
 			if (off > 1) off = 1;
 			if (off < -1) off = -1;
@@ -886,6 +990,7 @@ int main(int argc, char **argv)
 	if (run.end.temp_c > run.temp_max) run.temp_max = run.end.temp_c;
 	if (rep_counter) { run.rep_known = 1; run.rep_elems = *rep_counter; }
 
+	sound_apart_end();
 	alarm(10);                        /* a core that will not stop must not hold the screen */
 	core.unload_game();
 	core.deinit();

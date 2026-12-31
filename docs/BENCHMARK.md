@@ -24,7 +24,7 @@ These are what is being compared:
 - **Patches.** Both have long file names and an on-screen keyboard; they change nothing the benchmark measures. MIDIDOS also
   charges the recompiler a cycle for each element of a repeated copy (`core/rep-cycles.patch`), so at the same 8000 cycles a
   program that copies much memory gets less done under MIDIDOS. The results below are from before that change.
-- **What the program is told.** MIDIDOS sets variables that describe the machine (`README.md`); DOSBox Staging does not. A program
+- **What the program is told.** MIDIDOS sets variables that describe the machine (`docs/HOST.md`); DOSBox Staging does not. A program
   that reads them may use less under MIDIDOS, so check that a benchmark's loads are the same under both.
 - **Underruns** are counted by each program its own way. Do not compare them.
 

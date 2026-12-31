@@ -2,6 +2,11 @@
 
 ## Not released yet
 
+- **Sound no longer waits for the pictures**, with the MIDIDOS engine: a thread of its own fetches it. On a real R36S 98 % of the gaps in the sound came within 0.15 s of a screenshot, as the queue was filled once a picture only.
+  `--sound with-pictures` is the old way. In a container, with the pictures standing still seven times for up to 0.4 s: no silent moment, over a hundred before. Not on a unit yet.
+  A script of a run can say `stall MS 0` for that.
+- The front page is about MIDIDOS and says where each part is; how to build and use the R36S host is in `docs/HOST.md` now.
+- The name is written MIDIDOS wherever a person reads it.
 - **A run can be scripted whole** (`MIDIDOS_PAD_SCRIPT`, for tests): keys (`key K 0|1`), the mouse (`move DX DY`, `click B 0|1`) and the end (`end 0 0`) beside the pad's buttons and the
   screenshots. **The run's figures say what was heard:** the loudest of the sound and for how long there was any, in `run.txt`, and each second's loudest in `timeline.tsv` (a last column).
   With the MIDIDOS engine `run.txt` said "the emulating thread 0.0 %" when the program had ended by itself (seen on a unit): mended. Tested in a container, not on a unit.
